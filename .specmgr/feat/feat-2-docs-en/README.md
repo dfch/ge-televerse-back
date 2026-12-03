@@ -4,7 +4,7 @@ created: '2026-12-03T14:24:22.242+01:00'
 id: feat-2-docs-en
 status: planning
 type: feat
-updated: '2026-12-03T16:10:00.000+01:00'
+updated: '2026-12-03T18:00:06.000+01:00'
 version: 1.2.0
 ---
 
@@ -154,15 +154,15 @@ These steps live in `AGENTS.md`, which stays in the fork. `CHANGELOG.en.md` will
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
 
-#### 2026-12-03 15:10:00.000Z - Plan refined again
+#### 2026-12-03 15:11:19.000Z - Plan refined again
 
-Applied the second refinement review. Main changes: the drift check also covers French changes made in fork commits, which update the English file in the same commit and are skipped by the check; source comments name upstream commits only and are written when translation starts; new acceptance criteria for unchanged French files (ACC-010) and English link targets (ACC-011), and the missing parts of ACC-003, ACC-006 and ACC-007; exact language-line markup and file order of the charter notice; branch, commit and CHANGELOG rules relative to `AGENTS.md`; Task 130.100 covers the `AGENTS.md` exceptions for English files and `docs/api.en.md`; Task 100.130 retired and its check moved into Task 110.160; new Task 100.140 installs lychee and mermaid-cli; anchor list built by grep; README defect line corrected to 435. Also records the two decisions of 14:05Z and 14:10Z about where the fork maintenance steps live, which ended with `AGENTS.md`.
+Applied the second refinement review. Main changes: the drift check also covers French changes made in fork commits, which update the English file in the same commit and are skipped by the check; source comments name upstream commits only and are written when translation starts; new acceptance criteria for unchanged French files (ACC-010) and English link targets (ACC-011), and the missing parts of ACC-003, ACC-006 and ACC-007; exact language-line markup and file order of the charter notice; branch, commit and CHANGELOG rules relative to `AGENTS.md`; Task 130.100 covers the `AGENTS.md` exceptions for English files and `docs/api.en.md`; Task 100.130 retired and its check moved into Task 110.160; new Task 100.140 installs lychee and mermaid-cli; anchor list built by grep; README defect line corrected to 435. Also records the two decisions of 13:46Z and 13:47Z about where the fork maintenance steps live, which ended with `AGENTS.md`.
 
-#### 2026-12-03 13:50:00.000Z - Plan refined
+#### 2026-12-03 13:39:30.000Z - Plan refined
 
 Applied the plan review findings. Main changes: the work is fork-only for now, so French files stay untouched and the language line lives only in English files; a git-based drift check with a source commit in each English file replaces specmgr `check_translation_drift`; `publiccode.yml` changes move to a possible upstream proposal and `availableLanguages` stays `[fr]`; faithful translation with a separate defect list; CHANGELOG link definitions and English links; commit examples stay French; text-only language line; named check tools; acceptance criteria for every requirement.
 
-#### 2026-12-03 13:25:00.000Z - Created
+#### 2026-12-03 13:24:22.000Z - Created
 
 Plan drafted from the list of documentation files at upstream `opensource`@b9d4b9f.
 
@@ -170,31 +170,31 @@ Plan drafted from the list of documentation files at upstream `opensource`@b9d4b
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
 
-#### 2026-12-03 15:10:00.000Z - No CHANGELOG entry while fork-only
+#### 2026-12-03 15:11:19.000Z - No CHANGELOG entry while fork-only
 
 `AGENTS.md` asks for a `CHANGELOG.md` `[Non publié]` entry for user-visible changes. This feature adds none: the entry would change a French file and conflict at upstream syncs. It becomes part of the upstream PR if the work is proposed upstream.
 
-#### 2026-12-03 15:10:00.000Z - French changes made in the fork update the English file in the same commit
+#### 2026-12-03 15:11:19.000Z - French changes made in the fork update the English file in the same commit
 
 A fork commit that changes a French source in Scope also updates its `.en.md` file; the drift check skips such commits. Source comments name upstream commits only, so they stay valid when the fork history is regrouped onto the upstream base.
 
-#### 2026-12-03 14:10:00.000Z - Fork maintenance steps back in AGENTS.md
+#### 2026-12-03 13:47:10.000Z - Fork maintenance steps back in AGENTS.md
 
 Supersedes "Fork maintenance steps outside AGENTS.md". `AGENTS.md` stays in the fork and is not part of upstream PRs, so the drift check and sync steps go there and no separate `docs/fork-maintenance.md` is needed.
 
-#### 2026-12-03 14:05:00.000Z - Fork maintenance steps outside AGENTS.md
+#### 2026-12-03 13:46:16.000Z - Fork maintenance steps outside AGENTS.md
 
 `AGENTS.md` goes into upstream PRs, so fork-only steps (drift check, sync of the English files) go to `docs/fork-maintenance.md`, which no upstream PR branch carries.
 
-#### 2026-12-03 13:50:00.000Z - No upstream issue for now
+#### 2026-12-03 13:40:12.000Z - No upstream issue for now
 
 The user decided not to open an upstream issue for the English documentation. The translations live in the fork; French files are not changed, so upstream syncs merge cleanly.
 
-#### 2026-12-03 13:25:00.000Z - Translate the full CHANGELOG history
+#### 2026-12-03 13:24:22.000Z - Translate the full CHANGELOG history
 
 The user chose a full translation of `CHANGELOG.md`, not only new entries.
 
-#### 2026-12-03 13:25:00.000Z - Naming with the .en.md suffix
+#### 2026-12-03 13:24:22.000Z - Naming with the .en.md suffix
 
 The user asked for `README.en.md` and the same pattern for the other files.
 

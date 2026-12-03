@@ -4,7 +4,7 @@ created: '2026-12-03T14:23:35.129+01:00'
 id: feat-1-icap-antivirus
 status: planning
 type: feat
-updated: '2026-12-03T16:20:00.000+01:00'
+updated: '2026-12-03T18:00:06.000+01:00'
 version: 1.2.0
 ---
 
@@ -188,15 +188,15 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
 
-#### 2026-12-03 15:20:00.000Z - Aligned with feat-2-docs-en drift rules
+#### 2026-12-03 15:59:22.000Z - Aligned with feat-2-docs-en drift rules
 
 Task 150.120 and ACC-014 now update the `.en.md` files in the same commits as the French changes and keep their source comments, as FEAT feat-2-docs-en requires; Task 150.130 keeps the `.en.md` files out of the upstream PR.
 
-#### 2026-12-03 13:45:00.000Z - Plan refined
+#### 2026-12-03 13:39:30.000Z - Plan refined
 
 Applied the plan review findings. Main changes: the `Max-Size` check is now best-effort, because RFC 3507 does not define that header, and the protection against unscanned pass-through is a server configuration contract with an integration test (EICAR in an image, EICAR at the end of a large file). Added the encapsulation format, Preview details, header parsing, early and truncated responses, response size limits, the file name rule, header cleaning for logs, TLS through the existing SSL bundle, and tests for the clamd probe before the refactor. Removed BlockHound and Testcontainers. Kept metrics unchanged. Facts about c-icap behaviour are marked for checking in Task 100.130.
 
-#### 2026-12-03 13:25:00.000Z - Created
+#### 2026-12-03 13:23:35.000Z - Created
 
 Plan drafted from the analysis of `AntivirusService`, `AntivirusProperties`, `UploadController` and the README Antivirus section at upstream `opensource`@b9d4b9f.
 
@@ -204,35 +204,35 @@ Plan drafted from the analysis of `AntivirusService`, `AntivirusProperties`, `Up
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
 
-#### 2026-12-03 14:10:00.000Z - AGENTS.md stays in the fork
+#### 2026-12-03 13:47:10.000Z - AGENTS.md stays in the fork
 
 Supersedes "AGENTS.md goes into the PR". `AGENTS.md` is in English while upstream documentation is in French, it would add an unrelated review topic to a security-sensitive PR, and choosing agent instructions is upstream's decision. The PR carries only this FEAT's folder from `.specmgr/`, not the fork-only FEATs.
 
-#### 2026-12-03 14:00:00.000Z - AGENTS.md goes into the PR
+#### 2026-12-03 13:42:21.000Z - AGENTS.md goes into the PR
 
 The user decided that `AGENTS.md` is part of the upstream PR, next to `.specmgr/`. It is in English by request, unlike the other repository docs.
 
-#### 2026-12-03 13:45:00.000Z - No new dependency, no metric label change
+#### 2026-12-03 13:39:30.000Z - No new dependency, no metric label change
 
 BlockHound, Testcontainers and failsafe are not added: a thread-name test, a JUnit assumption on `ICAP_TEST_ENDPOINT` and a Surefire `*Test` class do the same job. No tag is added to `televerse.av.*`, so existing series and dashboards keep working. Both keep the upstream review simple.
 
-#### 2026-12-03 13:45:00.000Z - c-icap virus_scan with clamd_mod as first target
+#### 2026-12-03 13:39:30.000Z - c-icap virus_scan with clamd_mod as first target
 
 squidclamav blocks by redirecting to a page and is maintained less. `virus_scan` with `clamd_mod` talks to the same kind of clamd service the application uses today.
 
-#### 2026-12-03 13:45:00.000Z - Verdict from statuses and headers, not from the body
+#### 2026-12-03 13:39:30.000Z - Verdict from statuses and headers, not from the body
 
 Comparing bodies would keep the whole file in memory twice. The verdict uses the ICAP status, the infection headers, the encapsulated HTTP status, and whether the chunked body is complete.
 
-#### 2026-12-03 13:33:00.000Z - FEAT numbers follow upstream issue numbers
+#### 2026-12-03 13:33:51.000Z - FEAT numbers follow upstream issue numbers
 
 A FEAT takes the number of its upstream issue when one exists (this FEAT was renamed from feat-3 to feat-1, after republique-et-canton-de-geneve/ge-televerse-back#1); otherwise it takes the number of its fork issue on dfch/ge-televerse-back. The two series can share a number (for example feat-1-icap-antivirus and feat-1-code-review); the slug keeps the ids unique. A reserved range for fork FEATs was rejected because upstream issue numbers would eventually reach it.
 
-#### 2026-12-03 13:25:00.000Z - First ICAP target is ClamAV behind c-icap
+#### 2026-12-03 13:23:35.000Z - First ICAP target is ClamAV behind c-icap
 
 The user chose ClamAV as the target. ClamAV does not speak ICAP itself, so the target stack is c-icap with a ClamAV module.
 
-#### 2026-12-03 13:25:00.000Z - Follow upstream conventions
+#### 2026-12-03 13:23:35.000Z - Follow upstream conventions
 
 The work is meant for an upstream PR, so commits, comments and docs follow upstream CONTRIBUTING.md (French).
 
