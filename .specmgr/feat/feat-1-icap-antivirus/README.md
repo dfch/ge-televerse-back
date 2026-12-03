@@ -4,8 +4,8 @@ created: '2026-12-03T14:23:35.129+01:00'
 id: feat-1-icap-antivirus
 status: planning
 type: feat
-updated: '2026-12-03T14:45:00.000+01:00'
-version: 1.1.0
+updated: '2026-12-03T16:20:00.000+01:00'
+version: 1.2.0
 ---
 
 # Feature: ICAP (RFC 3507) support for the antivirus scan
@@ -61,7 +61,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 - [ ] ACC-011: A test with the fake server over TLS shows that a certificate not trusted by the configured bundle, or with a wrong host name, gives a technical failure.
 - [ ] ACC-012: A test shows that a new connection is opened for each scan and each probe.
 - [ ] ACC-013: The `televerse.av.*` meter names and labels are unchanged (no new tag).
-- [ ] ACC-014: All clamd-specific text listed in Task 150.100 is updated in French; the `.en.md` counterparts of FEAT feat-2-docs-en are updated if they already exist.
+- [ ] ACC-014: All clamd-specific text listed in Task 150.100 is updated in French; the `.en.md` counterparts of FEAT feat-2-docs-en are updated if they already exist, in the same commits as the French changes and with their source comments unchanged, so the feat-2-docs-en drift check reports nothing.
 
 ### Scope
 
@@ -117,7 +117,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 
 ### Related Decisions
 
-- FEAT feat-2-docs-en: its English files are updated by Task 150.120 if it lands first.
+- FEAT feat-2-docs-en: its English files are updated by Task 150.120 if it lands first, in the same commits as the French changes (feat-2-docs-en Design Notes "Drift").
 - Open: whether a dev compose file for c-icap + ClamAV is committed, or only described in the README (asked upstream).
 
 ### Task List
@@ -171,8 +171,8 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 
 - [ ] Task 150.100: Update in French: README lines that name clamd or ClamAV only (introduction, architecture diagram, Antivirus section, stack table, upload error table, configuration table with the new environment variables, metrics, "Lancer les tests" with `ICAP_TEST_ENDPOINT`); the `INFECTED_FILE` line of `docs/api.md`; the Javadoc of `AntivirusService`, `AntivirusProperties`, `InfectedFileException` and `AntivirusUnavailableException`; the gauge description; the `app.antivirus` comments of `application.yml`, including the dev profile.
 - [ ] Task 150.110: Add the CHANGELOG `[Non publié]` entry under `Ajouté`.
-- [ ] Task 150.120: Update the `.en.md` counterparts if FEAT feat-2-docs-en has landed.
-- [ ] Task 150.130: Open the upstream PR from a branch based on the upstream integration branch, including `.specmgr/feat/feat-1-icap-antivirus/` so upstream can see the plan (remove it later if upstream asks), and without `AGENTS.md` and the other FEATs, which stay in the fork. The PR description lists the impact items of the Design Notes.
+- [ ] Task 150.120: If FEAT feat-2-docs-en has landed, update the `.en.md` counterparts in the same commits as the French changes of Task 150.100 and Task 150.110; keep their source comments unchanged (they name upstream commits only), and run the feat-2-docs-en drift check before merging.
+- [ ] Task 150.130: Open the upstream PR from a branch based on the upstream integration branch, including `.specmgr/feat/feat-1-icap-antivirus/` so upstream can see the plan (remove it later if upstream asks), and without `AGENTS.md`, the `.en.md` files and the other FEATs, which stay in the fork. The PR description lists the impact items of the Design Notes.
 
 ## Progress
 
@@ -187,6 +187,10 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 ### Updates
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-03 15:20:00.000Z - Aligned with feat-2-docs-en drift rules
+
+Task 150.120 and ACC-014 now update the `.en.md` files in the same commits as the French changes and keep their source comments, as FEAT feat-2-docs-en requires; Task 150.130 keeps the `.en.md` files out of the upstream PR.
 
 #### 2026-12-03 13:45:00.000Z - Plan refined
 
