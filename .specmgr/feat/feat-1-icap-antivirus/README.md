@@ -1,0 +1,237 @@
+---
+classification: null
+created: '2026-12-03T14:23:35.129+01:00'
+id: feat-1-icap-antivirus
+status: planning
+type: feat
+updated: '2026-12-03T14:45:00.000+01:00'
+version: 1.1.0
+---
+
+# Feature: ICAP (RFC 3507) support for the antivirus scan
+
+## Plan
+
+### Overview
+
+Today `AntivirusService` scans every upload by talking the native clamd INSTREAM protocol (TCP 3310) through `xyz.capybara:clamav-client`. This feature adds ICAP (RFC 3507) as a second, selectable scan protocol, so the backend can use an ICAP anti-malware gateway. The first target is ClamAV behind c-icap, using the `virus_scan` module of c-icap-modules with its `clamd_mod` engine. Commercial ICAP engines are a later extension through a vendor profile.
+
+Everything around the protocol stays unchanged: one scan per upload, before the image/PDF branch, the `fail-mode` policy, the `422 INFECTED_FILE` and `503 ANTIVIRUS_UNAVAILABLE` errors, the startup probe and periodic re-probe, and the names and labels of the `televerse.av.*` metrics. The API contract does not change.
+
+The main risk is a false negative: a file that the ICAP server does not scan (too large, file type not selected, scan answer sent early) and that the client takes as clean. The plan treats this the same way the clamd path treats `StreamMaxLength`: a documented configuration contract on the server side, a strict reading of responses on the client side, and tests that prove the whole file is scanned.
+
+GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, gives this FEAT its number) and dfch/ge-televerse-back#3 (fork tracking). The work is meant to go upstream as a PR to republique-et-canton-de-geneve/ge-televerse-back, so it follows upstream conventions (CONTRIBUTING.md): French commits, comments and docs; Conventional Commits; CHANGELOG `[Non publié]`; no unnecessary dependency.
+
+### Requirements
+
+- REQ-001: A configuration property `app.antivirus.engine` selects the scan protocol, with the values `clamd` and `icap`. The default is `clamd`, so existing deployments keep their behaviour without any configuration change. An unknown value stops the application at startup.
+- REQ-002: With `engine=icap`, each upload is sent with a `RESPMOD` request to `icap://<host>:<port>/<service>`, with a `Host` header. The encapsulated message has a synthetic HTTP request header (`GET` of a fixed path, built without user input), a synthetic HTTP response header (`HTTP/1.1 200 OK`, `Content-Type`, `Content-Length`), and the file as chunked response body. The `Encapsulated` header gives the exact byte offsets (`req-hdr=0, res-hdr=N, res-body=M`).
+- REQ-003: The client sends `Allow: 204` in every `RESPMOD` request. When the server announced `Preview` in its last `OPTIONS` response, the client sends a preview of that size, ends it with `0; ieof` when the whole file fits in the preview, and then accepts either `100 Continue` (send the rest), `204`, or a final response. A final response that arrives while the client is still sending the body is read and used; the resulting broken pipe or reset is not a technical failure.
+- REQ-004: The verdict is decided from the ICAP status, the infection headers, and the encapsulated HTTP status, never by comparing bodies:
+  - `204 No Content`: clean.
+  - `200 OK` with any infection header of the vendor profile: infected.
+  - `200 OK` whose encapsulated HTTP status is not `200` (for example `403`, or a redirect to a block page): infected.
+  - `200 OK` with encapsulated status `200`, no infection header, and a complete chunked body (terminating zero-size chunk received): clean.
+  - `200 OK` whose chunked body ends without the terminating chunk, any other ICAP status, a timeout, a connection failure or a protocol error: technical failure.
+- REQ-005: An infected verdict raises `InfectedFileException` carrying the signature names parsed from the infection headers of the vendor profile. The parser handles folded (multi-line) headers and the `X-Infection-Found` structure (`Type=…; Resolution=…; Threat=<name>;`). When the header is present but cannot be parsed, the verdict is still infected, with the signature `UNKNOWN`. This holds regardless of `fail-mode`.
+- REQ-006: A technical failure follows the existing `app.antivirus.fail-mode` (`closed` gives `503 ANTIVIRUS_UNAVAILABLE`, `open` lets the upload through with a WARN).
+- REQ-007: The startup probe and the periodic re-probe send ICAP `OPTIONS`, are bounded by `app.antivirus.timeout`, and update the `televerse.av.available` gauge. The client opens a new connection for each request (no connection pool), so the host name is resolved again within the DNS TTL.
+- REQ-008: The client keeps the `Preview`, `ISTag`, `Options-TTL` and `Max-Connections` values of the last successful `OPTIONS` response and uses them for the following scans. If no probe has succeeded yet, the client sends no preview and still sends `Allow: 204`.
+- REQ-009: The server-side configuration that prevents unscanned pass-through is a documented contract, checked by the integration test: c-icap `virus_scan.MaxObjectSize` at least `app.limits.multipart-ceiling`; `virus_scan.ScanFileTypes` covering every format of `app.upload.allowed-formats`, images included; `virus_scan.SendPercentData` off; `virus_scan.PassOnError` off; ClamAV `StreamMaxLength`, `MaxFileSize` and `MaxScanSize` at least `app.limits.multipart-ceiling`. If a vendor sends the non-standard `Max-Size` header in `OPTIONS` and its value is below `app.limits.multipart-ceiling`, the application logs an ERROR naming both values; this is a best-effort extra check, not the protection.
+- REQ-010: The upload file name never reaches the ICAP request. The synthetic request URL and headers are fixed values; if a later vendor profile needs a name, it is percent-encoded and limited in length.
+- REQ-011: Header values received from the ICAP server (signature names, `ISTag`, error text) have control characters removed and are limited to 256 characters before they are logged or put into an exception.
+- REQ-012: The response is bounded: ICAP and encapsulated headers at most 16 KB together; the body of a `200` response is read and discarded chunk by chunk without being kept in memory. On timeout or cancellation the connection is closed.
+- REQ-013: The ICAP client is non-blocking, built on Reactor Netty (`TcpClient.newConnection()`), which is already on the classpath. No new runtime or test dependency is added.
+- REQ-014: `app.antivirus.icap.*` configures host, port (default 1344), service path (default `avscan`), TLS on or off, the name of an SSL bundle for trust material (default the existing `truststore` bundle), and the vendor profile (default `c-icap-clamav`), as a `@ConfigurationProperties` record. The existing `app.antivirus.timeout` (connect and probe) and `app.antivirus.scan-timeout` (one scan) apply to both engines. `app.antivirus.host`, `.port` and `.max-stream-size` apply only to `clamd`.
+- REQ-015: With TLS on, the client checks the server certificate against the configured SSL bundle and checks the host name.
+- REQ-016: Each infected verdict log line includes the `ISTag` of the response, so the signature version is known. If `Max-Connections` from `OPTIONS` is below `app.admission.upload.max-concurrent`, the application logs a WARN.
+
+### Acceptance Criteria
+
+- [ ] ACC-001: With no `app.antivirus.engine` set, every existing test case in `AntivirusServiceTest` runs with the same assertions; only test setup helpers (for example `props()` and the service constructor) change. The clamd path behaves as before.
+- [ ] ACC-002: Before the refactor, new tests cover the clamd startup probe, the periodic re-probe, and the client rebuild after a failed probe; they pass before and after Phase 110.
+- [ ] ACC-003: Unit tests against an in-process fake ICAP server cover: clean (204); clean (200, encapsulated 200, complete body); infected (200 + `X-Infection-Found`, signature name asserted); infected (200 + folded `X-Violations-Found`, signature names asserted); infected (encapsulated 403); infected with an unparsable header (`UNKNOWN`); 200 with truncated chunked body (technical failure); Preview with `100 Continue`; Preview with `0; ieof`; early final response during upload; server without preview; 5xx; malformed status line; oversized headers; connection refused; timeout.
+- [ ] ACC-004: With `engine=icap` and `fail-mode=closed`, an unreachable ICAP server returns `503 ANTIVIRUS_UNAVAILABLE`; with `fail-mode=open`, the upload is accepted and a WARN is logged.
+- [ ] ACC-005: A test with an upload file name containing CR, LF and non-ASCII characters shows that the bytes sent to the fake server contain none of them.
+- [ ] ACC-006: A test with a server header value containing control characters and more than 256 characters shows that the log line and the exception message contain the cleaned, shortened value.
+- [ ] ACC-007: The integration test runs through the upload endpoint against a real c-icap + ClamAV stack configured per REQ-009, and checks: EICAR in a PDF gives `422 INFECTED_FILE`; EICAR appended to a JPEG gives `422 INFECTED_FILE`; EICAR at the end of a file just below `app.limits.multipart-ceiling` gives `422 INFECTED_FILE`; a clean PDF and a clean JPEG are accepted. The EICAR string is built at runtime and no EICAR file is committed. The test skips itself through a JUnit assumption when `ICAP_TEST_ENDPOINT` is not set or not reachable, and the skip shows in the Surefire report.
+- [ ] ACC-008: A test that records the thread names used during a scan and a probe shows that no blocking call runs on a Netty event-loop thread.
+- [ ] ACC-009: `ProductionClasspathTest` passes, and `mvn dependency:tree` shows no new dependency in any scope.
+- [ ] ACC-010: Configuration tests show the defaults of `app.antivirus.icap.*`, the startup failure on an unknown `engine` value, and the startup ERROR for a `Max-Size` below the ceiling.
+- [ ] ACC-011: A test with the fake server over TLS shows that a certificate not trusted by the configured bundle, or with a wrong host name, gives a technical failure.
+- [ ] ACC-012: A test shows that a new connection is opened for each scan and each probe.
+- [ ] ACC-013: The `televerse.av.*` meter names and labels are unchanged (no new tag).
+- [ ] ACC-014: All clamd-specific text listed in Task 150.100 is updated in French; the `.en.md` counterparts of FEAT feat-2-docs-en are updated if they already exist.
+
+### Scope
+
+#### Included
+
+- Tests for the clamd probe and re-probe before the refactor.
+- `MalwareScanner` abstraction with `ClamdScanner` (current code moved, no behaviour change) and `IcapScanner`.
+- ICAP client: `OPTIONS`, `RESPMOD`, Preview, `Allow: 204`, chunked encoding, `ISTag`, optional TLS.
+- Verdict mapping with a vendor profile interface and one profile, `c-icap-clamav`.
+- Configuration, startup checks, log cleaning.
+- Unit tests, the integration test, and an optional dev stack description for c-icap + ClamAV.
+- French documentation (README, `docs/api.md` wording, Javadoc, `application.yml` comments) and the CHANGELOG entry; English counterparts if FEAT feat-2-docs-en has landed.
+
+#### Explicitly Out Of Scope
+
+- `REQMOD` mode.
+- Vendor profiles for commercial ICAP engines (Trend Micro, Symantec, Trellix, Kaspersky, ESET, Fortinet). The profile interface is documented as the extension point.
+- squidclamav as a target module.
+- Connection pooling.
+- Removing the clamd INSTREAM path or the `clamav-client` dependency.
+- Changes to the API contract or error codes. Only the wording of the `INFECTED_FILE` line in `docs/api.md` changes.
+- Changes to the production image or deployment manifests (they live in the State's private repository).
+
+### Dependencies
+
+#### Depends On
+
+- An upstream issue announcing the feature (done: republique-et-canton-de-geneve/ge-televerse-back#1) and an answer from upstream.
+- Clarification with upstream of the PR target branch: CONTRIBUTING.md says `develop`, but the public repository only has `opensource`.
+- Findings of FEAT feat-1-code-review that touch `AntivirusService` or `UploadController`.
+
+#### Blocks
+
+- None.
+
+### Design Notes
+
+**Where to cut.** `AntivirusService` keeps the policy (enabled flag, fail-mode, metrics, gauge, scheduling, exceptions). A new `MalwareScanner` interface carries only the protocol: `Mono<ScanVerdict> scan(byte[] bytes, String filename)` and `Mono<ProbeResult> probe()`. `ScanVerdict` is a sealed record hierarchy (`Clean`, `Infected(signatures)`); technical failures are errors in the `Mono`. `ClamdScanner` wraps today's blocking `ClamavClient` on `boundedElastic()`, as now; `IcapScanner` is fully reactive.
+
+**Configuration records.** `engine` is added to `AntivirusProperties`; this changes the record's canonical constructor, so `AntivirusServiceTest.props()` changes (ACC-001 allows this). `app.antivirus.icap.*` is a separate nested record. No timeout is added: the existing `timeout` and `scan-timeout` cover both engines, which keeps one meaning per property.
+
+**Why Reactor Netty and not a library.** There is no maintained Java ICAP client library, and upstream CONTRIBUTING.md asks reviewers to look closely at any added dependency. ICAP is a small text protocol close to HTTP/1.1. The client uses `TcpClient.newConnection()` (no pool). The file is wrapped with `Unpooled.wrappedBuffer` and sent in fixed-size chunks, so the 50 MB upload is not copied. Parsing the ICAP status line and headers with Netty's HTTP/1.1 decoder is to be tried (it must accept `ICAP/1.0`); otherwise a small hand-written decoder with the size limits of REQ-012.
+
+**Why the verdict ignores the body.** Comparing the returned body with the sent one would need the whole 50 MB response in memory. The encapsulated HTTP status and the infection headers are enough for c-icap `virus_scan`. A `200` whose chunked body is cut off is the sign of c-icap aborting a "send percent data" response after finding a virus, so it must never count as clean.
+
+**Pass-through is the real risk.** c-icap `virus_scan` passes a file through without scanning it when the file is larger than `MaxObjectSize`, when its type is not in `ScanFileTypes`, or on an engine error with `PassOnError` on. The response then looks clean. This is the ICAP equivalent of the `StreamMaxLength` contract documented for clamd. RFC 3507 has no `OPTIONS` header for the maximum size, so the client cannot check it in general; the protection is the documented configuration plus the integration test with EICAR at the end of a file near the ceiling and EICAR in an image.
+
+**Integration test without a new dependency.** Testcontainers and failsafe are not in the POM. The integration test is a Spring-context `*Test` class run by Surefire, like `DocumentControllerTest`. It reads `ICAP_TEST_ENDPOINT` and skips through a JUnit assumption when the variable is unset or the server does not answer `OPTIONS`, like `NativeProbes`. The c-icap + ClamAV stack for local runs is described in the README, with images pinned by digest; whether to commit a compose file is asked in the upstream issue, since it would be the first one in the repository and there is no official c-icap image.
+
+**Metrics.** No tag is added to the existing `televerse.av.*` meters, so existing Prometheus series and dashboards are unchanged. The engine in use is logged at startup.
+
+**Impact to report in the PR** (CONTRIBUTING.md asks for it): new keys `app.antivirus.engine` and `app.antivirus.icap.*`, their environment variables (`ANTIVIRUS_ENGINE`, `ANTIVIRUS_ICAP_HOST`, `ANTIVIRUS_ICAP_PORT`, `ANTIVIRUS_ICAP_SERVICE`), no metric change, no API change, and the server-side contract of REQ-009 for whoever runs the c-icap service.
+
+### Related Decisions
+
+- FEAT feat-2-docs-en: its English files are updated by Task 150.120 if it lands first.
+- Open: whether a dev compose file for c-icap + ClamAV is committed, or only described in the README (asked upstream).
+
+### Task List
+
+#### Phase 100: Upstream alignment and facts
+
+- [x] Task 100.100: Open an issue on the upstream repository announcing the ICAP feature (EN, with an automatic FR translation): republique-et-canton-de-geneve/ge-televerse-back#1.
+- [ ] Task 100.110: Confirm with upstream the PR target branch (`develop` per CONTRIBUTING.md, or `opensource`).
+- [ ] Task 100.120: Pick up relevant findings from FEAT feat-1-code-review (dfch/ge-televerse-back#10): R8 the probe timeout does not interrupt a hung ping and clamav-client sets no socket timeouts (the ICAP probe must set connect and read timeouts and really abort); CFG-1 `max-stream-size` is dead code and the ceiling invariant is unenforced (REQ-009 adds the real check); TEST-3 no test proves an infected/unscanned file never reaches storage; TEST-5 the scan-timeout fail-mode branch is untested (cover both for the ICAP engine).
+- [ ] Task 100.130: Check against the c-icap and c-icap-modules documentation and source of the target version: the `virus_scan` defaults of `MaxObjectSize`, `ScanFileTypes`, `SendPercentData` and `PassOnError`; the infection headers sent (`X-Infection-Found`, `X-Violations-Found`, `X-Virus-ID`); the ICAP and encapsulated statuses used to block. Update REQ-004, REQ-005 and REQ-009 if they differ.
+- [ ] Task 100.140: Check whether Reactor Netty's DNS resolver honours the record TTL by default, and whether Netty's HTTP decoder accepts `ICAP/1.0`.
+
+#### Phase 105: Safety net for the refactor
+
+- [ ] Task 105.100: Add tests for the clamd startup probe, the periodic re-probe and the client rebuild after a failed probe (ACC-002).
+
+#### Phase 110: Scanner abstraction (no behaviour change)
+
+- [ ] Task 110.100: Introduce `MalwareScanner`, `ScanVerdict` and `ProbeResult`.
+- [ ] Task 110.110: Move the clamd protocol code into `ClamdScanner`; `AntivirusService` keeps policy, metrics and scheduling.
+- [ ] Task 110.120: Add `app.antivirus.engine` (default `clamd`, unknown value fails startup) and select the scanner bean from it.
+- [ ] Task 110.130: Adapt the setup helpers of `AntivirusServiceTest` and run the full suite; same test cases, same assertions (ACC-001).
+
+#### Phase 120: ICAP client
+
+- [ ] Task 120.100: Add the `app.antivirus.icap.*` record with defaults.
+- [ ] Task 120.110: Implement the request encoder: request line, `Host`, `Allow: 204`, `Preview`, synthetic encapsulated headers, `Encapsulated` offsets, chunked body from a wrapped buffer.
+- [ ] Task 120.120: Implement the response decoder with folded headers, the size limits and body discarding of REQ-012, and detection of a missing terminating chunk.
+- [ ] Task 120.130: Implement `OPTIONS` and keep its values for the following scans (REQ-008).
+- [ ] Task 120.140: Implement `RESPMOD` with Preview, `0; ieof`, `100 Continue`, `204`, and early final responses.
+- [ ] Task 120.150: Implement the vendor profile interface and the `c-icap-clamav` profile, with the verdict rules of REQ-004 and the header parsing of REQ-005.
+- [ ] Task 120.160: Add TLS with the SSL bundle and host name check.
+- [ ] Task 120.170: Close the connection on timeout and cancellation.
+
+#### Phase 130: Integration in the service
+
+- [ ] Task 130.100: Wire `IcapScanner` into `AntivirusService`: fail-mode, metrics, gauge, re-probe.
+- [ ] Task 130.110: Add the best-effort `Max-Size` check and the `Max-Connections` WARN.
+- [ ] Task 130.120: Clean server header values before logging (REQ-011) and log `ISTag` with infected verdicts.
+- [ ] Task 130.130: Log the engine in use at startup.
+
+#### Phase 140: Tests and dev stack
+
+- [ ] Task 140.100: In-process fake ICAP server and unit tests for every case in ACC-003, plus ACC-005, ACC-006, ACC-011 and ACC-012.
+- [ ] Task 140.110: Thread-name test for the event loop (ACC-008).
+- [ ] Task 140.120: Configuration tests (ACC-010) and meter check (ACC-013).
+- [ ] Task 140.130: Describe the c-icap + ClamAV dev stack per REQ-009, images pinned by digest; commit a compose file only if upstream agrees.
+- [ ] Task 140.140: Integration test of ACC-007.
+
+#### Phase 150: Documentation and PR
+
+- [ ] Task 150.100: Update in French: README lines that name clamd or ClamAV only (introduction, architecture diagram, Antivirus section, stack table, upload error table, configuration table with the new environment variables, metrics, "Lancer les tests" with `ICAP_TEST_ENDPOINT`); the `INFECTED_FILE` line of `docs/api.md`; the Javadoc of `AntivirusService`, `AntivirusProperties`, `InfectedFileException` and `AntivirusUnavailableException`; the gauge description; the `app.antivirus` comments of `application.yml`, including the dev profile.
+- [ ] Task 150.110: Add the CHANGELOG `[Non publié]` entry under `Ajouté`.
+- [ ] Task 150.120: Update the `.en.md` counterparts if FEAT feat-2-docs-en has landed.
+- [ ] Task 150.130: Open the upstream PR from a branch based on the upstream integration branch, including `.specmgr/feat/feat-1-icap-antivirus/` so upstream can see the plan (remove it later if upstream asks), and without `AGENTS.md` and the other FEATs, which stay in the fork. The PR description lists the impact items of the Design Notes.
+
+## Progress
+
+### Current Status
+
+**As of 2026-12-03**: Planned and refined. Announced upstream in republique-et-canton-de-geneve/ge-televerse-back#1; fork tracking in dfch/ge-televerse-back#3. No code written.
+
+### Blockers
+
+- Upstream PR target branch unknown (`develop` does not exist in the public repository).
+
+### Updates
+
+<!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-03 13:45:00.000Z - Plan refined
+
+Applied the plan review findings. Main changes: the `Max-Size` check is now best-effort, because RFC 3507 does not define that header, and the protection against unscanned pass-through is a server configuration contract with an integration test (EICAR in an image, EICAR at the end of a large file). Added the encapsulation format, Preview details, header parsing, early and truncated responses, response size limits, the file name rule, header cleaning for logs, TLS through the existing SSL bundle, and tests for the clamd probe before the refactor. Removed BlockHound and Testcontainers. Kept metrics unchanged. Facts about c-icap behaviour are marked for checking in Task 100.130.
+
+#### 2026-12-03 13:25:00.000Z - Created
+
+Plan drafted from the analysis of `AntivirusService`, `AntivirusProperties`, `UploadController` and the README Antivirus section at upstream `opensource`@b9d4b9f.
+
+### Decisions Made
+
+<!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-03 14:10:00.000Z - AGENTS.md stays in the fork
+
+Supersedes "AGENTS.md goes into the PR". `AGENTS.md` is in English while upstream documentation is in French, it would add an unrelated review topic to a security-sensitive PR, and choosing agent instructions is upstream's decision. The PR carries only this FEAT's folder from `.specmgr/`, not the fork-only FEATs.
+
+#### 2026-12-03 14:00:00.000Z - AGENTS.md goes into the PR
+
+The user decided that `AGENTS.md` is part of the upstream PR, next to `.specmgr/`. It is in English by request, unlike the other repository docs.
+
+#### 2026-12-03 13:45:00.000Z - No new dependency, no metric label change
+
+BlockHound, Testcontainers and failsafe are not added: a thread-name test, a JUnit assumption on `ICAP_TEST_ENDPOINT` and a Surefire `*Test` class do the same job. No tag is added to `televerse.av.*`, so existing series and dashboards keep working. Both keep the upstream review simple.
+
+#### 2026-12-03 13:45:00.000Z - c-icap virus_scan with clamd_mod as first target
+
+squidclamav blocks by redirecting to a page and is maintained less. `virus_scan` with `clamd_mod` talks to the same kind of clamd service the application uses today.
+
+#### 2026-12-03 13:45:00.000Z - Verdict from statuses and headers, not from the body
+
+Comparing bodies would keep the whole file in memory twice. The verdict uses the ICAP status, the infection headers, the encapsulated HTTP status, and whether the chunked body is complete.
+
+#### 2026-12-03 13:33:00.000Z - FEAT numbers follow upstream issue numbers
+
+A FEAT takes the number of its upstream issue when one exists (this FEAT was renamed from feat-3 to feat-1, after republique-et-canton-de-geneve/ge-televerse-back#1); otherwise it takes the number of its fork issue on dfch/ge-televerse-back. The two series can share a number (for example feat-1-icap-antivirus and feat-1-code-review); the slug keeps the ids unique. A reserved range for fork FEATs was rejected because upstream issue numbers would eventually reach it.
+
+#### 2026-12-03 13:25:00.000Z - First ICAP target is ClamAV behind c-icap
+
+The user chose ClamAV as the target. ClamAV does not speak ICAP itself, so the target stack is c-icap with a ClamAV module.
+
+#### 2026-12-03 13:25:00.000Z - Follow upstream conventions
+
+The work is meant for an upstream PR, so commits, comments and docs follow upstream CONTRIBUTING.md (French).
+
+### Related PRs / Commits
+
+- None yet.
