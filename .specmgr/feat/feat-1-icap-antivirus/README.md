@@ -4,8 +4,8 @@ created: '2026-12-03T14:23:35.129+01:00'
 id: feat-1-icap-antivirus
 status: planning
 type: feat
-updated: '2026-12-03T18:00:06.000+01:00'
-version: 1.2.0
+updated: '2026-12-03T18:40:11.000+01:00'
+version: 1.2.1
 ---
 
 # Feature: ICAP (RFC 3507) support for the antivirus scan
@@ -171,7 +171,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 
 - [ ] Task 150.100: Update in French: README lines that name clamd or ClamAV only (introduction, architecture diagram, Antivirus section, stack table, upload error table, configuration table with the new environment variables, metrics, "Lancer les tests" with `ICAP_TEST_ENDPOINT`); the `INFECTED_FILE` line of `docs/api.md`; the Javadoc of `AntivirusService`, `AntivirusProperties`, `InfectedFileException` and `AntivirusUnavailableException`; the gauge description; the `app.antivirus` comments of `application.yml`, including the dev profile.
 - [ ] Task 150.110: Add the CHANGELOG `[Non publié]` entry under `Ajouté`.
-- [ ] Task 150.120: If FEAT feat-2-docs-en has landed, update the `.en.md` counterparts in the same commits as the French changes of Task 150.100 and Task 150.110; keep their source comments unchanged (they name upstream commits only), and run the feat-2-docs-en drift check before merging.
+- [ ] Task 150.120: If FEAT feat-2-docs-en has landed (merged into `fork/main`), update the `.en.md` counterparts in the same commits as the French changes of Task 150.100 and Task 150.110; keep their source comments unchanged (they name upstream commits only), and run the feat-2-docs-en drift check before merging. If it has not landed, do nothing here: its Task 120.150 translates these changes before it merges.
 - [ ] Task 150.130: Open the upstream PR from a branch based on the upstream integration branch, including `.specmgr/feat/feat-1-icap-antivirus/` so upstream can see the plan (remove it later if upstream asks), and without `AGENTS.md`, the `.en.md` files and the other FEATs, which stay in the fork. The PR description lists the impact items of the Design Notes.
 
 ## Progress
@@ -187,6 +187,10 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 ### Updates
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-03 17:40:11.000Z - "Landed" defined with feat-2-docs-en
+
+Task 150.120: "landed" means merged into `fork/main`. If feat-2-docs-en has not landed, its Task 120.150 translates the French changes of this feature before it merges, so no change is left untranslated.
 
 #### 2026-12-03 15:59:22.000Z - Aligned with feat-2-docs-en drift rules
 
