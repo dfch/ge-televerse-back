@@ -2,10 +2,10 @@
 classification: null
 created: '2026-12-03T14:24:22.242+01:00'
 id: feat-2-docs-en
-status: review
+status: done
 type: feat
-updated: '2026-12-04T10:03:04.113+01:00'
-version: 1.4.0
+updated: '2026-12-04T12:45:37.000+01:00'
+version: 1.4.1
 ---
 
 # Feature: English versions of the documentation
@@ -146,7 +146,7 @@ In each case the heading `README.md:125`, its anchor `#antivirus-clamav` (linked
 
 ### Current Status
 
-**As of 2026-12-04**: All tasks done; ACC-001 to ACC-009 pass. PR dfch/ge-televerse-back#12 to `fork/main` is open for review. Fork-only; GitHub issue dfch/ge-televerse-back#2; defects in dfch/ge-televerse-back#11.
+**As of 2026-12-04**: Done. All tasks done; ACC-001 to ACC-009 pass. PR dfch/ge-televerse-back#12 merged into `fork/main` (merge commit 4303975, 2026-12-04 09:05:52Z). Fork-only; GitHub issue dfch/ge-televerse-back#2; defects in dfch/ge-televerse-back#11.
 
 ### Blockers
 
@@ -155,6 +155,10 @@ In each case the heading `README.md:125`, its anchor `#antivirus-clamav` (linked
 ### Updates
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-04 11:45:37.000Z - Merged, done
+
+PR dfch/ge-televerse-back#12 was merged into `fork/main` (merge commit 4303975). Status set to done. The English translations now follow the maintenance rules of AGENTS.md "English translations".
 
 #### 2026-12-04 08:56:33.000Z - Task 120.150 done, PR opened
 
