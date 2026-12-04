@@ -4,8 +4,8 @@ created: '2026-12-03T14:23:35.129+01:00'
 id: feat-1-icap-antivirus
 status: progress
 type: feat
-updated: '2026-12-04T16:46:11.000+01:00'
-version: 1.10.0
+updated: '2026-12-04T17:31:23.000+01:00'
+version: 1.11.0
 ---
 
 # Feature: ICAP (RFC 3507) support for the antivirus scan
@@ -48,7 +48,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 - REQ-011: Header values received from the ICAP server (signature names, `ISTag`, error text) have control characters removed and are limited to 256 characters before they are logged or put into an exception.
 - REQ-012: The response is bounded: ICAP and encapsulated headers at most 16 KB together; the body of a `200` response is read and discarded chunk by chunk without being kept in memory. On timeout or cancellation the connection is closed.
 - REQ-013: The ICAP client is non-blocking, built on Reactor Netty (`TcpClient.newConnection()`), which is already on the classpath. No new runtime or test dependency is added.
-- REQ-014: `app.antivirus.icap.*` configures host, port (default 1344), service path (default `avscan`), TLS on or off, the name of an SSL bundle for trust material (default the existing `truststore` bundle), and the vendor profile (default `c-icap-clamav`), as a `@ConfigurationProperties` record. The existing `app.antivirus.timeout` (connect and probe) and `app.antivirus.scan-timeout` (one scan) apply to both engines. `app.antivirus.host`, `.port` and `.max-stream-size` apply only to `clamd`, and so does the `StreamMaxLength` contract.
+- REQ-014: `app.antivirus.icap.*` configures host, port (default 1344), service path (default `avscan`), TLS on or off, the name of an SSL bundle for trust material (default the existing `trustStore` bundle, the one the S3 client uses), and the vendor profile (default `c-icap-clamav`), as a `@ConfigurationProperties` record. The existing `app.antivirus.timeout` (connect and probe) and `app.antivirus.scan-timeout` (one scan) apply to both engines. `app.antivirus.host`, `.port` and `.max-stream-size` apply only to `clamd`, and so does the `StreamMaxLength` contract.
 - REQ-015: With TLS on, the client checks the server certificate against the configured SSL bundle and checks the host name.
 - REQ-016: Each infected verdict log line includes the `ISTag` of the response, so the signature version is known. If `Max-Connections` from `OPTIONS` is below `app.admission.upload.max-concurrent`, the application logs a WARN.
 - REQ-017: With `engine=icap`, each pod's startup probe and each periodic re-probe, after a successful `OPTIONS`, also scans the EICAR string (built at runtime, never stored as a literal in the source) with a `RESPMOD` request bounded by `app.antivirus.timeout`. The probe succeeds only if the verdict is infected. A clean verdict means that the ICAP server lets files through without scanning: the application logs an ERROR, sets `televerse.av.available` to 0, and treats every upload scan as a technical failure (REQ-006, `fail-mode`) until a later probe gets an infected canary verdict. A technical failure of the canary counts as a failed probe. The canary scan is not recorded in the `televerse.av.scan.*` and `televerse.av.infections.total` meters and is not logged as a detected malware. The clamd engine has no canary: its `PING` goes to the scanning engine itself.
@@ -210,14 +210,14 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 
 #### Phase 120: ICAP client
 
-- [ ] Task 120.100: Add the `app.antivirus.icap.*` record with defaults.
-- [ ] Task 120.110: Implement the request encoder: request line, `Host`, `Allow: 204`, `Preview`, synthetic encapsulated headers, `Encapsulated` offsets, chunked body from a wrapped buffer.
-- [ ] Task 120.120: Implement the hand-written response decoder (status line through `HttpVersion.valueOf(String)` or own parsing) with folded headers, the size limits and body discarding of REQ-012, and detection of a missing terminating chunk.
-- [ ] Task 120.130: Implement `OPTIONS` and keep its values for the following scans (REQ-008).
-- [ ] Task 120.140: Implement `RESPMOD` with Preview, `0; ieof`, `100 Continue`, `204`, and early final responses.
-- [ ] Task 120.150: Implement the vendor profile interface and the `c-icap-clamav` profile, with the verdict rules of REQ-004 and the header parsing of REQ-005.
-- [ ] Task 120.160: Add TLS with the SSL bundle and host name check.
-- [ ] Task 120.170: Close the connection on timeout and cancellation.
+- [x] Task 120.100: Add the `app.antivirus.icap.*` record with defaults.
+- [x] Task 120.110: Implement the request encoder: request line, `Host`, `Allow: 204`, `Preview`, synthetic encapsulated headers, `Encapsulated` offsets, chunked body from a wrapped buffer.
+- [x] Task 120.120: Implement the hand-written response decoder (status line through `HttpVersion.valueOf(String)` or own parsing) with folded headers, the size limits and body discarding of REQ-012, and detection of a missing terminating chunk.
+- [x] Task 120.130: Implement `OPTIONS` and keep its values for the following scans (REQ-008).
+- [x] Task 120.140: Implement `RESPMOD` with Preview, `0; ieof`, `100 Continue`, `204`, and early final responses.
+- [x] Task 120.150: Implement the vendor profile interface and the `c-icap-clamav` profile, with the verdict rules of REQ-004 and the header parsing of REQ-005.
+- [x] Task 120.160: Add TLS with the SSL bundle and host name check. Implemented (`IcapScanner.sslContext`, endpoint identification `HTTPS`); not tested yet: ACC-011 is tested with the fake server in Task 140.100.
+- [x] Task 120.170: Close the connection on timeout and cancellation.
 
 #### Phase 130: Integration in the service
 
@@ -253,7 +253,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 
 ### Current Status
 
-**As of 2026-12-04**: In progress. Phases 100 to 115 done; next is Phase 120 (ICAP client). After Phase 110: 503 tests, 0 failures, 0 skipped. Planned and refined twice on 2026-12-04 (test strategy, then findings checked against the c-icap, c-icap-modules and ClamAV source and a real ClamAV scan); canary probe decided (REQ-017). Announced upstream in republique-et-canton-de-geneve/ge-televerse-back#1; fork tracking in dfch/ge-televerse-back#3.
+**As of 2026-12-04**: In progress. Phases 100 to 120 done; next is Phase 130 (integration in the service). After Phase 110: 503 tests, 0 failures, 0 skipped. Planned and refined twice on 2026-12-04 (test strategy, then findings checked against the c-icap, c-icap-modules and ClamAV source and a real ClamAV scan); canary probe decided (REQ-017). Announced upstream in republique-et-canton-de-geneve/ge-televerse-back#1; fork tracking in dfch/ge-televerse-back#3.
 
 ### Blockers
 
@@ -262,6 +262,16 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 ### Updates
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-04 16:31:23.000Z - Phase 120 done: ICAP client
+
+New package `service.icap`: `IcapProperties` (`app.antivirus.icap.*`; host and service validated, since both go into the request line), `IcapRequestEncoder` (fixed synthetic HTTP headers, exact `Encapsulated` offsets, 64 KB chunks that are slices of the upload), `IcapResponseParser` (hand-written, incremental, 16 KB header limit, body discarded chunk by chunk, folded headers kept as lines, truncated body reported), `IcapOptions`, `IcapVendorProfile` and `CIcapClamavProfile` (`X-Infection-Found`, folded `X-Violations-Found`, `X-Virus-ID`), `IcapVerdicts` (REQ-004 rules; signature names cleaned; `UNKNOWN` when unreadable), `IcapText` (REQ-011), `IcapScanner` (new connection per request, connect timeout, OPTIONS probe bounded by `timeout`, RESPMOD with or without preview, `0; ieof`, `100 Continue`, early final response with the write error ignored, connection closed on every outcome, optional TLS with host name check). Not wired yet: `engine=icap` is Phase 130.
+
+Correction: the existing SSL bundle is named `trustStore`, not `truststore` (REQ-014 updated; `S3Configuration` uses the same name).
+
+Tests: `IcapResponseParserTest` (26: the eight recordings whole, byte by byte and in random slices, plus broken input), `IcapVerdictsTest` (14), `IcapRequestEncoderTest` (7), `IcapPropertiesTest` (5). Beyond the plan, `IcapScannerLiveTest` (5) runs the scanner against the real stack (no preview, `0; ieof`, `100 Continue`, EICAR, marker at the end of a 20 MB file, empty file): all pass with `ICAP_TEST_ENDPOINT=127.0.0.1:1344`. Its helper `testutil/IcapTestEndpoint` already implements the skip and the `-Dicap.it.required=true` switch of ACC-017; without the variable the 5 tests are skipped, with the switch they fail. Full suite without the variable: 560 tests, 0 failures, 5 skipped.
+
+Found on the way: (1) a bug in the test stack, fixed: after a recreate, the socket left in the volume made the image's `/init` delete its wait link and stop clamd after 30 minutes, while the health check still passed; the entrypoint now removes the stale socket. With clamd gone, c-icap answered `500` and the client reported a technical failure, as it should. (2) For an empty file, c-icap logs "No preview data, can not get required info to scan" and returns the content unchanged (`200`), so the verdict is clean; harmless for an empty file.
 
 #### 2026-12-04 15:46:11.000Z - Phase 115 done: test stack, recordings, checks
 

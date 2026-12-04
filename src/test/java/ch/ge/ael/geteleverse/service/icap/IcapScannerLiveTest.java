@@ -1,0 +1,106 @@
+package ch.ge.ael.geteleverse.service.icap;
+
+import ch.ge.ael.geteleverse.config.AntivirusProperties;
+import ch.ge.ael.geteleverse.config.IcapProperties;
+import ch.ge.ael.geteleverse.service.ProbeResult;
+import ch.ge.ael.geteleverse.service.ScanVerdict;
+import ch.ge.ael.geteleverse.testutil.IcapTestEndpoint;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.util.unit.DataSize;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.List;
+import java.util.Random;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * {@link IcapScanner} contre la vraie pile c-icap + ClamAV
+ * ({@code src/test/docker/icap/}, {@code ICAP_TEST_ENDPOINT}). Couvre le
+ * protocole de bout en bout ; le test par l'endpoint d'upload est ACC-007.
+ */
+class IcapScannerLiveTest {
+
+    private static final String MARKER = "GE-TELEVERSE-ICAP-TEST-MARKER-7f3c9a2e5b1d4068";
+    private static final String MARKER_SIGNATURE = "Televerse.Test.IcapMarker.UNOFFICIAL";
+
+    private IcapScanner scanner;
+
+    @BeforeEach
+    void setUp() {
+        var endpoint = IcapTestEndpoint.require();
+        var antivirus = new AntivirusProperties(true, null, null, 0, Duration.ofSeconds(5), Duration.ofSeconds(60),
+                DataSize.ofMegabytes(60), null, null);
+        var icap = new IcapProperties(endpoint.host(), endpoint.port(), null, false, null, null);
+        scanner = new IcapScanner(antivirus, icap, new CIcapClamavProfile(), null);
+    }
+
+    /** Chaîne EICAR décodée à l'exécution : ni fichier EICAR ni constante en clair dans le dépôt. */
+    private static byte[] eicar() {
+        return EicarCanary.bytes();
+    }
+
+    private static byte[] withMarkerAtTheEnd(byte[] content) {
+        var marker = MARKER.getBytes(StandardCharsets.US_ASCII);
+        var out = new byte[content.length + marker.length];
+        System.arraycopy(content, 0, out, 0, content.length);
+        System.arraycopy(marker, 0, out, content.length, marker.length);
+        return out;
+    }
+
+    private static byte[] clean(int size) {
+        var bytes = new byte[size];
+        new Random(size).nextBytes(bytes);
+        return bytes;
+    }
+
+    private ScanVerdict scan(byte[] bytes) {
+        return scanner.scan(bytes, "f.bin").block(Duration.ofSeconds(60));
+    }
+
+    @Test
+    void probe_readsOptions() {
+        assertThat(scanner.options()).isNull();
+
+        assertThat(scanner.probe().block(Duration.ofSeconds(10))).isEqualTo(ProbeResult.UP);
+
+        assertThat(scanner.options().preview()).isEqualTo(1024);
+        assertThat(scanner.options().istag()).startsWith("\"CI0001-");
+        assertThat(scanner.options().optionsTtl()).isEqualTo(3600);
+    }
+
+    @Test
+    void withoutPreview_beforeTheFirstProbe() {
+        assertThat(scan(clean(10_000))).isEqualTo(ScanVerdict.Clean.INSTANCE);
+        assertThat(scan(eicar())).isEqualTo(new ScanVerdict.Infected(List.of("Eicar-Test-Signature")));
+        assertThat(scan(withMarkerAtTheEnd(clean(10_000))))
+                .isEqualTo(new ScanVerdict.Infected(List.of(MARKER_SIGNATURE)));
+    }
+
+    @Test
+    void withPreview_ieofAndContinue() {
+        scanner.probe().block(Duration.ofSeconds(10));
+        // Plus petit que le preview : tout part dans le preview avec « 0; ieof ».
+        assertThat(scan(clean(500))).isEqualTo(ScanVerdict.Clean.INSTANCE);
+        assertThat(scan(eicar())).isEqualTo(new ScanVerdict.Infected(List.of("Eicar-Test-Signature")));
+        // Plus grand : preview, 100 Continue, puis le reste.
+        assertThat(scan(clean(200_000))).isEqualTo(ScanVerdict.Clean.INSTANCE);
+        assertThat(scan(withMarkerAtTheEnd(clean(200_000))))
+                .isEqualTo(new ScanVerdict.Infected(List.of(MARKER_SIGNATURE)));
+    }
+
+    @Test
+    void markerAtTheEndOfALargeFile() {
+        scanner.probe().block(Duration.ofSeconds(10));
+        assertThat(scan(withMarkerAtTheEnd(clean(20 * 1024 * 1024))))
+                .isEqualTo(new ScanVerdict.Infected(List.of(MARKER_SIGNATURE)));
+    }
+
+    @Test
+    void emptyFile_isClean() {
+        scanner.probe().block(Duration.ofSeconds(10));
+        assertThat(scan(new byte[0])).isEqualTo(ScanVerdict.Clean.INSTANCE);
+    }
+}

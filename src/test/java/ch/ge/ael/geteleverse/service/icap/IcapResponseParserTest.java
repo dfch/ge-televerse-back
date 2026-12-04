@@ -1,0 +1,213 @@
+package ch.ge.ael.geteleverse.service.icap;
+
+import io.netty.buffer.Unpooled;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Random;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/**
+ * Lecture des réponses ICAP enregistrées sur c-icap
+ * ({@code src/test/resources/fixtures/icap/}), puis des cas que le serveur ne
+ * produit pas à la demande (corps tronqué, en-têtes trop grands, réponse mal
+ * formée). Chaque fichier commence par la réponse à l'{@code OPTIONS} que
+ * {@code c-icap-client} envoie avant le {@code RESPMOD}.
+ */
+class IcapResponseParserTest {
+
+    enum Split { WHOLE, BYTE_BY_BYTE, RANDOM }
+
+    static byte[] fixture(String name) throws IOException {
+        try (InputStream in = IcapResponseParserTest.class.getResourceAsStream("/fixtures/icap/" + name)) {
+            assertThat(in).as(name).isNotNull();
+            return in.readAllBytes();
+        }
+    }
+
+    static List<IcapResponse> parse(byte[] bytes, Split split) {
+        var parser = new IcapResponseParser();
+        var out = new ArrayList<IcapResponse>();
+        var random = new Random(7);
+        int pos = 0;
+        while (pos < bytes.length) {
+            int n = switch (split) {
+                case WHOLE -> bytes.length;
+                case BYTE_BY_BYTE -> 1;
+                case RANDOM -> 1 + random.nextInt(300);
+            };
+            n = Math.min(n, bytes.length - pos);
+            var buf = Unpooled.wrappedBuffer(bytes, pos, n);
+            parser.feed(buf, out::add);
+            assertThat(buf.isReadable()).isFalse();
+            pos += n;
+        }
+        parser.end(out::add);
+        return out;
+    }
+
+    static List<Integer> statuses(List<IcapResponse> responses) {
+        return responses.stream().map(IcapResponse::status).toList();
+    }
+
+    @ParameterizedTest
+    @EnumSource(Split.class)
+    void options(Split split) throws IOException {
+        var r = parse(fixture("options.response.bin"), split);
+
+        assertThat(statuses(r)).containsExactly(200);
+        var h = r.getFirst().headers();
+        assertThat(h.first("Preview")).isEqualTo("1024");
+        assertThat(h.first("Methods")).isEqualTo("RESPMOD, REQMOD");
+        assertThat(h.first("ISTag")).startsWith("\"CI0001-");
+        assertThat(r.getFirst().httpStatus()).isNull();
+        assertThat(r.getFirst().bodyComplete()).isTrue();
+    }
+
+    @ParameterizedTest
+    @EnumSource(Split.class)
+    void cleanWithIeof_is204(Split split) throws IOException {
+        assertThat(statuses(parse(fixture("clean-ieof.response.bin"), split))).containsExactly(200, 204);
+    }
+
+    @ParameterizedTest
+    @EnumSource(Split.class)
+    void cleanAfterContinue_is100Then204(Split split) throws IOException {
+        assertThat(statuses(parse(fixture("clean-continue.response.bin"), split))).containsExactly(200, 100, 204);
+    }
+
+    @ParameterizedTest
+    @EnumSource(Split.class)
+    void infected_isA200WithEncapsulated403_andACompleteBody(Split split) throws IOException {
+        for (var name : List.of("infected-ieof.response.bin", "infected-continue.response.bin")) {
+            var r = parse(fixture(name), split);
+            var last = r.getLast();
+
+            assertThat(last.status()).as(name).isEqualTo(200);
+            assertThat(last.httpStatus()).as(name).isEqualTo(403);
+            assertThat(last.bodyComplete()).as(name).isTrue();
+            assertThat(last.headers().first("X-Infection-Found"))
+                    .isEqualTo("Type=0; Resolution=2; Threat=Televerse.Test.IcapMarker.UNOFFICIAL;");
+            // En-tête replié : les lignes de continuation restent séparées.
+            assertThat(last.headers().all("X-Violations-Found").getFirst())
+                    .containsExactly("1", "-", "Televerse.Test.IcapMarker.UNOFFICIAL", "0", "0");
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(Split.class)
+    void engineDown_is500(Split split) throws IOException {
+        assertThat(statuses(parse(fixture("engine-down-ieof.response.bin"), split))).containsExactly(200, 500);
+        assertThat(statuses(parse(fixture("engine-down-continue.response.bin"), split))).containsExactly(200, 100, 500);
+    }
+
+    @Test
+    void noEngine_is204_evenForAnInfectedFile() throws IOException {
+        // Pourquoi la sonde canari existe (REQ-017) : ce 204 ne se distingue pas d'un fichier propre.
+        assertThat(statuses(parse(fixture("no-engine-infected-ieof.response.bin"), Split.WHOLE)))
+                .containsExactly(200, 204);
+    }
+
+    @Test
+    void truncatedBody_givesAnIncompleteResponse() throws IOException {
+        var bytes = fixture("infected-ieof.response.bin");
+        // Sans le chunk final « 0\r\n\r\n ».
+        var r = parse(Arrays.copyOf(bytes, bytes.length - 5), Split.WHOLE);
+
+        assertThat(r.getLast().status()).isEqualTo(200);
+        assertThat(r.getLast().bodyComplete()).isFalse();
+    }
+
+    @Test
+    void cleanTwoHundred_withCompleteBody() {
+        var r = parse(ascii("ICAP/1.0 200 OK\r\nISTag: \"x\"\r\nEncapsulated: res-hdr=0, res-body=38\r\n\r\n"
+                + "HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\n"
+                + "3\r\nabc\r\n0\r\n\r\n"), Split.BYTE_BY_BYTE);
+
+        assertThat(r).singleElement().satisfies(x -> {
+            assertThat(x.status()).isEqualTo(200);
+            assertThat(x.httpStatus()).isEqualTo(200);
+            assertThat(x.bodyComplete()).isTrue();
+        });
+    }
+
+    @Test
+    void closedBeforeAnyByte_isNoResponse() {
+        assertThat(parse(new byte[0], Split.WHOLE)).isEmpty();
+    }
+
+    @Test
+    void closedInTheMiddleOfTheHeaders_isAProtocolError() {
+        assertThatThrownBy(() -> parse(ascii("ICAP/1.0 204 Unmodified\r\nISTag:"), Split.WHOLE))
+                .isInstanceOf(IcapProtocolException.class);
+    }
+
+    @Test
+    void malformedStatusLine_isAProtocolError() {
+        assertThatThrownBy(() -> parse(ascii("HTTP/1.1 200 OK\r\n\r\n"), Split.WHOLE))
+                .isInstanceOf(IcapProtocolException.class).hasMessageContaining("status line");
+        assertThatThrownBy(() -> parse(ascii("ICAP/1.0 OK\r\n\r\n"), Split.WHOLE))
+                .isInstanceOf(IcapProtocolException.class);
+    }
+
+    @Test
+    void oversizedIcapHeaders_areRejected() {
+        var big = "ICAP/1.0 200 OK\r\nX-Big: " + "a".repeat(IcapResponseParser.MAX_HEADER_BYTES) + "\r\n\r\n";
+        assertThatThrownBy(() -> parse(ascii(big), Split.WHOLE))
+                .isInstanceOf(IcapProtocolException.class).hasMessageContaining("larger than");
+    }
+
+    @Test
+    void oversizedEncapsulatedHeaders_areRejected() {
+        var r = "ICAP/1.0 200 OK\r\nEncapsulated: res-hdr=0, res-body=" + IcapResponseParser.MAX_HEADER_BYTES + "\r\n\r\n";
+        assertThatThrownBy(() -> parse(ascii(r), Split.WHOLE))
+                .isInstanceOf(IcapProtocolException.class).hasMessageContaining("encapsulated headers larger");
+    }
+
+    @Test
+    void largeBody_isSkippedWithoutBeingKept() {
+        // 10 Mo de corps en chunks de 1 Mo : lus et jetés.
+        var parser = new IcapResponseParser();
+        var out = new ArrayList<IcapResponse>();
+        parser.feed(Unpooled.wrappedBuffer(ascii(
+                "ICAP/1.0 200 OK\r\nEncapsulated: res-hdr=0, res-body=19\r\n\r\nHTTP/1.1 200 OK\r\n\r\n")), out::add);
+        var chunk = new byte[1 << 20];
+        for (int i = 0; i < 10; i++) {
+            parser.feed(Unpooled.wrappedBuffer(ascii("100000\r\n")), out::add);
+            parser.feed(Unpooled.wrappedBuffer(chunk), out::add);
+            parser.feed(Unpooled.wrappedBuffer(ascii("\r\n")), out::add);
+        }
+        assertThat(out).isEmpty();
+        parser.feed(Unpooled.wrappedBuffer(ascii("0\r\n\r\n")), out::add);
+
+        assertThat(out).singleElement().satisfies(x -> assertThat(x.bodyComplete()).isTrue());
+    }
+
+    @Test
+    void chunkLongerThanDeclared_isAProtocolError() {
+        assertThatThrownBy(() -> parse(ascii("ICAP/1.0 200 OK\r\nEncapsulated: res-hdr=0, res-body=19\r\n\r\n"
+                + "HTTP/1.1 200 OK\r\n\r\n" + "2\r\nabc\r\n0\r\n\r\n"), Split.WHOLE))
+                .isInstanceOf(IcapProtocolException.class);
+    }
+
+    @Test
+    void malformedEncapsulatedHeader_isAProtocolError() {
+        assertThatThrownBy(() -> parse(ascii("ICAP/1.0 200 OK\r\nEncapsulated: res-hdr=x\r\n\r\n"), Split.WHOLE))
+                .isInstanceOf(IcapProtocolException.class);
+        assertThatThrownBy(() -> parse(ascii("ICAP/1.0 200 OK\r\nEncapsulated: res-hdr=0\r\n\r\n"), Split.WHOLE))
+                .isInstanceOf(IcapProtocolException.class).hasMessageContaining("body entry");
+    }
+
+    private static byte[] ascii(String s) {
+        return s.getBytes(StandardCharsets.ISO_8859_1);
+    }
+}

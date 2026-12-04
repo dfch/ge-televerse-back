@@ -18,7 +18,9 @@ services:
     #   doit pouvoir y créer son socket ;
     # - /init attend /run/clamav/clamd.sock ou /tmp/clamd.sock et s'arrête après
     #   CLAMD_STARTUP_TIMEOUT sans l'un des deux : le lien /tmp/clamd.sock vers
-    #   notre socket lui suffit ;
+    #   notre socket lui suffit. Le socket d'un démarrage précédent, resté dans
+    #   le volume, est supprimé d'abord : sinon /init voit un socket au bout du
+    #   lien, supprime le lien et attend 30 min avant de s'arrêter ;
     # - /init fait un chown -R de /var/lib/clamav : la signature de test est
     #   copiée dedans plutôt que montée, sinon le chown échoue (montage en
     #   lecture seule) ou change le propriétaire du fichier sur l'hôte.
@@ -30,7 +32,7 @@ services:
     #   avant /usr/sbin dans le PATH de l'image, n'est pas rattachée. Rien ne
     #   change sur l'hôte.
     entrypoint: ["sh", "-c",
-                 "mkdir -p /usr/local/sbin && cp /usr/sbin/clamd /usr/local/sbin/clamd && chown clamav:clamav /run/clamav && ln -sf /run/clamav/clamd.ctl /tmp/clamd.sock && cp /televerse/televerse-test.ndb /var/lib/clamav/ && exec /init"]
+                 "mkdir -p /usr/local/sbin && cp /usr/sbin/clamd /usr/local/sbin/clamd && chown clamav:clamav /run/clamav && rm -f /run/clamav/clamd.ctl && ln -sf /run/clamav/clamd.ctl /tmp/clamd.sock && cp /televerse/televerse-test.ndb /var/lib/clamav/ && exec /init"]
     volumes:
       - clamd-socket:/run/clamav
       - ./clamd/clamd.conf:/etc/clamav/clamd.conf:ro
