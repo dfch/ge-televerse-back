@@ -355,9 +355,11 @@ spring:
     multipart:
       # Un upload = un fichier. Au-delà : 400 INVALID_MULTIPART.
       max-parts: 1
-      # Plafond par fichier, piloté par app.limits.multipart-ceiling. Doit rester
-      # ≤ app.antivirus.max-stream-size et StreamMaxLength (clamd), pour qu'un fichier
-      # accepté soit toujours intégralement scanné. Au-delà : 413 FILE_TOO_LARGE.
+      # Plafond par fichier, piloté par app.limits.multipart-ceiling. Pour qu'un
+      # fichier accepté soit toujours intégralement scanné, il doit rester
+      # ≤ app.antivirus.max-stream-size et StreamMaxLength avec le moteur clamd, et
+      # dans les limites du contrat serveur (src/test/docker/icap/README.md) avec le
+      # moteur icap. Au-delà : 413 FILE_TOO_LARGE.
       max-disk-usage-per-part: ${app.limits.multipart-ceiling}
       # Au-delà, la part déborde sur disque (répertoire temporaire du pod).
       max-in-memory-size: 256KB

@@ -10,8 +10,8 @@ import java.time.Duration;
  * {@code engine} : {@code clamd} (protocole TCP natif 3310) ou {@code icap}
  * (RFC 3507, réglages dans {@link IcapProperties}).
  *
- * <p>Quand {@code enabled=true}, chaque upload passe par un PING au démarrage puis
- * un scan avant la branche image/PDF. Quand {@code enabled=false}, le
+ * <p>Quand {@code enabled=true}, le moteur est sondé au démarrage puis chaque
+ * upload est scanné avant la branche image/PDF. Quand {@code enabled=false}, le
  * service log « disabled » au démarrage et la méthode {@code scan} est un
  * no-op — utile en dev local (pas de moteur antivirus disponible).</p>
  *
@@ -88,7 +88,7 @@ public record AntivirusProperties(
     public enum FailMode {
         /** Refuse l'upload : 503 ANTIVIRUS_UNAVAILABLE. Défaut prod : on préfère refuser plutôt que stocker non scanné. */
         CLOSED,
-        /** Laisse passer l'upload avec un WARN. Réservé aux environnements où l'AV est best-effort. */
+        /** Laisse passer l'upload, erreur journalisée. Réservé aux environnements où l'AV est best-effort. */
         OPEN
     }
 }

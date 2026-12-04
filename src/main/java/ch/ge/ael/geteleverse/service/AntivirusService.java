@@ -25,6 +25,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * <p>Cycle de vie :</p>
  * <ul>
  *   <li><b>Démarrage</b> : un probe borné par {@code app.antivirus.timeout}
+ *       (par étape avec ICAP : l'{@code OPTIONS}, puis le canari)
  *       initialise l'état de disponibilité.</li>
  *   <li><b>Re-probe périodique</b> : un {@link Scheduled} relance le probe toutes
  *       les {@code app.antivirus.probe-interval} et met à jour la gauge
@@ -41,7 +42,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * injoignable, timeout, erreur protocole) est traité selon
  * {@code app.antivirus.fail-mode}. {@code CLOSED} (défaut prod) lève
  * {@link AntivirusUnavailableException} → 503. {@code OPEN} laisse passer
- * l'upload avec un WARN. <b>Une infection avérée reste toujours bloquée</b>
+ * l'upload, erreur journalisée. <b>Une infection avérée reste toujours bloquée</b>
  * indépendamment du fail-mode.</p>
  */
 @Service
@@ -112,7 +113,7 @@ public class AntivirusService {
      *         {@link InfectedFileException} si une signature est détectée ;
      *         {@link Mono#error} avec {@link AntivirusUnavailableException} si
      *         le moteur est injoignable et {@code fail-mode=CLOSED} ;
-     *         {@code Mono.empty()} (avec WARN) si {@code fail-mode=OPEN}.
+     *         {@code Mono.empty()} (erreur journalisée) si {@code fail-mode=OPEN}.
      *         No-op {@code Mono.empty()} si le service est désactivé.
      */
     public Mono<Void> scan(byte[] bytes, String filename) {
@@ -186,7 +187,8 @@ public class AntivirusService {
     /**
      * Probe synchrone : tourne au démarrage et sur le thread du re-probe
      * planifié, jamais sur la boucle d'événements. Le scanner borne l'attente
-     * par {@code app.antivirus.timeout} et journalise lui-même l'échec.
+     * par {@code app.antivirus.timeout} (par étape avec ICAP) et journalise
+     * lui-même l'échec.
      */
     private boolean probe() {
         var result = scanner.probe().onErrorReturn(ProbeResult.DOWN).block();

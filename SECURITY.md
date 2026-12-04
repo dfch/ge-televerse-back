@@ -182,9 +182,11 @@ dans `application.yml`.
 Ces mécanismes sont documentés dans le [README](README.md) ; ce résumé sert à cadrer
 un rapport et à éviter les doublons sur des comportements volontaires.
 
-- **Antivirus.** Tout fichier téléversé est scanné par ClamAV (INSTREAM) avant
-  stockage. En production le `fail-mode` est `closed` : l'indisponibilité de `clamd`
-  fait échouer le téléversement plutôt que de stocker un fichier non scanné.
+- **Antivirus.** Tout fichier téléversé est scanné avant stockage, par clamd
+  (INSTREAM) ou par un serveur ICAP selon `app.antivirus.engine`. En production le
+  `fail-mode` est `closed` : un antivirus injoignable, ou un serveur ICAP dont la
+  sonde canari montre qu'il ne scanne pas, fait échouer le téléversement plutôt que
+  de stocker un fichier non scanné.
 - **Contrôle du type de fichier.** Le routage PDF/image se fait sur les *magic bytes*
   du contenu, pas sur le `Content-Type` déclaré par le client, et une liste blanche
   de formats est appliquée.

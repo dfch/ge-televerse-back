@@ -30,7 +30,9 @@ docker compose -f src/test/docker/icap/compose.yaml down -v
 
 Versions : ClamAV 1.5.5 (image `clamav/clamav:stable` épinglée par digest,
 signatures daily 28196 incluses, freshclam désactivé), c-icap 0.5.10-6.1+b2 et
-c-icap-modules 0.5.7-1 (Debian trixie, instantané `20261201T000000Z`).
+c-icap-modules 0.5.7-1 (Debian trixie, instantané `20261201T000000Z`). La pile
+n'est vérifiée que sur amd64 : `c-icap/c-icap.conf` désigne les modules sous
+`/usr/lib/x86_64-linux-gnu/`.
 
 ## Contrat de configuration côté serveur
 
@@ -104,8 +106,8 @@ ICAP_TEST_ENDPOINT=127.0.0.1:1344 ICAP_TEST_NO_ENGINE_ENDPOINT=127.0.0.1:1345 \
   mvn test -Dicap.it.required=true
 ```
 
-Sans ces variables, les tests réels (`IcapScannerLiveTest`, `IcapNoEngineLiveTest`)
-sont sautés, ce que montre le rapport Surefire. Avec `-Dicap.it.required=true`,
+Sans ces variables, les tests réels (`IcapScannerLiveTest`, `IcapNoEngineLiveTest`,
+`AntivirusUploadIcapTest`) sont sautés, ce que montre le rapport Surefire. Avec `-Dicap.it.required=true`,
 ils échouent au lieu d'être sautés.
 
 ## Enregistrer les échanges

@@ -184,9 +184,11 @@ document retrieval proxy, default configuration delivered in `application.yml`.
 These mechanisms are documented in the [README](README.en.md); this summary serves to
 frame a report and to avoid duplicate reports about intended behavior.
 
-- **Antivirus.** Every uploaded file is scanned by ClamAV (INSTREAM) before storage.
-  In production the `fail-mode` is `closed`: if `clamd` is unavailable, the upload
-  fails rather than storing an unscanned file.
+- **Antivirus.** Every uploaded file is scanned before storage, by clamd (INSTREAM)
+  or by an ICAP server, depending on `app.antivirus.engine`. In production the
+  `fail-mode` is `closed`: if the antivirus is unreachable, or if the canary probe
+  shows that the ICAP server does not scan, the upload fails rather than storing an
+  unscanned file.
 - **File type check.** PDF/image routing is based on the *magic bytes* of the
   content, not on the `Content-Type` declared by the client, and an allowlist of
   formats is applied.

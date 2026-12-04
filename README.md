@@ -137,7 +137,7 @@ Chaque upload est scanné avant tout traitement : `UploadController` appelle `An
 
 **Une infection avérée reste bloquée dans les deux modes** — le fail-mode n'arbitre que l'indisponibilité, jamais un verdict positif.
 
-**Probe.** Un probe au démarrage initialise l'état de disponibilité, puis un `@Scheduled` le rejoue toutes les `app.antivirus.probe-interval` et alimente la gauge `televerse.av.available` (0/1) — de quoi alerter sur un moteur tombé sans attendre le prochain upload. Le probe est borné par `app.antivirus.timeout`.
+**Probe.** Un probe au démarrage initialise l'état de disponibilité, puis un `@Scheduled` le rejoue toutes les `app.antivirus.probe-interval` et alimente la gauge `televerse.av.available` (0/1) — de quoi alerter sur un moteur tombé sans attendre le prochain upload. Le probe est borné par `app.antivirus.timeout` ; avec le moteur `icap`, chaque étape l'est (l'`OPTIONS`, puis le canari), soit au plus deux fois cette valeur.
 
 En dev, `app.antivirus.enabled: false` rend `scan(...)` no-op.
 

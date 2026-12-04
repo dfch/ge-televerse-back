@@ -140,7 +140,7 @@ Every upload is scanned before any processing: `UploadController` calls `Antivir
 
 **A confirmed infection stays blocked in both modes**: the fail-mode only decides on unavailability, never on a positive verdict.
 
-**Probe.** A probe at startup initializes the availability state, then a `@Scheduled` task repeats it every `app.antivirus.probe-interval` and feeds the `televerse.av.available` gauge (0/1), enough to alert on a down engine without waiting for the next upload. The probe is bounded by `app.antivirus.timeout`.
+**Probe.** A probe at startup initializes the availability state, then a `@Scheduled` task repeats it every `app.antivirus.probe-interval` and feeds the `televerse.av.available` gauge (0/1), enough to alert on a down engine without waiting for the next upload. The probe is bounded by `app.antivirus.timeout`; with the `icap` engine, each step is (the `OPTIONS`, then the canary), so at most twice that value.
 
 In dev, `app.antivirus.enabled: false` makes `scan(...)` a no-op.
 
