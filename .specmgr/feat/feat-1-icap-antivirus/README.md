@@ -4,8 +4,8 @@ created: '2026-12-03T14:23:35.129+01:00'
 id: feat-1-icap-antivirus
 status: progress
 type: feat
-updated: '2026-12-04T18:42:40.000+01:00'
-version: 1.15.0
+updated: '2026-12-04T19:12:40.000+01:00'
+version: 1.15.1
 ---
 
 # Feature: ICAP (RFC 3507) support for the antivirus scan
@@ -262,6 +262,10 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 ### Updates
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-04 18:12:40.000Z - One-off lint pass before the PR
+
+At the user's request, linters run once on the files of the branch (nothing committed but the fixes; a lint feature may come later). Findings counted only on lines changed against `fork/main`. `javac -Xlint:all`: 2 findings; fixed a deprecated `HttpStatus` constant in a new test; `serialVersionUID` of `IcapProtocolException` left out, like every other exception of the repository. PMD (Maven plugin, default rules): nothing on changed lines; it did not analyse test code (no command-line switch for it), and running the PMD command-line tool on the tests was denied by the agent's permission check, so test code is not PMD-checked. SpotBugs (max effort, low threshold, main and tests): 13 findings on changed lines; fixed `IcapHeaders.all()` returning its internal list and made `IcapScanner` final; the other 11 kept with reasons (package-private mutation of `IcapHeaders`, deliberate `latch.await` in hanging mocks, fixed-seed test data, `throws Exception` on test methods, catch-all in the test certificate helper). shellcheck: one real bug fixed in `bin/100-160-00-install-build-tools.sh` (SC2337: `| grep -q` under `pipefail` can report an installed package as missing). hadolint: DL3008, the c-icap packages now pinned to exact versions (stable thanks to the snapshot); image rebuilt. `docker compose config`: valid. yamllint: only `line-length` (80) and `document-start`, which the repository does not follow (134 lines over 80 in `application.yml` before this branch). lychee: already done. Full suite with the rebuilt stack: 625 tests, 0 failures, 0 skipped.
 
 #### 2026-12-04 17:42:40.000Z - Documentation done (Tasks 150.100, 150.110, 150.120, 150.140)
 

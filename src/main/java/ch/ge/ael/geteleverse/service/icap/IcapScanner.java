@@ -53,7 +53,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * boucle d'événements.</p>
  */
 @Slf4j(topic = "antivirus")
-public class IcapScanner implements MalwareScanner {
+public final class IcapScanner implements MalwareScanner {
 
     private final AntivirusProperties antivirus;
     private final IcapProperties icap;

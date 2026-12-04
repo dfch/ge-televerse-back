@@ -26,7 +26,8 @@ MARK='# feat-1-icap-antivirus Task 100.160: Maven sur le JDK 21'
 
 missing=()
 for p in "${PKGS[@]}"; do
-  if dpkg-query -W -f='${Status}' "${p}" 2>/dev/null | grep -q 'install ok installed'; then
+  # Pas de « | grep -q » : avec pipefail, grep qui sort tôt peut faire échouer dpkg-query (SIGPIPE).
+  if [[ "$(dpkg-query -W -f='${Status}' "${p}" 2>/dev/null)" == *'install ok installed'* ]]; then
     echo "OK ${p} installed already: $(dpkg-query -W -f='${Version}' "${p}")"
   else
     missing+=("${p}")

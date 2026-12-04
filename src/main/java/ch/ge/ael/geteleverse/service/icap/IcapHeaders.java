@@ -32,7 +32,8 @@ public final class IcapHeaders {
 
     /** Toutes les valeurs de l'en-tête, chacune avec ses lignes, dans l'ordre reçu. */
     public List<List<String>> all(String name) {
-        return values.getOrDefault(name.toLowerCase(Locale.ROOT), Collections.emptyList());
+        // Vue en lecture seule : seul le lecteur de réponses ajoute des en-têtes.
+        return Collections.unmodifiableList(values.getOrDefault(name.toLowerCase(Locale.ROOT), Collections.emptyList()));
     }
 
     public boolean contains(String name) {

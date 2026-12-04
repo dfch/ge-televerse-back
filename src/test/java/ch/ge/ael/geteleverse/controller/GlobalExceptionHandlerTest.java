@@ -107,7 +107,8 @@ class GlobalExceptionHandlerTest {
 
         var response = handler.handleInfectedFile(ex, exchange);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        // Valeur numérique : HttpStatus.UNPROCESSABLE_ENTITY est déprécié (Spring 7).
+        assertThat(response.getStatusCode().value()).isEqualTo(422);
         assertThat(response.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isNull();
         var body = response.getBody();
         Assertions.assertNotNull(body);
