@@ -19,7 +19,7 @@ GE-Televerse lets a user scan a paper document with their phone and attach it di
 8. The SPA passes the `documentId` of the final PDF to the web component via **`window.postMessage()`**, which emits a DOM event to the host application.
 9. The host application retrieves the PDF via **`GET /api/documents/{documentId}`**, presenting an **OIDC JWT** (audience `AEL.TELEVERSE`). This call is *one-shot*: the PDF is deleted from S3 as soon as the response has been sent successfully.
 
-> **Who creates the session.** The **web component, on the host page**, not the SPA. This shift is deliberate: creation is the only point where the `Origin` of the business form is visible, and the size profile is derived from it (see [Create a session](#create-a-session)). The SPA, opened on the `televerser.<env>` domain, would only see its own `Origin` and could no longer tell the forms apart.
+> **Who creates the session.** The **web component, on the host page**, not the SPA. This placement is deliberate: creation is the only point where the `Origin` of the business form is visible, and the size profile is derived from it (see [Create a session](#create-a-session)). The SPA, opened on the `televerser.<env>` domain, would only see its own `Origin` and could no longer tell the forms apart.
 
 ## Architecture
 
@@ -200,7 +200,7 @@ The backend requires a valid `Origin` header (set automatically by browsers on e
 
 The `uploadUrl` (`https://<Host>/scan/<token>`) points to the host that serves the SPA and the mobile page, for the mobile handover. It is built from the `Host` header and **not** from the `Origin`: since the web component creates the session from the host page, the `Origin` is that of the form (cross-origin), not that of the SPA.
 
-**One session at a time per workstation.** If `app.originator.enabled` is on (default), the origin IP read from `X-Forwarded-For` is bound to the session (see [`televerse-originators`](#multi-pod-distribution)). A second creation from the same IP is refused as long as the first one is alive. The front end then offers a "j'ai fermé l'autre fenêtre" button that repeats the call with `?force=true`: the blocking session is purged on the server side before the new one is created.
+**One session at a time per workstation.** If `app.originator.enabled` is on (default), the origin IP read from `X-Forwarded-For` is bound to the session (see [`televerse-originators`](#multi-pod-distribution)). A second creation from the same IP is refused as long as the first one is alive. The front end then offers a "j'ai fermé l'autre fenêtre" button that retries the call with `?force=true`: the blocking session is purged on the server side before the new one is created.
 
 | HTTP code | `errorCode`                     | Cause                                                          |
 |-----------|---------------------------------|----------------------------------------------------------------|
@@ -380,7 +380,7 @@ Merges all the individual pages into a single composite PDF on S3, then emits th
 }
 ```
 
-During the merge, the session is frozen (`FINALIZING`): upload, edit, delete and reorder answer `409 SESSION_FINALIZING`. Once the composite PDF is written, the session moves to `FINALIZED` and releases its resources: pages and undo versions are purged from S3 on a best-effort basis (the bucket lifecycle stays the ultimate safety net), and their thumbnails from the Hazelcast cache. A repeated finalization returns the same `documentId`; a merge that fails or times out reopens the session.
+During the merge, the session is frozen (`FINALIZING`): upload, edit, delete and reorder answer `409 SESSION_FINALIZING`. Once the composite PDF is written, the session moves to `FINALIZED` and releases its resources: pages and undo versions are purged from S3 on a best-effort basis (the bucket lifecycle stays the ultimate safety net), and their thumbnails from the Hazelcast cache. A retried finalization returns the same `documentId`; a merge that fails or times out reopens the session.
 
 | HTTP code | `errorCode` | Condition |
 |---|---|---|
@@ -472,7 +472,7 @@ Ghostscript is invoked as a **subprocess** (binary resolved via the `PATH`, `gsw
 
 **Calibrating the workers.** `app.ghostscript.workers` follows the rule `vCPU - 1` (12 in preprod). The sizing is checked with `televerse.gs.peak.rss.bytes` (max peak RSS of one process since pod startup, via `/proc/<pid>/status:VmHWM`) against the pod's memory limit, and with `televerse.gs.current.rss.bytes` for instantaneous pressure. `televerse.gs.queue.depth` signals a saturating queue, and so abandoned recompressions.
 
-> **Preset and transparency.** `pdf-settings: /ebook` provides the defaults, but the `screen` / `ebook` / `printer` presets **flatten transparency and remove transparency groups**. The service therefore forces `-dColorConversionStrategy=/LeaveColorUnchanged`, and overrides the resolution to `image-resolution-dpi: 300` (the preset caps it at 150 DPI, too aggressive) to stay consistent with `app.image.dpi` of the image→PDF path. Any change to these settings is validated **on the rendering**, not on the size of the output file.
+> **Preset and transparency.** `pdf-settings: /ebook` provides the defaults, but the `screen` / `ebook` / `printer` presets **flatten transparency and remove transparency groups**. The service therefore forces `-dColorConversionStrategy=/LeaveColorUnchanged`, and overrides the resolution to `image-resolution-dpi: 300` (the preset caps it at 150 DPI, too aggressive) to stay consistent with `app.image.dpi` of the image→PDF path. Any change to these settings must be validated **on the rendering**, not on the size of the output file.
 
 ### Post-upload processing (on demand)
 
