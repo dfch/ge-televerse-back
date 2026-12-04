@@ -4,8 +4,8 @@ created: '2026-12-03T14:23:35.129+01:00'
 id: feat-1-icap-antivirus
 status: progress
 type: feat
-updated: '2026-12-04T19:12:40.000+01:00'
-version: 1.15.1
+updated: '2026-12-04T22:03:32.000+01:00'
+version: 1.16.0
 ---
 
 # Feature: ICAP (RFC 3507) support for the antivirus scan
@@ -34,8 +34,8 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
   - `200 OK` with encapsulated status `200`, no infection header, and a complete chunked body (terminating zero-size chunk received): clean.
   - `200 OK` whose chunked body ends without the terminating chunk, any other ICAP status, a timeout, a connection failure or a protocol error: technical failure.
 - REQ-005: An infected verdict raises `InfectedFileException` carrying the signature names parsed from the infection headers of the vendor profile. The parser handles folded (multi-line) headers and the `X-Infection-Found` structure (`Type=…; Resolution=…; Threat=<name>;`). When the header is present but cannot be parsed, the verdict is still infected, with the signature `UNKNOWN`. This holds regardless of `fail-mode`.
-- REQ-006: A technical failure follows the existing `app.antivirus.fail-mode` (`closed` gives `503 ANTIVIRUS_UNAVAILABLE`, `open` lets the upload through with a WARN).
-- REQ-007: The startup probe and the periodic re-probe send ICAP `OPTIONS`, are bounded by `app.antivirus.timeout`, and update the `televerse.av.available` gauge. The bound is a real one (finding R8 of FEAT feat-1-code-review): the connect timeout is set on the channel (`CONNECT_TIMEOUT_MILLIS`) from `app.antivirus.timeout`, a timeout closes the connection, and no thread waits for a hung server. The client opens a new connection for each request (no connection pool), so the host name is resolved again once the DNS record TTL has expired (Reactor Netty's default resolver honours the TTL, see Design Notes "Facts checked in the source"). An `OPTIONS` answer proves that c-icap runs, not that its engine scans; the canary scan of REQ-017 checks the engine.
+- REQ-006: A technical failure follows the existing `app.antivirus.fail-mode` (`closed` gives `503 ANTIVIRUS_UNAVAILABLE`, `open` lets the upload through and logs an ERROR, as ACC-004 states).
+- REQ-007: The startup probe and the periodic re-probe send ICAP `OPTIONS`, are bounded by `app.antivirus.timeout` for each step (the `OPTIONS`, then the canary of REQ-017, so at most twice that value), and update the `televerse.av.available` gauge. The bound is a real one (finding R8 of FEAT feat-1-code-review): the connect timeout is set on the channel (`CONNECT_TIMEOUT_MILLIS`) from `app.antivirus.timeout`, a timeout closes the connection, and no thread waits for a hung server. The client opens a new connection for each request (no connection pool), so the host name is resolved again once the DNS record TTL has expired (Reactor Netty's default resolver honours the TTL, see Design Notes "Facts checked in the source"). An `OPTIONS` answer proves that c-icap runs, not that its engine scans; the canary scan of REQ-017 checks the engine.
 - REQ-008: The client keeps the `Preview`, `ISTag`, `Options-TTL` and `Max-Connections` values of the last successful `OPTIONS` response and uses them for the following scans. If no probe has succeeded yet, the client sends no preview and still sends `Allow: 204`. `Options-TTL` does not schedule probes, `app.antivirus.probe-interval` does; if `Options-TTL` is shorter than `probe-interval`, the probe logs a WARN naming both values.
 - REQ-009: The server-side configuration that prevents unscanned pass-through is a documented contract, committed as the configuration files of the test stack (Task 115.100) and checked by the integration test:
   - c-icap starts only after clamd answers `PING`, and is restarted when clamd was not reachable at its start. Otherwise `virus_scan` answers every request with `204` (clean) for the life of the process, whatever `PassOnError` says.
@@ -75,7 +75,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 - [x] ACC-017: With `-Dicap.it.required=true`, the integration test fails instead of skipping when `ICAP_TEST_ENDPOINT` is not set or not reachable. The README "Lancer les tests" section gives the full command: start the stack, wait until it is healthy, run the test.
 - [x] ACC-018: A test shows that the infected log line contains the `ISTag` of the response, and that a `Max-Connections` below `app.admission.upload.max-concurrent` or an `Options-TTL` below `probe-interval` gives a WARN.
 - [x] ACC-019: A test shows that before the first successful probe a scan sends no preview and sends `Allow: 204`, and that after a probe it uses the announced `Preview` size.
-- [x] ACC-020: Tests against the fake server show for the canary of REQ-017: an infected canary verdict keeps the gauge at 1 and uploads are scanned; a clean canary verdict gives an ERROR, the gauge at 0, and `503 ANTIVIRUS_UNAVAILABLE` for uploads with `fail-mode=closed` (accepted with a WARN with `fail-mode=open`) until a later probe gets an infected verdict; the canary changes no `televerse.av.scan.*` or `televerse.av.infections.total` value. Against the real stack (Task 115.120), with clamd stopped before c-icap starts, the probe reports the service as unavailable.
+- [x] ACC-020: Tests against the fake server show for the canary of REQ-017: an infected canary verdict keeps the gauge at 1 and uploads are scanned; a clean canary verdict gives an ERROR, the gauge at 0, and `503 ANTIVIRUS_UNAVAILABLE` for uploads with `fail-mode=closed` (accepted, with an ERROR logged, with `fail-mode=open`) until a later probe gets an infected verdict; the canary changes no `televerse.av.scan.*` or `televerse.av.infections.total` value. Against the real stack (Task 115.120), with clamd stopped before c-icap starts, the probe reports the service as unavailable.
 - [x] ACC-021: `UploadControllerTest` shows, for each engine-independent refusal (`InfectedFileException`, and `AntivirusUnavailableException` with `fail-mode=closed`), that the upload gets its error code and that `StorageService` and the image/PDF processing are never called (finding TEST-3 of FEAT feat-1-code-review). The comment of `UploadControllerTest.java:92-94`, which refers to these tests, is then true.
 - [x] ACC-022: A configuration test shows the startup ERROR of REQ-018, and that the application still starts.
 - [x] ACC-023: Before Phase 110, tests pin down the current antivirus behaviour that the refactor moves or rewires, and each of them is shown to fail when that behaviour is broken on purpose: the values recorded in the `televerse.av.*` meters for clean, infected, failed and disabled scans; the scan timeout with both `fail-mode` values; the availability set by scans; the exact bytes sent to clamd and the merged signatures; the HTTP mapping of `InfectedFileException` and `AntivirusUnavailableException`; the absence of conversion, storage and session changes after a refusal (ACC-021); the defaults and the `application.yml` values of `app.antivirus.*` with the `ANTIVIRUS_HOST` and `ANTIVIRUS_PORT` overrides; the Spring wiring and the scheduling of the re-probe; and the text of the antivirus log lines. They pass before and after Phase 110, and again after Phase 130.
@@ -147,7 +147,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 
 **c-icap without engine.** The case "clamd was down when c-icap started" is the most dangerous: every upload is accepted as clean, and the `OPTIONS` probe of REQ-007 still reports the service as available. REQ-009 prevents it on the server side (start order, restart). On the client side, the canary scan of REQ-017 detects it: every probe also scans the EICAR string and expects an infected verdict. Without that verdict the service is unavailable, so `fail-mode` decides, instead of every upload passing as clean. It costs one small scan per pod per `probe-interval` (default 30 s) and an infection log line on the ICAP server each time; operators must not alert on these lines (Impact in the PR).
 
-**Integration test without a new dependency.** Testcontainers and failsafe are not in the POM. The integration test is a Spring-context `*Test` class run by Surefire, like `DocumentControllerTest`. It reads `ICAP_TEST_ENDPOINT` and skips through a JUnit assumption when the variable is unset or the server does not answer `OPTIONS`, like `NativeProbes`. A skipped run proves nothing, and the repository has no CI, so `-Dicap.it.required=true` turns the skip into a failure for a deliberate run (ACC-017).
+**Integration test without a new dependency.** Testcontainers and failsafe are not in the POM. The integration test is a Spring-context `*Test` class run by Surefire, like `DocumentControllerTest`. It reads `ICAP_TEST_ENDPOINT` and skips through a JUnit assumption when the variable is unset or the endpoint does not accept a TCP connection, like `NativeProbes`. A skipped run proves nothing, and the repository has no CI, so `-Dicap.it.required=true` turns the skip into a failure for a deliberate run (ACC-017).
 
 **The test stack is committed, not only described.** Without committed configuration files, nothing checks the REQ-009 contract and the integration test cannot be repeated. The stack lives in `src/test/docker/icap/`. It is test material, so it does not conflict with the dev-only `Dockerfile` at the root. It goes into the upstream PR (Task 150.130) and is removed from it later if upstream asks. It contains:
 - a compose file with two containers, `clamd` and `c-icap`, that share a volume for the clamd Unix socket `/run/clamav/clamd.ctl` (the Debian default path, also the default of `clamd_mod`, and the only path the host AppArmor profile described above allows; socket mode 666); c-icap uses `zFILDES` over that socket, so no temporary-file path has to match between the containers;
@@ -165,7 +165,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 
 **Metrics.** No tag is added to the existing `televerse.av.*` meters, so existing Prometheus series and dashboards are unchanged. The engine in use is logged at startup.
 
-**Impact to report in the PR** (CONTRIBUTING.md asks for it): new keys `app.antivirus.engine` and `app.antivirus.icap.*`, their environment variables (`ANTIVIRUS_ENGINE`, `ANTIVIRUS_ICAP_HOST`, `ANTIVIRUS_ICAP_PORT`, `ANTIVIRUS_ICAP_SERVICE`), no metric change, no API change, and the server-side contract of REQ-009 for whoever runs the c-icap service, including that c-icap runs next to clamd (shared socket) and starts after it, and that each pod sends one EICAR canary scan per `probe-interval`, which the ICAP server logs as an infection.
+**Impact to report in the PR** (CONTRIBUTING.md asks for it): new keys `app.antivirus.engine` and `app.antivirus.icap.*`, their environment variables (`ANTIVIRUS_ENGINE`, `ANTIVIRUS_ICAP_HOST`, `ANTIVIRUS_ICAP_PORT`, `ANTIVIRUS_ICAP_SERVICE`, `ANTIVIRUS_ICAP_TLS`), no metric change, no API change, and the server-side contract of REQ-009 for whoever runs the c-icap service, including that c-icap runs next to clamd (shared socket) and starts after it, and that each pod sends one EICAR canary scan per `probe-interval`, which the ICAP server logs as an infection.
 
 ### Related Decisions
 
@@ -246,14 +246,14 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 - [x] Task 150.100: Update in French: README lines that name clamd or ClamAV only (introduction, architecture diagram, Antivirus section, stack table, upload error table, configuration table with the new environment variables, metrics, "Lancer les tests" with `ICAP_TEST_ENDPOINT` and `-Dicap.it.required`); the README paragraph "Tester avec EICAR", corrected per Design Notes "Facts checked in the source" (EICAR is found at offset 0 or as an extracted member, also in a compressed PDF stream, but not after other bytes); the `INFECTED_FILE` line of `docs/api.md`; the Javadoc of `AntivirusService`, `AntivirusProperties`, `InfectedFileException` and `AntivirusUnavailableException`; the gauge description; the `app.antivirus` comments of `application.yml`, including the dev profile.
 - [x] Task 150.110: Add the CHANGELOG `[Non publié]` entry under `Ajouté`.
 - [x] Task 150.120: Update the `.en.md` counterparts in the same commits as the French changes of Task 150.100 and Task 150.110; keep their source comments unchanged (they name upstream commits only), and run the feat-2-docs-en drift check before merging. FEAT feat-2-docs-en is in review and lands before this code, so this task always applies.
-- [ ] Task 150.130: Open the upstream PR against `opensource`, from a branch based on `upstream/opensource`, including `.specmgr/feat/feat-1-icap-antivirus/` so upstream can see the plan (remove it later if upstream asks) and `src/test/docker/icap/` (both removed later if upstream asks), and without `AGENTS.md`, the `.en.md` files and the other FEATs, which stay in the fork. The PR description lists the impact items of the Design Notes.
+- [ ] Task 150.130: Open the upstream PR against `opensource`, from a branch based on `upstream/opensource`, including `.specmgr/feat/feat-1-icap-antivirus/` without its `bin/` folder (Decisions Made, 2026-12-04 21:01) so upstream can see the plan (remove it later if upstream asks) and `src/test/docker/icap/` (both removed later if upstream asks), and without `AGENTS.md`, the `.en.md` files and the other FEATs, which stay in the fork. The PR description lists the impact items of the Design Notes.
 - [x] Task 150.140: Update AGENTS.md (fork only, English, not in the upstream PR): the integration test in "Tests" with `ICAP_TEST_ENDPOINT` and `-Dicap.it.required`; the `max-stream-size` rule in "Runtime and config" marked as clamd-only; `src/test/docker/icap/` as test-only Docker material next to the dev-only `Dockerfile`.
 
 ## Progress
 
 ### Current Status
 
-**As of 2026-12-04**: In progress. Phases 100 to 140 and the documentation of Phase 150 done; all acceptance criteria met. Open: Task 150.130 (pull requests; the upstream one only on the user's request). After Phase 110: 503 tests, 0 failures, 0 skipped. Planned and refined twice on 2026-12-04 (test strategy, then findings checked against the c-icap, c-icap-modules and ClamAV source and a real ClamAV scan); canary probe decided (REQ-017). Announced upstream in republique-et-canton-de-geneve/ge-televerse-back#1; fork tracking in dfch/ge-televerse-back#3.
+**As of 2026-12-04**: In progress. Phases 100 to 140 and the documentation of Phase 150 done; all acceptance criteria met. Review findings fixed (update of 2026-12-04 21:03), except G1, which waits for the user's decision: after c-icap restarts without its engine, uploads pass unscanned until each pod's next canary probe (up to `probe-interval`). Open: Task 150.130 (pull requests; the upstream one only on the user's request). Full suite with the stack and `-Dicap.it.required=true`: 636 tests, 0 failures, 0 skipped. Planned and refined twice on 2026-12-04 (test strategy, then findings checked against the c-icap, c-icap-modules and ClamAV source and a real ClamAV scan); canary probe decided (REQ-017). Announced upstream in republique-et-canton-de-geneve/ge-televerse-back#1; fork tracking in dfch/ge-televerse-back#3.
 
 ### Blockers
 
@@ -262,6 +262,22 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 ### Updates
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-04 21:03:32.000Z - Review fixes
+
+A `feat-reviewer` review of `fork/main..feat-1-icap-antivirus` found no defect that gives a wrong verdict. What was done, by finding:
+
+- E1: the commit "client ICAP (RFC 3507) non bloquant" held the EICAR string as a split literal in `IcapScannerLiveTest`, which javac folds into one constant (AGENTS.md rule, ACC-007). With the user's approval the branch was rewritten: `EicarCanary` and its use moved into that commit, the next commit kept its tree, the six later commits replayed unchanged. The final tree is identical; no commit of the range holds the literal (pickaxe, a grep of every commit's tree, and the class files of both rewritten commits compiled and checked). Force-pushed with a lease on the old tip.
+- Real stack, before the fixes: the 18 live tests on the pushed HEAD with `-Dicap.it.required=true`: 18 run, 0 failures, 0 skipped (ACC-007, real-stack half of ACC-020).
+- Documentation (G8, D1, D2, D3, I7): `SECURITY.md` (and `.en`) covers both engines and the canary; fail-open logs an ERROR (Javadoc, REQ-006, ACC-020); the ICAP probe is bounded per step, at most twice `timeout` (README, Javadoc, REQ-007); `docs/api.md` (and `.en`) has the `503 ANTIVIRUS_UNAVAILABLE` row (the OpenAPI spec lists no upload error codes, so it is unchanged); the `application.yml` ceiling comment covers ICAP; the stack README names the three live tests and says the stack is checked on amd64 only.
+- Code (S1, S2, S3): request buffers built and canary state read on subscription (`Mono.defer`); the write error ignored after an early answer is logged at DEBUG; dead code removed (`IcapVendorProfile.name()`, `IcapHeaders.toString()`, the boolean of `IcapResponseParser.end()`, `AntivirusUploadSupport.PROPERTIES`).
+- Configuration (I5, G7): `ANTIVIRUS_ICAP_TLS`; tests that `ANTIVIRUS_ENGINE=icap` and the `ANTIVIRUS_ICAP_*` placeholders bind from `application.yml`.
+- Tests (G2 to G5): canary timeout and technical failure (probe fails, "not scanning" state unchanged); `OPTIONS` other than 200 and a service without `RESPMOD` (probe fails, no canary); canary log lines pinned; TLS wiring through a named SSL bundle, and an unknown bundle failing startup; threads of a full ICAP probe; a scan subscribed twice. Mutation checks, each reverted: scanner without `Mono.defer`, canary timeout setting the state, canary failure clearing it, `OPTIONS` status check removed, `Methods` check removed, canary log text changed, a `block()` inside the probe, bundle name ignored, placeholder typo. All nine caught.
+- Scripts (S6): `record-fixtures.sh` restores the stack on any exit and waits on the container state instead of `sleep`; run once against the stack: eight exchanges recorded with the same statuses and infection headers as the committed recordings, which were kept; stack healthy at the end. The install script takes the JDK path from `dpkg --print-architecture` and checks it before writing `~/.mavenrc`. shellcheck: nothing.
+- I6: `bin/` stays out of the upstream PR (Decisions Made, Task 150.130).
+- Not done: G1 (document the window and start in a "not verified" state, I3, or check the `ISTag` of every answer, I1) waits for the user's decision; I2 needs a no-engine recording with a file larger than the preview; I4, G6, S4, S5 and S7 are left as they are. `docs/api.md` still lacks the `503 STORAGE_UNAVAILABLE` row, which predates this branch.
+
+Full suite with the stack and `-Dicap.it.required=true`: 636 tests, 0 failures, 0 skipped (the live, native and Ghostscript tests ran).
 
 #### 2026-12-04 18:12:40.000Z - One-off lint pass before the PR
 
@@ -299,7 +315,7 @@ Tests: `AntivirusConfigurationTest` (7: engine selection, engine log line, host 
 
 #### 2026-12-04 16:31:23.000Z - Phase 120 done: ICAP client
 
-New package `service.icap`: `IcapProperties` (`app.antivirus.icap.*`; host and service validated, since both go into the request line), `IcapRequestEncoder` (fixed synthetic HTTP headers, exact `Encapsulated` offsets, 64 KB chunks that are slices of the upload), `IcapResponseParser` (hand-written, incremental, 16 KB header limit, body discarded chunk by chunk, folded headers kept as lines, truncated body reported), `IcapOptions`, `IcapVendorProfile` and `CIcapClamavProfile` (`X-Infection-Found`, folded `X-Violations-Found`, `X-Virus-ID`), `IcapVerdicts` (REQ-004 rules; signature names cleaned; `UNKNOWN` when unreadable), `IcapText` (REQ-011), `IcapScanner` (new connection per request, connect timeout, OPTIONS probe bounded by `timeout`, RESPMOD with or without preview, `0; ieof`, `100 Continue`, early final response with the write error ignored, connection closed on every outcome, optional TLS with host name check). Not wired yet: `engine=icap` is Phase 130.
+`IcapProperties` in package `config` (`app.antivirus.icap.*`; host and service validated, since both go into the request line), and in the new package `service.icap`: `IcapRequestEncoder` (fixed synthetic HTTP headers, exact `Encapsulated` offsets, 64 KB chunks that are slices of the upload), `IcapResponseParser` (hand-written, incremental, 16 KB header limit, body discarded chunk by chunk, folded headers kept as lines, truncated body reported), `IcapOptions`, `IcapVendorProfile` and `CIcapClamavProfile` (`X-Infection-Found`, folded `X-Violations-Found`, `X-Virus-ID`), `IcapVerdicts` (REQ-004 rules; signature names cleaned; `UNKNOWN` when unreadable), `IcapText` (REQ-011), `IcapScanner` (new connection per request, connect timeout, OPTIONS probe bounded by `timeout`, RESPMOD with or without preview, `0; ieof`, `100 Continue`, early final response with the write error ignored, connection closed on every outcome, optional TLS with host name check). Not wired yet: `engine=icap` is Phase 130.
 
 Correction: the existing SSL bundle is named `trustStore`, not `truststore` (REQ-014 updated; `S3Configuration` uses the same name).
 
@@ -385,6 +401,12 @@ Plan drafted from the analysis of `AntivirusService`, `AntivirusProperties`, `Up
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
 
+#### 2026-12-04 21:01:18.000Z - Plan scripts stay out of the upstream PR; branch history rewritten
+
+The user decided that `.specmgr/feat/feat-1-icap-antivirus/bin/` does not go into the upstream PR: its scripts set up the fork owner's workstation and name the agent tooling. The rest of this FEAT folder still goes in (decision of 2026-12-04 12:05:02).
+
+The user also decided to rewrite `feat-1-icap-antivirus` and force-push it, so that no commit holds the EICAR literal (review finding E1, AGENTS.md rule). A squash merge into `fork/main` was the alternative; it would have lost the per-phase commits and left the commit reachable on the pushed branch.
+
 #### 2026-12-04 12:05:02.000Z - Test stack goes into the upstream PR
 
 The user decided that everything this FEAT's tasks produce goes into the upstream PR for now: code, tests, `src/test/docker/icap/`, the fixtures, the French documentation and this FEAT folder; anything is removed later if upstream asks. "Everything" means only the output of this FEAT's tasks: the fork-only files (`AGENTS.md`, the `.en.md` files, the other FEATs) stay out of the PR, as Task 150.130 says. Supersedes the open question of 2026-12-04 ("whether it goes into the upstream PR"). Nothing is posted upstream without the user's explicit request.
@@ -439,4 +461,5 @@ The work is meant for an upstream PR, so commits, comments and docs follow upstr
 
 ### Related PRs / Commits
 
-- None yet.
+- Fork branch `feat-1-icap-antivirus`, based on `fork/main`: `git log fork/main..feat-1-icap-antivirus`. Commit hashes are not listed here: the branch was rewritten once (Decisions Made, 2026-12-04 21:01) and is rewritten again when it is regrouped for the upstream PR.
+- No pull request yet (Task 150.130).
