@@ -33,7 +33,7 @@ Spring Boot 4.1 / WebFlux backend (Java 21, Maven) for GE-Televerse: mobile docu
 - Surefire needs the Mockito `-javaagent` and `@{argLine}` for JaCoCo, both already set in the POM. Do not replace `argLine` with a literal value, because that silently drops coverage.
 
 ## Tests
-- Mostly pure Mockito unit tests. Exceptions that load a Spring context: `DocumentControllerTest`, `MultipartLimitsTest` and `SchedulingPoolTest`.
+- Mostly pure Mockito unit tests. Exceptions that load a Spring context: `DocumentControllerTest`, `MultipartLimitsTest`, `SchedulingPoolTest` and `AntivirusWiringTest`.
 - OpenCV, ONNX and Ghostscript tests skip themselves when the native library or `gs` is missing (see `testutil/NativeProbes`). A green run without them proves nothing about those paths, so check that they actually ran.
 - Never validate PDF splitting without a real `gs` on PATH. The PDFBox fallback corrupts subset fonts. `PdfServiceTest` does real PDFBox conversions.
 - Validate Ghostscript changes by rendering, not by output size. The presets flatten transparency, so the service forces `-dColorConversionStrategy=/LeaveColorUnchanged`. See `src/test/resources/fixtures/README.md`.
