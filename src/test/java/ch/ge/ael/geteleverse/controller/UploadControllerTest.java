@@ -318,6 +318,79 @@ class UploadControllerTest {
         verify(storageService, never()).storePageFromBytes(any(), any(), any(), any());
     }
 
+    // --- Refus antivirus (feat-1-icap-antivirus Task 105.120, constat TEST-3 de feat-1-code-review) :
+    // un fichier infecté ou non scanné n'atteint jamais la conversion, le stockage ni la session.
+
+    private void assertNothingAfterTheScan() throws IOException {
+        verify(pdfService, never()).convertToPdf(any());
+        verify(pdfService, never()).countPdfPages(any());
+        verify(pdfService, never()).splitPdfToPages(any());
+        verify(ghostscriptService, never()).recompressPdfIfNeeded(any());
+        verify(storageService, never()).storePageFromBytes(any(), any(), any(), any());
+        verify(sessionService, never()).reservePageId(any());
+        verify(sessionService, never()).attachPage(any(), any(), anyInt(), anyLong());
+        verify(sessionService, never()).attachPage(any(), any(), anyInt(), anyLong(), anyBoolean());
+        verify(sessionService, never()).notifyUpload(any(), any());
+        // La volumétrie brute n'est comptée qu'après un scan passé.
+        assertThat(uploadRawBytes.count()).isZero();
+    }
+
+    @Test
+    void upload_infectedImage_isRejected_beforeConversionAndStorage() throws IOException {
+        var session = UploadSession.create(PROFILE, Duration.ofMinutes(15));
+        var bytes = "fake-image".getBytes();
+        when(sessionService.getSessionAsync("tok")).thenReturn(Mono.just(session));
+        when(storageService.bufferFilePart(filePart)).thenReturn(Mono.just(bytes));
+        when(antivirusService.scan(bytes, "photo.jpg"))
+                .thenReturn(Mono.error(new InfectedFileException("photo.jpg", List.of("Eicar-Test-Signature"))));
+        mockFilePartHeaders("photo.jpg", MediaType.IMAGE_JPEG);
+
+        StepVerifier.create(controller.upload("tok", filePart))
+                .expectErrorSatisfies(err -> {
+                    assertThat(err).isInstanceOf(InfectedFileException.class);
+                    assertThat(((InfectedFileException) err).filename()).isEqualTo("photo.jpg");
+                })
+                .verify();
+
+        // Scanné une fois, avec les octets bufferisés et le nom de fichier du client.
+        verify(antivirusService, times(1)).scan(bytes, "photo.jpg");
+        assertNothingAfterTheScan();
+    }
+
+    @Test
+    void upload_infectedPdf_isRejected_beforeParsingAndStorage() throws IOException {
+        var session = UploadSession.create(PROFILE, Duration.ofMinutes(15));
+        var bytes = "%PDF-1.4 infected".getBytes();
+        when(sessionService.getSessionAsync("tok")).thenReturn(Mono.just(session));
+        when(storageService.bufferFilePart(filePart)).thenReturn(Mono.just(bytes));
+        when(antivirusService.scan(bytes, "doc.pdf"))
+                .thenReturn(Mono.error(new InfectedFileException("doc.pdf", List.of("Eicar-Test-Signature"))));
+        mockFilePartHeaders("doc.pdf", MediaType.APPLICATION_PDF);
+
+        StepVerifier.create(controller.upload("tok", filePart))
+                .expectError(InfectedFileException.class)
+                .verify();
+
+        assertNothingAfterTheScan();
+    }
+
+    @Test
+    void upload_antivirusUnavailable_isRejected_beforeConversionAndStorage() throws IOException {
+        var session = UploadSession.create(PROFILE, Duration.ofMinutes(15));
+        var bytes = "fake-image".getBytes();
+        when(sessionService.getSessionAsync("tok")).thenReturn(Mono.just(session));
+        when(storageService.bufferFilePart(filePart)).thenReturn(Mono.just(bytes));
+        when(antivirusService.scan(bytes, "photo.jpg"))
+                .thenReturn(Mono.error(new AntivirusUnavailableException(new java.net.SocketException("refused"))));
+        mockFilePartHeaders("photo.jpg", MediaType.IMAGE_JPEG);
+
+        StepVerifier.create(controller.upload("tok", filePart))
+                .expectError(AntivirusUnavailableException.class)
+                .verify();
+
+        assertNothingAfterTheScan();
+    }
+
     @Test
     void upload_corruptPdf_errorsWithCorruptFileException() throws IOException {
         // PDF mal formé : Loader.loadPDF (countPdfPages) lève IOException. Doit

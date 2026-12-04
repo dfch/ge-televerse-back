@@ -4,9 +4,16 @@ import ch.ge.ael.geteleverse.config.AntivirusProperties;
 import ch.ge.ael.geteleverse.config.AntivirusProperties.FailMode;
 import ch.ge.ael.geteleverse.controller.AntivirusUnavailableException;
 import ch.ge.ael.geteleverse.controller.InfectedFileException;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.util.unit.DataSize;
 import reactor.test.StepVerifier;
 import xyz.capybara.clamav.ClamavClient;
@@ -253,6 +260,289 @@ class AntivirusServiceTest {
 
         assertThat(calls).hasValue(1);
         verify(client, times(3)).ping();
+    }
+
+    // --- Comportement figé avant le refactor (feat-1-icap-antivirus Task 105.110) :
+    // métriques, disponibilité mise à jour par les scans, octets transmis, signatures.
+
+    private static long timerCount(MeterRegistry registry, String result) {
+        return registry.get("televerse.av.scan.duration").tag("result", result).timer().count();
+    }
+
+    private static void assertMeters(MeterRegistry registry, long clean, long infected, long error,
+                                     long bytesCount, double bytesTotal, double infections) {
+        assertThat(timerCount(registry, "clean")).as("duration result=clean").isEqualTo(clean);
+        assertThat(timerCount(registry, "infected")).as("duration result=infected").isEqualTo(infected);
+        assertThat(timerCount(registry, "error")).as("duration result=error").isEqualTo(error);
+        var bytes = registry.get("televerse.av.scan.bytes").summary();
+        assertThat(bytes.count()).as("scan.bytes count").isEqualTo(bytesCount);
+        assertThat(bytes.totalAmount()).as("scan.bytes total").isEqualTo(bytesTotal);
+        assertThat(registry.get("televerse.av.infections.total").counter().count())
+                .as("infections.total").isEqualTo(infections);
+    }
+
+    private static AntivirusProperties propsWithScanTimeout(FailMode failMode, Duration scanTimeout) {
+        return new AntivirusProperties(true, "localhost", 3310, Duration.ofSeconds(2), scanTimeout,
+                DataSize.ofMegabytes(60), failMode, Duration.ofSeconds(30));
+    }
+
+    @Test
+    void meters_registeredWithTheirNamesAndTags_atConstruction() {
+        var registry = registry();
+        new AntivirusService(props(false, FailMode.CLOSED), registry, mock(ClamavClient.class));
+
+        assertThat(registry.getMeters().stream().map(m -> m.getId().getName()).distinct().sorted())
+                .containsExactly("televerse.av.available", "televerse.av.infections.total",
+                        "televerse.av.scan.bytes", "televerse.av.scan.duration");
+        assertThat(registry.find("televerse.av.scan.duration").timers().stream()
+                .map(t -> t.getId().getTag("result")).sorted())
+                .containsExactly("clean", "error", "infected");
+        assertThat(registry.get("televerse.av.scan.bytes").summary().getId().getBaseUnit()).isEqualTo("bytes");
+        // La gauge ne porte aucun tag : les séries Prometheus existantes restent valables.
+        assertThat(registry.get("televerse.av.available").gauge().getId().getTags()).isEmpty();
+    }
+
+    @Test
+    void meters_cleanScan_recordsCleanDurationAndBytes() {
+        var client = mock(ClamavClient.class);
+        when(client.scan(any(InputStream.class))).thenReturn(ScanResult.OK.INSTANCE);
+        var registry = registry();
+        var service = new AntivirusService(props(true, FailMode.CLOSED), registry, client);
+
+        StepVerifier.create(service.scan(PAYLOAD, FILENAME)).verifyComplete();
+
+        assertMeters(registry, 1, 0, 0, 1, PAYLOAD.length, 0);
+    }
+
+    @Test
+    void meters_infectedScan_recordsInfectedDurationAndInfection_butNoBytes() {
+        var client = mock(ClamavClient.class);
+        when(client.scan(any(InputStream.class)))
+                .thenReturn(new ScanResult.VirusFound(Map.of("stream", List.of("Eicar-Test-Signature"))));
+        var registry = registry();
+        var service = new AntivirusService(props(true, FailMode.CLOSED), registry, client);
+
+        StepVerifier.create(service.scan(PAYLOAD, FILENAME)).expectError(InfectedFileException.class).verify();
+
+        // État actuel : scan.bytes n'est alimenté que par les scans propres.
+        assertMeters(registry, 0, 1, 0, 0, 0, 1);
+    }
+
+    @Test
+    void meters_failedScan_recordsErrorDurationOnly_inBothFailModes() {
+        for (var failMode : FailMode.values()) {
+            var client = mock(ClamavClient.class);
+            doThrow(refused()).when(client).scan(any(InputStream.class));
+            var registry = registry();
+            var service = new AntivirusService(props(true, failMode), registry, client);
+
+            StepVerifier.create(service.scan(PAYLOAD, FILENAME).onErrorComplete()).verifyComplete();
+
+            assertMeters(registry, 0, 0, 1, 0, 0, 0);
+        }
+    }
+
+    @Test
+    void meters_untouched_whenDisabled() {
+        var registry = registry();
+        var service = new AntivirusService(props(false, FailMode.CLOSED), registry, mock(ClamavClient.class));
+
+        StepVerifier.create(service.scan(PAYLOAD, FILENAME)).verifyComplete();
+
+        assertMeters(registry, 0, 0, 0, 0, 0, 0);
+        assertThat(availableGauge(registry)).isEqualTo(0.0);
+    }
+
+    @Test
+    void scan_infected_isBlocked_evenWithFailModeOpen() {
+        var client = mock(ClamavClient.class);
+        when(client.scan(any(InputStream.class)))
+                .thenReturn(new ScanResult.VirusFound(Map.of("stream", List.of("Eicar-Test-Signature"))));
+        var service = new AntivirusService(props(true, FailMode.OPEN), registry(), client);
+
+        StepVerifier.create(service.scan(PAYLOAD, FILENAME)).expectError(InfectedFileException.class).verify();
+    }
+
+    @Test
+    void scan_timeout_givesUnavailable_withFailModeClosed() throws InterruptedException {
+        var release = new CountDownLatch(1);
+        var client = mock(ClamavClient.class);
+        doAnswer(inv -> { release.await(10, TimeUnit.SECONDS); return ScanResult.OK.INSTANCE; })
+                .when(client).scan(any(InputStream.class));
+        var registry = registry();
+        var service = new AntivirusService(propsWithScanTimeout(FailMode.CLOSED, Duration.ofMillis(200)),
+                registry, client);
+        try {
+            StepVerifier.create(service.scan(PAYLOAD, FILENAME))
+                    .expectErrorSatisfies(err -> {
+                        assertThat(err).isInstanceOf(AntivirusUnavailableException.class);
+                        assertThat(err.getCause()).isInstanceOf(java.util.concurrent.TimeoutException.class);
+                    })
+                    .verify(Duration.ofSeconds(5));
+            assertThat(service.isAvailable()).isFalse();
+            assertMeters(registry, 0, 0, 1, 0, 0, 0);
+        } finally {
+            release.countDown();
+        }
+    }
+
+    @Test
+    void scan_timeout_letsUploadThrough_withFailModeOpen() throws InterruptedException {
+        var release = new CountDownLatch(1);
+        var client = mock(ClamavClient.class);
+        doAnswer(inv -> { release.await(10, TimeUnit.SECONDS); return ScanResult.OK.INSTANCE; })
+                .when(client).scan(any(InputStream.class));
+        var service = new AntivirusService(propsWithScanTimeout(FailMode.OPEN, Duration.ofMillis(200)),
+                registry(), client);
+        try {
+            StepVerifier.create(service.scan(PAYLOAD, FILENAME)).expectComplete().verify(Duration.ofSeconds(5));
+            assertThat(service.isAvailable()).isFalse();
+        } finally {
+            release.countDown();
+        }
+    }
+
+    @Test
+    void scan_infected_marksAvailable() {
+        var client = mock(ClamavClient.class);
+        doThrow(refused()).when(client).ping();
+        when(client.scan(any(InputStream.class)))
+                .thenReturn(new ScanResult.VirusFound(Map.of("stream", List.of("Eicar-Test-Signature"))));
+        var service = new AntivirusService(props(true, FailMode.CLOSED), registry(), client);
+        assertThat(service.isAvailable()).isFalse();
+
+        StepVerifier.create(service.scan(PAYLOAD, FILENAME)).expectError(InfectedFileException.class).verify();
+
+        // Un verdict, même positif, prouve que clamd répond.
+        assertThat(service.isAvailable()).isTrue();
+    }
+
+    @Test
+    void scan_failure_marksUnavailable_withFailModeOpen() {
+        var client = mock(ClamavClient.class);
+        doThrow(refused()).when(client).scan(any(InputStream.class));
+        var service = new AntivirusService(props(true, FailMode.OPEN), registry(), client);
+        assertThat(service.isAvailable()).isTrue();
+
+        StepVerifier.create(service.scan(PAYLOAD, FILENAME)).verifyComplete();
+
+        assertThat(service.isAvailable()).isFalse();
+    }
+
+    @Test
+    void scan_sendsExactlyTheUploadedBytes() {
+        var payload = new byte[100_000];
+        new java.util.Random(42).nextBytes(payload);
+        var received = new java.util.concurrent.atomic.AtomicReference<byte[]>();
+        var client = mock(ClamavClient.class);
+        when(client.scan(any(InputStream.class))).thenAnswer(inv -> {
+            received.set(inv.<InputStream>getArgument(0).readAllBytes());
+            return ScanResult.OK.INSTANCE;
+        });
+        var service = new AntivirusService(props(true, FailMode.CLOSED), registry(), client);
+
+        StepVerifier.create(service.scan(payload, FILENAME)).verifyComplete();
+
+        assertThat(received.get()).isEqualTo(payload);
+    }
+
+    @Test
+    void scan_infected_mergesSignaturesOfAllStreams_inOrder_withoutDuplicates() {
+        var found = new java.util.LinkedHashMap<String, java.util.Collection<String>>();
+        found.put("stream", List.of("Sig.A", "Sig.B"));
+        found.put("other", List.of("Sig.B", "Sig.C"));
+        var client = mock(ClamavClient.class);
+        when(client.scan(any(InputStream.class))).thenReturn(new ScanResult.VirusFound(found));
+        var service = new AntivirusService(props(true, FailMode.CLOSED), registry(), client);
+
+        StepVerifier.create(service.scan(PAYLOAD, FILENAME))
+                .expectErrorSatisfies(err -> assertThat(((InfectedFileException) err).signatures())
+                        .containsExactly("Sig.A", "Sig.B", "Sig.C"))
+                .verify();
+    }
+
+    // --- Lignes de log figées (Task 105.140) : elles peuvent alimenter des alertes.
+
+    private ListAppender<ILoggingEvent> avLog;
+    private Logger avLogger;
+
+    @BeforeEach
+    void attachLogAppender() {
+        avLogger = (Logger) LoggerFactory.getLogger("antivirus");
+        avLog = new ListAppender<>();
+        avLog.start();
+        avLogger.addAppender(avLog);
+    }
+
+    @AfterEach
+    void detachLogAppender() {
+        avLogger.detachAppender(avLog);
+    }
+
+    private List<String> logLines(Level level) {
+        return avLog.list.stream().filter(e -> e.getLevel() == level)
+                .map(ILoggingEvent::getFormattedMessage).toList();
+    }
+
+    @Test
+    void log_readyAtStartup_andMalwareDetected() {
+        var client = mock(ClamavClient.class);
+        when(client.scan(any(InputStream.class)))
+                .thenReturn(new ScanResult.VirusFound(Map.of("stream", List.of("Eicar-Test-Signature"))));
+        var service = new AntivirusService(props(true, FailMode.CLOSED), registry(), client);
+
+        StepVerifier.create(service.scan(PAYLOAD, FILENAME)).expectError(InfectedFileException.class).verify();
+
+        assertThat(logLines(Level.INFO)).containsExactly("Antivirus ready host=localhost port=3310");
+        assertThat(logLines(Level.WARN))
+                .containsExactly("Malware detected filename=facture.pdf signatures=[Eicar-Test-Signature]");
+    }
+
+    @Test
+    void log_scanFailed() {
+        var client = mock(ClamavClient.class);
+        doThrow(refused()).when(client).scan(any(InputStream.class));
+        var service = new AntivirusService(props(true, FailMode.OPEN), registry(), client);
+
+        StepVerifier.create(service.scan(PAYLOAD, FILENAME)).verifyComplete();
+
+        assertThat(logLines(Level.ERROR)).hasSize(1).first().asString()
+                .startsWith("Antivirus scan failed filename=facture.pdf error=");
+    }
+
+    @Test
+    void log_unreachable_andClientRebuilt() {
+        var client = mock(ClamavClient.class);
+        doThrow(refused()).when(client).ping();
+        var service = new AntivirusService(props(true, FailMode.CLOSED), registry(), client);
+        service.reprobeAvailability();
+
+        assertThat(logLines(Level.WARN)).hasSize(2)
+                .allSatisfy(l -> assertThat(l).startsWith("Antivirus unreachable host=localhost port=3310 error="));
+        assertThat(logLines(Level.INFO))
+                .containsExactly("Antivirus client rebuilt — next probe will retry with a fresh DNS resolution");
+    }
+
+    @Test
+    void log_probeTimeout() throws InterruptedException {
+        var release = new CountDownLatch(1);
+        var client = mock(ClamavClient.class);
+        doAnswer(inv -> release.await(10, TimeUnit.SECONDS)).when(client).ping();
+        try {
+            new AntivirusService(props(Duration.ofMillis(200)), registry(), client);
+            assertThat(logLines(Level.WARN))
+                    .containsExactly("Antivirus probe timeout host=localhost port=3310 timeout=PT0.2S");
+        } finally {
+            release.countDown();
+        }
+    }
+
+    @Test
+    void log_disabled() {
+        new AntivirusService(props(false, FailMode.CLOSED), registry(), mock(ClamavClient.class));
+
+        assertThat(logLines(Level.INFO)).containsExactly(
+                "Antivirus disabled (app.antivirus.enabled=false) — uploads will proceed without AV scan");
     }
 
     @Test

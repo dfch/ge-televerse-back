@@ -4,8 +4,8 @@ created: '2026-12-03T14:23:35.129+01:00'
 id: feat-1-icap-antivirus
 status: progress
 type: feat
-updated: '2026-12-04T13:15:22.000+01:00'
-version: 1.7.0
+updated: '2026-12-04T13:49:15.000+01:00'
+version: 1.8.0
 ---
 
 # Feature: ICAP (RFC 3507) support for the antivirus scan
@@ -76,8 +76,9 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 - [ ] ACC-018: A test shows that the infected log line contains the `ISTag` of the response, and that a `Max-Connections` below `app.admission.upload.max-concurrent` or an `Options-TTL` below `probe-interval` gives a WARN.
 - [ ] ACC-019: A test shows that before the first successful probe a scan sends no preview and sends `Allow: 204`, and that after a probe it uses the announced `Preview` size.
 - [ ] ACC-020: Tests against the fake server show for the canary of REQ-017: an infected canary verdict keeps the gauge at 1 and uploads are scanned; a clean canary verdict gives an ERROR, the gauge at 0, and `503 ANTIVIRUS_UNAVAILABLE` for uploads with `fail-mode=closed` (accepted with a WARN with `fail-mode=open`) until a later probe gets an infected verdict; the canary changes no `televerse.av.scan.*` or `televerse.av.infections.total` value. Against the real stack (Task 115.120), with clamd stopped before c-icap starts, the probe reports the service as unavailable.
-- [ ] ACC-021: `UploadControllerTest` shows, for each engine-independent refusal (`InfectedFileException`, and `AntivirusUnavailableException` with `fail-mode=closed`), that the upload gets its error code and that `StorageService` and the image/PDF processing are never called (finding TEST-3 of FEAT feat-1-code-review). The comment of `UploadControllerTest.java:92-94`, which refers to these tests, is then true.
+- [x] ACC-021: `UploadControllerTest` shows, for each engine-independent refusal (`InfectedFileException`, and `AntivirusUnavailableException` with `fail-mode=closed`), that the upload gets its error code and that `StorageService` and the image/PDF processing are never called (finding TEST-3 of FEAT feat-1-code-review). The comment of `UploadControllerTest.java:92-94`, which refers to these tests, is then true.
 - [ ] ACC-022: A configuration test shows the startup ERROR of REQ-018, and that the application still starts.
+- [x] ACC-023: Before Phase 110, tests pin down the current antivirus behaviour that the refactor moves or rewires, and each of them is shown to fail when that behaviour is broken on purpose: the values recorded in the `televerse.av.*` meters for clean, infected, failed and disabled scans; the scan timeout with both `fail-mode` values; the availability set by scans; the exact bytes sent to clamd and the merged signatures; the HTTP mapping of `InfectedFileException` and `AntivirusUnavailableException`; the absence of conversion, storage and session changes after a refusal (ACC-021); the defaults and the `application.yml` values of `app.antivirus.*` with the `ANTIVIRUS_HOST` and `ANTIVIRUS_PORT` overrides; the Spring wiring and the scheduling of the re-probe; and the text of the antivirus log lines. They pass before and after Phase 110, and again after Phase 130.
 
 ### Scope
 
@@ -181,6 +182,11 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 
 - [x] Task 105.100: Add tests for the clamd startup probe, the periodic re-probe and the client rebuild after a failed probe (ACC-002).
 
+- [x] Task 105.110: Pin down in `AntivirusServiceTest`: meter names, tags and recorded values for clean, infected, failed and disabled scans; infected blocked with `fail-mode=open`; the scan timeout with both `fail-mode` values (finding TEST-5); the availability set by infected and failed scans; the exact bytes sent to clamd; the merging of signatures (ACC-023).
+- [x] Task 105.120: Pin down the HTTP mapping of the two antivirus exceptions in `GlobalExceptionHandlerTest` (status, error code, message, `Retry-After`, no signature or file name for the client), and the refusals in `UploadControllerTest` (infected image, infected PDF, antivirus unavailable: no conversion, no storage, no session change, no raw-bytes metric) (ACC-021, ACC-023).
+- [x] Task 105.130: Pin down the configuration in `AntivirusPropertiesTest` (record defaults, `application.yml` values, environment overrides) and the Spring wiring in `AntivirusWiringTest` (bean with clamd settings, startup probe, re-probe scheduled with a fixed delay of `probe-interval`) (ACC-023).
+- [x] Task 105.140: Pin down the text of the antivirus log lines (ready, disabled, malware detected, scan failed, unreachable, probe timeout, client rebuilt) with a log appender (ACC-023).
+
 #### Phase 110: Scanner abstraction (no behaviour change)
 
 - [ ] Task 110.100: Introduce `MalwareScanner`, `ScanVerdict` and `ProbeResult`.
@@ -221,7 +227,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 - [ ] Task 140.105: `AntivirusService` policy tests with a mocked `MalwareScanner` (ACC-015).
 - [ ] Task 140.110: Thread-name test for the event loop (ACC-008).
 - [ ] Task 140.120: Configuration tests (ACC-010, ACC-022) and meter check (ACC-013).
-- [ ] Task 140.125: Controller tests of ACC-021 (no storage and no processing after a refusal).
+- [x] Task 140.125: Controller tests of ACC-021 (no storage and no processing after a refusal). Done early in Task 105.120.
 - [ ] Task 140.140: Integration test of ACC-007.
 - [ ] Task 140.145: Add the `icap.it.required` switch (ACC-017) and run the integration test with it against the stack; check in the Surefire report that it ran.
 - [ ] Task 140.150: Endpoint test of ACC-004 with `engine=icap` and an unreachable ICAP server, for both `fail-mode` values.
@@ -240,7 +246,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 
 ### Current Status
 
-**As of 2026-12-04**: In progress. Phases 100 and 105 done; next is Phase 110 (scanner abstraction). Planned and refined twice on 2026-12-04 (test strategy, then findings checked against the c-icap, c-icap-modules and ClamAV source and a real ClamAV scan); canary probe decided (REQ-017). Announced upstream in republique-et-canton-de-geneve/ge-televerse-back#1; fork tracking in dfch/ge-televerse-back#3. Baseline before the refactor: 461 tests, 0 failures, 0 skipped.
+**As of 2026-12-04**: In progress. Phases 100 and 105 done; next is Phase 110 (scanner abstraction). Baseline before the refactor, with the pin-down tests: 490 tests, 0 failures, 0 skipped. Planned and refined twice on 2026-12-04 (test strategy, then findings checked against the c-icap, c-icap-modules and ClamAV source and a real ClamAV scan); canary probe decided (REQ-017). Announced upstream in republique-et-canton-de-geneve/ge-televerse-back#1; fork tracking in dfch/ge-televerse-back#3.
 
 ### Blockers
 
@@ -249,6 +255,10 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 ### Updates
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-04 12:49:15.000Z - Pin-down tests before the refactor (Tasks 105.110 to 105.140)
+
+The user asked whether the current behaviour is pinned down before the change. Phase 105 covered only the probe, the re-probe and the client rebuild (ACC-002). Added ACC-023 and Tasks 105.110 to 105.140: 29 tests in `AntivirusServiceTest`, `GlobalExceptionHandlerTest`, `UploadControllerTest` and the new `AntivirusPropertiesTest` and `AntivirusWiringTest` (Spring context). ACC-021 (finding TEST-3) and the scan-timeout part of finding TEST-5 are now covered before the refactor; Task 140.125 is done early. Mutation checks, each restored afterwards, were all caught: infection counter removed, infected scan marking the service unavailable, fail-mode always open, log text changed, controller swallowing antivirus errors, default port changed, `@Scheduled` removed, 422 changed to 400. Full suite: 490 tests, 0 failures, 0 skipped.
 
 #### 2026-12-04 12:15:22.000Z - Phase 105 done
 
