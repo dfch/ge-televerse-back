@@ -35,6 +35,45 @@ Working note for the English translations (Task 100.110). It stays in the fork. 
 | dépôt | repository | |
 | contributeur externe | external contributor | |
 | revue | review | |
+| chaîne d'intégration | integration chain | Not "pipeline": the French text uses "pipeline" next to it. |
+| découpe, découpage (PDF) | splitting | |
+| fusion, fusionner | merge | |
+| édition (de page), retouche | edit, image edit | |
+| réordonnancement, réordonner | reordering, reorder | |
+| annulation (undo) | undo | |
+| application hôte, page hôte | host application, host page | |
+| formulaire métier | business form | |
+| parcours (principal, secondaire) | (main, secondary) journey | |
+| poste | workstation | |
+| prise en main mobile | mobile handover | |
+| sonde | probe | |
+| repli | fallback | |
+| garde-fou | safeguard | |
+| en vol | in flight | |
+| bail de finalisation | finalization lease | |
+| rejeu, rejouer | retry | |
+| défaut de cache | cache miss | |
+| reprise de session | session resumption | |
+| sous-processus | subprocess | |
+| réplica | replica | |
+| correction de perspective | perspective correction | |
+| dominante colorée | color cast | |
+| liste blanche | allowlist | |
+| montée de version | version upgrade, upgrade | |
+| surcharge (version, propriété du BOM) | override | |
+| constat (NexusIQ, AppSec) | finding | |
+| dérogation | waiver | |
+| divulgation coordonnée | coordinated disclosure | |
+| nomenclature logicielle | software bill of materials | |
+| test d'intrusion | penetration test | |
+| bouchonner | stub | |
+| qui fait foi | authoritative | |
+| petit État | "petit État" (the core cantonal administration) | Kept in French with a gloss. |
+| Mo, Go, Ko | MB, GB, KB | In prose; inline code stays as is. |
+
+## Literal French that stays French
+
+UI labels, log messages and error messages quoted from the application stay French, with straight double quotes instead of « » (for example "Annuler tout", "Terminé", "Recadrage appliqué"). Inline code stays byte-identical even when it contains French words (`pagesAdded < nombre de pages du PDF`, `clé=valeur`, `suffixe d'hôte → profil de taille`). Mermaid `%%` comments stay French; they do not render.
 
 ## Spelling and style
 

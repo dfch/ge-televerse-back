@@ -4,7 +4,7 @@ created: '2026-12-03T14:24:22.242+01:00'
 id: feat-2-docs-en
 status: planning
 type: feat
-updated: '2026-12-04T08:18:42.000+01:00'
+updated: '2026-12-04T08:27:43.000+01:00'
 version: 1.4.0
 ---
 
@@ -121,13 +121,13 @@ In each case the heading `README.md:125`, its anchor `#antivirus-clamav` (linked
 
 #### Phase 110: Translation
 
-- [ ] Task 110.100: Translate `SECURITY.md`, with the per-file steps.
-- [ ] Task 110.110: Translate `CONTRIBUTING.md`, with the per-file steps.
-- [ ] Task 110.120: Translate `charte_open_source.md` with the notice of REQ-006, with the per-file steps.
-- [ ] Task 110.130: Translate `src/test/resources/fixtures/README.md`, with the per-file steps.
-- [ ] Task 110.140: Translate `docs/api.md`, with the per-file steps.
-- [ ] Task 110.150: Translate `CHANGELOG.md` (full history, REQ-007), with the per-file steps.
-- [ ] Task 110.160: Translate `README.md`, including the Mermaid diagram (REQ-003), with the per-file steps (Design Notes "Order").
+- [x] Task 110.100: Translate `SECURITY.md`, with the per-file steps.
+- [x] Task 110.110: Translate `CONTRIBUTING.md`, with the per-file steps.
+- [x] Task 110.120: Translate `charte_open_source.md` with the notice of REQ-006, with the per-file steps.
+- [x] Task 110.130: Translate `src/test/resources/fixtures/README.md`, with the per-file steps.
+- [x] Task 110.140: Translate `docs/api.md`, with the per-file steps.
+- [x] Task 110.150: Translate `CHANGELOG.md` (full history, REQ-007), with the per-file steps.
+- [x] Task 110.160: Translate `README.md`, including the Mermaid diagram (REQ-003), with the per-file steps (Design Notes "Order").
 
 #### Phase 120: Links and checks
 
@@ -146,7 +146,7 @@ In each case the heading `README.md:125`, its anchor `#antivirus-clamav` (linked
 
 ### Current Status
 
-**As of 2026-12-04**: Phase 100 done: glossary, tools installed and checked, defects issue dfch/ge-televerse-back#11 opened. Next: Phase 110, starting with `SECURITY.md`. Fork-only; GitHub issue dfch/ge-televerse-back#2.
+**As of 2026-12-04**: Phases 100 and 110 done: all 7 English files written and committed, one commit per file. Next: Phase 120 (links and checks; ACC-002 already passes). Fork-only; GitHub issue dfch/ge-televerse-back#2; defects in dfch/ge-televerse-back#11.
 
 ### Blockers
 
@@ -155,6 +155,10 @@ In each case the heading `README.md:125`, its anchor `#antivirus-clamav` (linked
 ### Updates
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-04 07:27:44.000Z - Phase 110 done
+
+All 7 files translated from upstream `b9d4b9f` (the fork had no French changes), by four agents working in parallel from one written brief, then spot-checked and committed one file per commit. Each agent ran the heading, code-block, inline-code, lychee and French-link checks on its files. Across all English files lychee reports only the known `https://…` exception (now README.en.md:603), and no English file links to a French file in Scope. The README diagram renders with the same layout and flow numbers as the French one. Review changes: the inline code `pagesAdded < nombre de pages du PDF` in docs/api.en.md stays French (REQ-003), with an English gloss next to it; "petit État" in the charter gets a gloss; "chaîne d'intégration" is "integration chain" everywhere. Glossary extended with about 35 terms and a "Literal French that stays French" section. Eight new defects posted to dfch/ge-televerse-back#11; four more were already in dfch/ge-televerse-back#4.
 
 #### 2026-12-04 07:18:42.000Z - Phase 100 done
 
