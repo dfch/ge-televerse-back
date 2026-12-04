@@ -84,7 +84,7 @@ public class AntivirusService {
         // que la weak-ref ne se vide pendant que le champ reste atteignable
         // transitivement (même précaution que GhostscriptService).
         Gauge.builder("televerse.av.available", this, av -> av.availableFlag.doubleValue())
-                .description("Disponibilité du démon clamd vue par ce pod (0 = down, 1 = up).")
+                .description("Disponibilité du moteur antivirus vue par ce pod (0 = down, 1 = up).")
                 .register(meterRegistry);
 
         if (!properties.enabled()) {
@@ -141,7 +141,13 @@ public class AntivirusService {
             case ScanVerdict.Infected infected -> {
                 scanInfected.record(elapsed, TimeUnit.NANOSECONDS);
                 infections.increment();
-                log.warn("Malware detected filename={} signatures={}", filename, infected.signatures());
+                if (infected.istag() == null) {
+                    log.warn("Malware detected filename={} signatures={}", filename, infected.signatures());
+                } else {
+                    // ISTag : version des signatures du serveur ICAP, pour l'analyse après coup (REQ-016).
+                    log.warn("Malware detected filename={} signatures={} istag={}", filename,
+                            infected.signatures(), infected.istag());
+                }
                 yield Mono.error(new InfectedFileException(filename, infected.signatures()));
             }
         };

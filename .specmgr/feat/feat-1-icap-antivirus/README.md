@@ -4,8 +4,8 @@ created: '2026-12-03T14:23:35.129+01:00'
 id: feat-1-icap-antivirus
 status: progress
 type: feat
-updated: '2026-12-04T17:31:23.000+01:00'
-version: 1.11.0
+updated: '2026-12-04T17:39:27.000+01:00'
+version: 1.12.0
 ---
 
 # Feature: ICAP (RFC 3507) support for the antivirus scan
@@ -77,7 +77,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 - [ ] ACC-019: A test shows that before the first successful probe a scan sends no preview and sends `Allow: 204`, and that after a probe it uses the announced `Preview` size.
 - [ ] ACC-020: Tests against the fake server show for the canary of REQ-017: an infected canary verdict keeps the gauge at 1 and uploads are scanned; a clean canary verdict gives an ERROR, the gauge at 0, and `503 ANTIVIRUS_UNAVAILABLE` for uploads with `fail-mode=closed` (accepted with a WARN with `fail-mode=open`) until a later probe gets an infected verdict; the canary changes no `televerse.av.scan.*` or `televerse.av.infections.total` value. Against the real stack (Task 115.120), with clamd stopped before c-icap starts, the probe reports the service as unavailable.
 - [x] ACC-021: `UploadControllerTest` shows, for each engine-independent refusal (`InfectedFileException`, and `AntivirusUnavailableException` with `fail-mode=closed`), that the upload gets its error code and that `StorageService` and the image/PDF processing are never called (finding TEST-3 of FEAT feat-1-code-review). The comment of `UploadControllerTest.java:92-94`, which refers to these tests, is then true.
-- [ ] ACC-022: A configuration test shows the startup ERROR of REQ-018, and that the application still starts.
+- [x] ACC-022: A configuration test shows the startup ERROR of REQ-018, and that the application still starts.
 - [x] ACC-023: Before Phase 110, tests pin down the current antivirus behaviour that the refactor moves or rewires, and each of them is shown to fail when that behaviour is broken on purpose: the values recorded in the `televerse.av.*` meters for clean, infected, failed and disabled scans; the scan timeout with both `fail-mode` values; the availability set by scans; the exact bytes sent to clamd and the merged signatures; the HTTP mapping of `InfectedFileException` and `AntivirusUnavailableException`; the absence of conversion, storage and session changes after a refusal (ACC-021); the defaults and the `application.yml` values of `app.antivirus.*` with the `ANTIVIRUS_HOST` and `ANTIVIRUS_PORT` overrides; the Spring wiring and the scheduling of the re-probe; and the text of the antivirus log lines. They pass before and after Phase 110, and again after Phase 130.
 
 ### Scope
@@ -221,12 +221,12 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 
 #### Phase 130: Integration in the service
 
-- [ ] Task 130.100: Wire `IcapScanner` into `AntivirusService`: fail-mode, metrics, gauge, re-probe. Add the value `ICAP` to `AntivirusProperties.Engine` and its case to `AntivirusConfiguration` (Phase 110 added only `CLAMD`, so `icap` still fails startup).
-- [ ] Task 130.110: Add the best-effort `Max-Size` check, the `Max-Connections` WARN and the `Options-TTL` WARN.
-- [ ] Task 130.120: Clean server header values before logging (REQ-011) and log `ISTag` with infected verdicts.
-- [ ] Task 130.130: Log the engine in use at startup.
-- [ ] Task 130.135: Add the startup ERROR of REQ-018 for `max-stream-size` below the ceiling with `engine=clamd`.
-- [ ] Task 130.140: Add the canary scan of REQ-017 to the ICAP probe, the "not scanning" state in `AntivirusService` that turns upload scans into technical failures, and keep the canary out of the scan meters and the malware log.
+- [x] Task 130.100: Wire `IcapScanner` into `AntivirusService`: fail-mode, metrics, gauge, re-probe. Add the value `ICAP` to `AntivirusProperties.Engine` and its case to `AntivirusConfiguration` (Phase 110 added only `CLAMD`, so `icap` still fails startup).
+- [x] Task 130.110: Add the best-effort `Max-Size` check, the `Max-Connections` WARN and the `Options-TTL` WARN.
+- [x] Task 130.120: Clean server header values before logging (REQ-011) and log `ISTag` with infected verdicts.
+- [x] Task 130.130: Log the engine in use at startup.
+- [x] Task 130.135: Add the startup ERROR of REQ-018 for `max-stream-size` below the ceiling with `engine=clamd`.
+- [x] Task 130.140: Add the canary scan of REQ-017 to the ICAP probe, the "not scanning" state in `AntivirusService` that turns upload scans into technical failures, and keep the canary out of the scan meters and the malware log.
 
 #### Phase 140: Tests
 
@@ -253,7 +253,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 
 ### Current Status
 
-**As of 2026-12-04**: In progress. Phases 100 to 120 done; next is Phase 130 (integration in the service). After Phase 110: 503 tests, 0 failures, 0 skipped. Planned and refined twice on 2026-12-04 (test strategy, then findings checked against the c-icap, c-icap-modules and ClamAV source and a real ClamAV scan); canary probe decided (REQ-017). Announced upstream in republique-et-canton-de-geneve/ge-televerse-back#1; fork tracking in dfch/ge-televerse-back#3.
+**As of 2026-12-04**: In progress. Phases 100 to 130 done; next is Phase 140 (tests: fake ICAP server, endpoint integration test). After Phase 110: 503 tests, 0 failures, 0 skipped. Planned and refined twice on 2026-12-04 (test strategy, then findings checked against the c-icap, c-icap-modules and ClamAV source and a real ClamAV scan); canary probe decided (REQ-017). Announced upstream in republique-et-canton-de-geneve/ge-televerse-back#1; fork tracking in dfch/ge-televerse-back#3.
 
 ### Blockers
 
@@ -262,6 +262,12 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 ### Updates
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-04 16:39:27.000Z - Phase 130 done: ICAP wired into the service
+
+Task 130.100: `Engine.ICAP`; `AntivirusConfiguration` builds `IcapScanner` with the vendor profile, the TLS context from the SSL bundle when `tls=true`, and the limits it compares `OPTIONS` with. `IcapProperties` is registered; `application.yml` has `app.antivirus.icap.*` with `ANTIVIRUS_ICAP_HOST`, `_PORT` and `_SERVICE`. The host is required only when the antivirus is enabled, so the dev profile still starts with `engine=icap`. Task 130.110: `Max-Size` below the ceiling gives an ERROR, `Max-Connections` below `max-concurrent` and `Options-TTL` below `probe-interval` a WARN, each logged when the value changes rather than at every probe; a changed `ISTag` is logged at INFO. Task 130.120: `ScanVerdict.Infected` carries the cleaned `ISTag`; `Malware detected ... istag=...` for ICAP, unchanged text for clamd (pinned test passes). Task 130.130: `Antivirus engine=... enabled=... <scanner>` at startup, logged by the configuration so the pinned "ready" line stays unchanged. Task 130.135: REQ-018 ERROR for clamd. Task 130.140: the EICAR canary (REQ-017) in every probe, after `OPTIONS`, bounded by `timeout`; a clean canary sets a "not scanning" state in `IcapScanner`, so every upload scan is a technical failure (fail-mode decides) until an infected canary; the canary bypasses `AntivirusService`, so no scan meter and no malware log. The EICAR string is kept Base64-encoded (`EicarCanary`): javac folds concatenated constants, so a split literal would still put the full string into the class file. The gauge description now says "moteur antivirus".
+
+Tests: `AntivirusConfigurationTest` (7: engine selection, engine log line, host required only when enabled, unknown engine, REQ-018 ERROR and its absence; ACC-022 met), a log test for the ISTag line, `IcapScannerLiveTest` now checks the canary and the ISTag. New compose service `c-icap-no-engine` (profile `no-engine`, port 1345): a real c-icap started without clamd; `IcapNoEngineLiveTest` (variable `ICAP_TEST_NO_ENGINE_ENDPOINT`) shows the probe DOWN, the "not scanning" state, and a `503` for an upload with `fail-mode=closed`: the real-stack part of ACC-020. Full suite: 569 tests, 0 failures; 6 skipped without the stack, 0 with it and `-Dicap.it.required=true`.
 
 #### 2026-12-04 16:31:23.000Z - Phase 120 done: ICAP client
 

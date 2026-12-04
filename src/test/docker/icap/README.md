@@ -86,6 +86,28 @@ service de l'hôte est arrêté. Il refuse tout socket sous `/run` sauf
 `/run/clamav/clamd.ctl` et lance une copie de clamd depuis `/usr/local/sbin`,
 qui n'est pas rattachée. Rien ne change sur l'hôte.
 
+## c-icap sans moteur (profil `no-engine`)
+
+```bash
+docker compose -f src/test/docker/icap/compose.yaml --profile no-engine up -d --wait c-icap-no-engine
+```
+
+Un second c-icap, sur `127.0.0.1:1345`, démarré exprès sans clamd (volume de
+socket vide) : il répond à `OPTIONS` et rend `204` pour tout, EICAR compris.
+Il sert au test de la sonde canari (REQ-017) : le probe de l'application doit
+le voir indisponible et refuser les uploads.
+
+## Lancer les tests réels
+
+```bash
+ICAP_TEST_ENDPOINT=127.0.0.1:1344 ICAP_TEST_NO_ENGINE_ENDPOINT=127.0.0.1:1345 \
+  mvn test -Dicap.it.required=true
+```
+
+Sans ces variables, les tests réels (`IcapScannerLiveTest`, `IcapNoEngineLiveTest`)
+sont sautés, ce que montre le rapport Surefire. Avec `-Dicap.it.required=true`,
+ils échouent au lieu d'être sautés.
+
 ## Enregistrer les échanges
 
 ```bash

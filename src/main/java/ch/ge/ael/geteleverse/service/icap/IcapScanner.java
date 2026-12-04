@@ -41,6 +41,13 @@ import java.util.concurrent.atomic.AtomicReference;
  *       (REQ-003).</li>
  *   <li><b>Fin</b> : la connexion est fermée dans tous les cas, annulation et
  *       timeout compris (le timeout du scan est posé par {@code AntivirusService}).</li>
+ *   <li><b>Sonde canari</b> (REQ-017) : après un {@code OPTIONS} réussi, le probe
+ *       scanne la chaîne EICAR et n'est réussi que si le verdict est infecté. Un
+ *       {@code OPTIONS} ne prouve que le service répond : un c-icap démarré sans
+ *       moteur répond, et laisse tout passer en {@code 204}. Sur un verdict propre,
+ *       les scans d'upload deviennent des pannes techniques (le fail-mode décide)
+ *       jusqu'au prochain canari infecté. Le canari ne passe pas par
+ *       {@code AntivirusService} : ni métrique de scan, ni log de malware.</li>
  * </ul>
  * <p>Tout reste non bloquant : aucun appel de cette classe n'attend sur la
  * boucle d'événements.</p>
@@ -53,22 +60,38 @@ public class IcapScanner implements MalwareScanner {
     private final IcapVendorProfile profile;
     private final IcapRequestEncoder encoder;
     private final TcpClient client;
+    private final Limits limits;
     private final AtomicReference<IcapOptions> options = new AtomicReference<>();
+    /** Dernier canari propre : le serveur laisse passer sans scanner. */
+    private volatile boolean notScanning;
+
+    /**
+     * Valeurs de l'application auxquelles les en-têtes {@code OPTIONS} sont comparés.
+     *
+     * @param multipartCeiling {@code app.limits.multipart-ceiling} en octets, ou {@code null}
+     * @param maxConcurrent    {@code app.admission.upload.max-concurrent}
+     * @param probeInterval    {@code app.antivirus.probe-interval}
+     */
+    public record Limits(Long multipartCeiling, int maxConcurrent, java.time.Duration probeInterval) {
+    }
 
     /**
      * @param sslContext contexte TLS, ou {@code null} sans TLS
      */
     public IcapScanner(AntivirusProperties antivirus, IcapProperties icap, IcapVendorProfile profile,
-                       SslContext sslContext) {
-        if (icap.host() == null || icap.host().isBlank()) {
+                       SslContext sslContext, Limits limits) {
+        boolean noHost = icap.host() == null || icap.host().isBlank();
+        if (noHost && antivirus.enabled()) {
             throw new IllegalArgumentException("app.antivirus.icap.host is required with app.antivirus.engine=icap");
         }
         this.antivirus = antivirus;
         this.icap = icap;
         this.profile = profile;
+        this.limits = limits;
         this.encoder = new IcapRequestEncoder(icap.host(), icap.port(), icap.service());
         var tcp = TcpClient.newConnection()
-                .host(icap.host())
+                // Antivirus désactivé sans hôte : le scanner existe mais n'est jamais appelé.
+                .host(noHost ? "localhost" : icap.host())
                 .port(icap.port())
                 .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, (int) antivirus.timeout().toMillis());
         if (sslContext != null) {
@@ -98,6 +121,14 @@ public class IcapScanner implements MalwareScanner {
 
     @Override
     public Mono<ScanVerdict> scan(byte[] bytes, String filename) {
+        if (notScanning) {
+            return Mono.error(new IcapProtocolException(
+                    "the ICAP server lets files through without scanning (EICAR canary found clean)"));
+        }
+        return respmod(bytes, filename);
+    }
+
+    private Mono<ScanVerdict> respmod(byte[] bytes, String filename) {
         var opts = options.get();
         Integer preview = opts == null ? null : opts.preview();
         int length = bytes.length;
@@ -123,7 +154,12 @@ public class IcapScanner implements MalwareScanner {
         return exchange(head, rest, awaitContinue)
                 .doOnNext(r -> log.debug("ICAP scan response filename={} status={} httpStatus={} complete={}",
                         filename, r.status(), r.httpStatus(), r.bodyComplete()))
-                .map(r -> IcapVerdicts.of(r, profile));
+                .map(r -> {
+                    var verdict = IcapVerdicts.of(r, profile);
+                    return verdict instanceof ScanVerdict.Infected infected
+                            ? infected.withIstag(IcapText.clean(r.headers().first("ISTag")))
+                            : verdict;
+                });
     }
 
     @Override
@@ -133,19 +169,21 @@ public class IcapScanner implements MalwareScanner {
         var timeout = antivirus.timeout();
         return exchange(List.of(encoder.options()), List.of(), false)
                 .timeout(timeout)
-                .map(r -> {
+                .flatMap(r -> {
                     if (r.status() != 200) {
                         log.warn("Antivirus unreachable host={} port={} error=ICAP status {}", host, port, r.status());
-                        return ProbeResult.DOWN;
+                        return Mono.just(ProbeResult.DOWN);
                     }
                     var methods = r.headers().first("Methods");
                     if (methods != null && !methods.toUpperCase(java.util.Locale.ROOT).contains("RESPMOD")) {
                         log.warn("Antivirus unreachable host={} port={} error=service does not support RESPMOD: {}",
                                 host, port, IcapText.clean(methods));
-                        return ProbeResult.DOWN;
+                        return Mono.just(ProbeResult.DOWN);
                     }
-                    options.set(IcapOptions.of(r.headers()));
-                    return ProbeResult.UP;
+                    var fresh = IcapOptions.of(r.headers());
+                    var previous = options.getAndSet(fresh);
+                    checkOptions(previous, fresh);
+                    return canary();
                 })
                 .onErrorResume(TimeoutException.class, e -> {
                     log.warn("Antivirus probe timeout host={} port={} timeout={}", host, port, timeout);
@@ -155,6 +193,73 @@ public class IcapScanner implements MalwareScanner {
                     log.warn("Antivirus unreachable host={} port={} error={}", host, port, message(e));
                     return Mono.just(ProbeResult.DOWN);
                 });
+    }
+
+    /**
+     * Scanne EICAR, borné par {@code app.antivirus.timeout}. Infecté : le serveur
+     * scanne. Propre : il laisse passer sans scanner, et les uploads sont refusés
+     * comme une panne jusqu'au prochain canari infecté. Panne technique : probe
+     * en échec, sans changer cet état.
+     */
+    private Mono<ProbeResult> canary() {
+        return respmod(EicarCanary.bytes(), "eicar-canary")
+                .timeout(antivirus.timeout())
+                .map(verdict -> {
+                    if (verdict instanceof ScanVerdict.Infected) {
+                        if (notScanning) {
+                            log.info("Antivirus canary detected again host={} port={} — uploads are scanned again",
+                                    icap.host(), icap.port());
+                        }
+                        notScanning = false;
+                        return ProbeResult.UP;
+                    }
+                    notScanning = true;
+                    log.error("Antivirus canary found clean host={} port={} — the ICAP server lets files through "
+                            + "without scanning (engine missing?); uploads are refused as unavailable", icap.host(), icap.port());
+                    return ProbeResult.DOWN;
+                })
+                .onErrorResume(TimeoutException.class, e -> {
+                    log.warn("Antivirus canary timeout host={} port={} timeout={}", icap.host(), icap.port(), antivirus.timeout());
+                    return Mono.just(ProbeResult.DOWN);
+                })
+                .onErrorResume(e -> {
+                    log.warn("Antivirus canary failed host={} port={} error={}", icap.host(), icap.port(), message(e));
+                    return Mono.just(ProbeResult.DOWN);
+                });
+    }
+
+    /**
+     * Compare les valeurs d'{@code OPTIONS} aux réglages de l'application (REQ-008,
+     * REQ-009, REQ-016). Journalisé quand une valeur change, pas à chaque probe.
+     */
+    private void checkOptions(IcapOptions previous, IcapOptions fresh) {
+        var ceiling = limits.multipartCeiling();
+        if (fresh.maxSize() != null && ceiling != null && fresh.maxSize() < ceiling
+                && (previous == null || !fresh.maxSize().equals(previous.maxSize()))) {
+            // En-tête non standard : vérification de complément, la protection est le contrat REQ-009.
+            log.error("ICAP server Max-Size={} is below app.limits.multipart-ceiling={}: the end of large files "
+                    + "may not be scanned", fresh.maxSize(), ceiling);
+        }
+        if (fresh.maxConnections() != null && fresh.maxConnections() < limits.maxConcurrent()
+                && (previous == null || !fresh.maxConnections().equals(previous.maxConnections()))) {
+            log.warn("ICAP server Max-Connections={} is below app.admission.upload.max-concurrent={}",
+                    fresh.maxConnections(), limits.maxConcurrent());
+        }
+        var interval = limits.probeInterval();
+        if (fresh.optionsTtl() != null && interval != null && fresh.optionsTtl() < interval.toSeconds()
+                && (previous == null || !fresh.optionsTtl().equals(previous.optionsTtl()))) {
+            log.warn("ICAP server Options-TTL={}s is shorter than app.antivirus.probe-interval={}",
+                    fresh.optionsTtl(), interval);
+        }
+        if (previous == null || !java.util.Objects.equals(previous.istag(), fresh.istag())) {
+            log.info("ICAP service options preview={} istag={} options-ttl={} max-connections={}",
+                    fresh.preview(), fresh.istag(), fresh.optionsTtl(), fresh.maxConnections());
+        }
+    }
+
+    /** {@code true} si le dernier canari a été vu propre. */
+    public boolean notScanning() {
+        return notScanning;
     }
 
     /**

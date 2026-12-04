@@ -2,6 +2,9 @@ package ch.ge.ael.geteleverse.service;
 
 import ch.ge.ael.geteleverse.config.AntivirusConfiguration;
 import ch.ge.ael.geteleverse.config.AntivirusProperties;
+import ch.ge.ael.geteleverse.config.IcapProperties;
+import ch.ge.ael.geteleverse.config.LimitsProperties;
+import ch.ge.ael.geteleverse.config.UploadAdmissionProperties;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -35,7 +38,8 @@ class AntivirusWiringTest {
 
     @SpringBootApplication(scanBasePackages = "ch.ge.ael.geteleverse.fake-package")
     @EnableScheduling
-    @EnableConfigurationProperties(AntivirusProperties.class)
+    @EnableConfigurationProperties({AntivirusProperties.class, IcapProperties.class, LimitsProperties.class,
+            UploadAdmissionProperties.class})
     @Import({AntivirusConfiguration.class, AntivirusService.class})
     static class App {}
 

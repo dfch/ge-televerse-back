@@ -513,6 +513,22 @@ class AntivirusServiceTest {
     }
 
     @Test
+    void log_malwareDetected_withIstag_whenTheScannerGivesOne() {
+        // Moteur icap : l'ISTag (version des signatures) suit le verdict dans le log (REQ-016).
+        var scanner = mock(MalwareScanner.class);
+        when(scanner.probe()).thenReturn(reactor.core.publisher.Mono.just(ProbeResult.UP));
+        when(scanner.describe()).thenReturn("host=icap.test port=1344 service=avscan tls=false");
+        when(scanner.scan(any(), any())).thenReturn(reactor.core.publisher.Mono.just(
+                new ScanVerdict.Infected(List.of("Sig.A"), "\"CI0001-abc\"")));
+        var service = new AntivirusService(props(true, FailMode.CLOSED), registry(), scanner);
+
+        StepVerifier.create(service.scan(PAYLOAD, FILENAME)).expectError(InfectedFileException.class).verify();
+
+        assertThat(logLines(Level.WARN))
+                .containsExactly("Malware detected filename=facture.pdf signatures=[Sig.A] istag=\"CI0001-abc\"");
+    }
+
+    @Test
     void log_scanFailed() {
         var client = mock(ClamavClient.class);
         doThrow(refused()).when(client).scan(any(InputStream.class));

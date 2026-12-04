@@ -31,15 +31,23 @@ public final class IcapTestEndpoint {
      * Le serveur ICAP de test, ou saute (ou fait échouer, si requis) le test appelant.
      */
     public static Endpoint require() {
-        var value = System.getenv(ENV);
+        return require(ENV);
+    }
+
+    /**
+     * Le serveur ICAP désigné par la variable {@code env}, par exemple
+     * {@code ICAP_TEST_NO_ENGINE_ENDPOINT} pour le c-icap démarré sans moteur.
+     */
+    public static Endpoint require(String env) {
+        var value = System.getenv(env);
         String problem = null;
         Endpoint endpoint = null;
         if (value == null || value.isBlank()) {
-            problem = ENV + " is not set";
+            problem = env + " is not set";
         } else {
             int colon = value.lastIndexOf(':');
             if (colon <= 0 || !value.substring(colon + 1).matches("\\d{1,5}")) {
-                problem = ENV + " is not host:port: " + value;
+                problem = env + " is not host:port: " + value;
             } else {
                 endpoint = new Endpoint(value.substring(0, colon), Integer.parseInt(value.substring(colon + 1)));
                 try (var socket = new Socket()) {
@@ -53,7 +61,7 @@ public final class IcapTestEndpoint {
             if (Boolean.getBoolean(REQUIRED)) {
                 throw new AssertionError(problem + " (and -D" + REQUIRED + "=true)");
             }
-            Assumptions.abort(problem + "; start src/test/docker/icap/ and set " + ENV);
+            Assumptions.abort(problem + "; start src/test/docker/icap/ and set " + env);
         }
         return endpoint;
     }

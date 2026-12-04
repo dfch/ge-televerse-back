@@ -242,8 +242,22 @@ app:
     # au démarrage et `scan(...)` est un no-op — utile en dev local.
     enabled: true
     # Moteur de scan. `clamd` (défaut) : protocole INSTREAM natif vers clamd.
+    # `icap` : serveur ICAP (RFC 3507), réglages sous `icap` ci-dessous.
     # Une valeur inconnue fait échouer le démarrage.
     engine: ${ANTIVIRUS_ENGINE:clamd}
+    # Moteur `icap` seulement. timeout, scan-timeout, fail-mode et probe-interval
+    # valent pour les deux moteurs ; host, port et max-stream-size ci-dessous
+    # ne valent que pour clamd. Côté serveur, le contrat de configuration de
+    # src/test/docker/icap/README.md évite qu'un fichier passe sans être scanné.
+    icap:
+      # Obligatoire avec engine=icap.
+      host: ${ANTIVIRUS_ICAP_HOST:}
+      port: ${ANTIVIRUS_ICAP_PORT:1344}
+      # Sur c-icap : alias de virus_scan?allow204=on&sizelimit=off&mode=simple.
+      service: ${ANTIVIRUS_ICAP_SERVICE:avscan}
+      tls: false
+      ssl-bundle: trustStore
+      profile: c-icap-clamav
     # DNS courte du service clamd dans le même namespace que l'app.
     # Surchargeable via env var pour pointer un autre namespace si besoin.
     host: ${ANTIVIRUS_HOST:clamav-svc}

@@ -65,5 +65,26 @@ services:
       retries: 3
       start_period: 10s
 
+  # c-icap volontairement démarré sans clamd (profil no-engine, port 1345) :
+  # il répond à OPTIONS et laisse tout passer en 204. Sert au test de la sonde
+  # canari (REQ-017, ACC-020) :
+  #   docker compose --profile no-engine up -d --wait c-icap-no-engine
+  c-icap-no-engine:
+    profiles: ["no-engine"]
+    build: ./c-icap
+    image: ge-televerse-icap-test/c-icap:local
+    volumes:
+      - no-engine-socket:/run/clamav
+    ports:
+      - "127.0.0.1:1345:1344"
+    healthcheck:
+      test: ["CMD-SHELL", "c-icap-client -i 127.0.0.1 -p 1344 -s avscan -method OPTIONS >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
 volumes:
   clamd-socket:
+  # Volume vide : aucun socket clamd, donc aucun moteur.
+  no-engine-socket:

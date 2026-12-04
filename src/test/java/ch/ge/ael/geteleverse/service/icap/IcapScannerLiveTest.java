@@ -34,7 +34,8 @@ class IcapScannerLiveTest {
         var antivirus = new AntivirusProperties(true, null, null, 0, Duration.ofSeconds(5), Duration.ofSeconds(60),
                 DataSize.ofMegabytes(60), null, null);
         var icap = new IcapProperties(endpoint.host(), endpoint.port(), null, false, null, null);
-        scanner = new IcapScanner(antivirus, icap, new CIcapClamavProfile(), null);
+        scanner = new IcapScanner(antivirus, icap, new CIcapClamavProfile(), null,
+                new IcapScanner.Limits(DataSize.ofMegabytes(50).toBytes(), 8, Duration.ofSeconds(30)));
     }
 
     /** Chaîne EICAR décodée à l'exécution : ni fichier EICAR ni constante en clair dans le dépôt. */
@@ -60,8 +61,16 @@ class IcapScannerLiveTest {
         return scanner.scan(bytes, "f.bin").block(Duration.ofSeconds(60));
     }
 
+    private static void assertInfected(ScanVerdict verdict, String signature) {
+        assertThat(verdict).isInstanceOfSatisfying(ScanVerdict.Infected.class, infected -> {
+            assertThat(infected.signatures()).containsExactly(signature);
+            // ISTag de la réponse, pour le log du verdict (REQ-016).
+            assertThat(infected.istag()).startsWith("\"CI0001-");
+        });
+    }
+
     @Test
-    void probe_readsOptions() {
+    void probe_readsOptions_andTheCanaryIsDetected() {
         assertThat(scanner.options()).isNull();
 
         assertThat(scanner.probe().block(Duration.ofSeconds(10))).isEqualTo(ProbeResult.UP);
@@ -69,14 +78,15 @@ class IcapScannerLiveTest {
         assertThat(scanner.options().preview()).isEqualTo(1024);
         assertThat(scanner.options().istag()).startsWith("\"CI0001-");
         assertThat(scanner.options().optionsTtl()).isEqualTo(3600);
+        // Le probe n'est réussi que parce que le canari EICAR revient infecté (REQ-017).
+        assertThat(scanner.notScanning()).isFalse();
     }
 
     @Test
     void withoutPreview_beforeTheFirstProbe() {
         assertThat(scan(clean(10_000))).isEqualTo(ScanVerdict.Clean.INSTANCE);
-        assertThat(scan(eicar())).isEqualTo(new ScanVerdict.Infected(List.of("Eicar-Test-Signature")));
-        assertThat(scan(withMarkerAtTheEnd(clean(10_000))))
-                .isEqualTo(new ScanVerdict.Infected(List.of(MARKER_SIGNATURE)));
+        assertInfected(scan(eicar()), "Eicar-Test-Signature");
+        assertInfected(scan(withMarkerAtTheEnd(clean(10_000))), MARKER_SIGNATURE);
     }
 
     @Test
@@ -84,18 +94,16 @@ class IcapScannerLiveTest {
         scanner.probe().block(Duration.ofSeconds(10));
         // Plus petit que le preview : tout part dans le preview avec « 0; ieof ».
         assertThat(scan(clean(500))).isEqualTo(ScanVerdict.Clean.INSTANCE);
-        assertThat(scan(eicar())).isEqualTo(new ScanVerdict.Infected(List.of("Eicar-Test-Signature")));
+        assertInfected(scan(eicar()), "Eicar-Test-Signature");
         // Plus grand : preview, 100 Continue, puis le reste.
         assertThat(scan(clean(200_000))).isEqualTo(ScanVerdict.Clean.INSTANCE);
-        assertThat(scan(withMarkerAtTheEnd(clean(200_000))))
-                .isEqualTo(new ScanVerdict.Infected(List.of(MARKER_SIGNATURE)));
+        assertInfected(scan(withMarkerAtTheEnd(clean(200_000))), MARKER_SIGNATURE);
     }
 
     @Test
     void markerAtTheEndOfALargeFile() {
         scanner.probe().block(Duration.ofSeconds(10));
-        assertThat(scan(withMarkerAtTheEnd(clean(20 * 1024 * 1024))))
-                .isEqualTo(new ScanVerdict.Infected(List.of(MARKER_SIGNATURE)));
+        assertInfected(scan(withMarkerAtTheEnd(clean(20 * 1024 * 1024))), MARKER_SIGNATURE);
     }
 
     @Test

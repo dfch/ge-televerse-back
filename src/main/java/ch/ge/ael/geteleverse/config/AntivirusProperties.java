@@ -7,7 +7,8 @@ import java.time.Duration;
 
 /**
  * Configuration du scan antivirus des uploads. Le moteur est choisi par
- * {@code engine} ; seul {@code clamd} (protocole TCP natif 3310) existe pour l'instant.
+ * {@code engine} : {@code clamd} (protocole TCP natif 3310) ou {@code icap}
+ * (RFC 3507, réglages dans {@link IcapProperties}).
  *
  * <p>Quand {@code enabled=true}, chaque upload passe par un PING au démarrage puis
  * un scan INSTREAM avant la branche image/PDF. Quand {@code enabled=false}, le
@@ -71,7 +72,9 @@ public record AntivirusProperties(
      */
     public enum Engine {
         /** Démon clamd, protocole INSTREAM TCP natif. */
-        CLAMD
+        CLAMD,
+        /** Serveur ICAP (RFC 3507), cf. {@link IcapProperties}. */
+        ICAP
     }
 
     /**
