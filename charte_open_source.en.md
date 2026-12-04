@@ -32,7 +32,7 @@ or more developers.
 **1. Target audience**
 
 As the [GitHub page of the State](https://github.com/republique-et-canton-de-geneve) is
-the one of the administration of the canton of Geneva,
+that of the administration of the canton of Geneva,
 it is intended to host the publications of employees of
 the whole "petit État" (the core cantonal administration), and therefore not only of the OCSIN.
 It is, however, managed by the OCSIN.

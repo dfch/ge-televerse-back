@@ -45,9 +45,9 @@ be credited in the release notes.
 
 ## Handling of vulnerability fixes
 
-### Qualification
+### Assessment
 
-Each report is qualified according to its actual impact on the deployed service, not
+Each report is assessed according to its actual impact on the deployed service, not
 according to the raw score of a tool. A CVE that affects a dependency that is present
 but whose vulnerable code is never reached is handled as a routine version upgrade;
 a flaw that can be exploited without authentication on the upload path is handled as
@@ -76,7 +76,7 @@ Ghostscript invocations, multipart ceiling).
 
 Vulnerabilities in dependencies are detected by **Sonatype Nexus IQ**, on the State's
 internal systems (see [SCA](#security-analysis-sast-sca-sbom)). Its findings are
-qualified according to the same criteria as above: the reachability of the vulnerable
+assessed according to the same criteria as above: the reachability of the vulnerable
 code decides the urgency, not the score alone.
 
 Security version upgrades are applied to the affected dependency, preferably through
@@ -182,7 +182,7 @@ document retrieval proxy, default configuration delivered in `application.yml`.
 ## Measures in place
 
 These mechanisms are documented in the [README](README.en.md); this summary serves to
-frame a report and to avoid duplicates about intended behavior.
+frame a report and to avoid duplicate reports about intended behavior.
 
 - **Antivirus.** Every uploaded file is scanned by ClamAV (INSTREAM) before storage.
   In production the `fail-mode` is `closed`: if `clamd` is unavailable, the upload
