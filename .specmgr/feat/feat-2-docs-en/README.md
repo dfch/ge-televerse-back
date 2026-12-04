@@ -4,7 +4,7 @@ created: '2026-12-03T14:24:22.242+01:00'
 id: feat-2-docs-en
 status: planning
 type: feat
-updated: '2026-12-04T09:55:57.000+01:00'
+updated: '2026-12-04T09:56:33.000+01:00'
 version: 1.4.0
 ---
 
@@ -135,7 +135,7 @@ In each case the heading `README.md:125`, its anchor `#antivirus-clamav` (linked
 - [x] Task 120.110: Point internal links and anchors to the English files and headings (REQ-005).
 - [x] Task 120.120: Run lychee and the link grep, and check the Mermaid rendering on GitHub after the push (ACC-002, ACC-003).
 - [x] Task 120.130: Review each pair side by side (ACC-004 to ACC-006).
-- [ ] Task 120.150: As the last step before merging, after Phase 130: rebase this branch on `fork/main`, run both drift checks, translate what they report, and check ACC-008.
+- [x] Task 120.150: As the last step before merging, after Phase 130: rebase this branch on `fork/main`, run both drift checks, translate what they report, and check ACC-008.
 
 #### Phase 130: Maintenance
 
@@ -146,7 +146,7 @@ In each case the heading `README.md:125`, its anchor `#antivirus-clamav` (linked
 
 ### Current Status
 
-**As of 2026-12-04**: All tasks done except Task 120.150, the last step before merging. ACC-001 to ACC-007 pass. Fork-only; GitHub issue dfch/ge-televerse-back#2; defects in dfch/ge-televerse-back#11.
+**As of 2026-12-04**: All tasks done; ACC-001 to ACC-009 pass. PR dfch/ge-televerse-back#12 to `fork/main` is open for review. Fork-only; GitHub issue dfch/ge-televerse-back#2; defects in dfch/ge-televerse-back#11.
 
 ### Blockers
 
@@ -155,6 +155,10 @@ In each case the heading `README.md:125`, its anchor `#antivirus-clamav` (linked
 ### Updates
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-04 08:56:33.000Z - Task 120.150 done, PR opened
+
+`upstream/opensource` is still `b9d4b9f` and the branch already contains local `fork/main`, so no rebase was needed. Both drift checks report nothing, lychee reports only the accepted exception, and the diff against `origin/fork/main` adds the seven `.en.md` files and changes only `AGENTS.md` and `.specmgr/` (ACC-008). The diff also carries four plan commits that are on local `fork/main` but not yet on `origin/fork/main`. PR dfch/ge-televerse-back#12 opened.
 
 #### 2026-12-04 08:55:57.000Z - Phase 130 done
 
@@ -234,4 +238,4 @@ The user asked for `README.en.md` and the same pattern for the other files.
 
 ### Related PRs / Commits
 
-- None yet.
+- dfch/ge-televerse-back#12: English versions of the documentation, to `fork/main`.
