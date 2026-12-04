@@ -4,8 +4,8 @@ created: '2026-12-03T14:23:35.129+01:00'
 id: feat-1-icap-antivirus
 status: progress
 type: feat
-updated: '2026-12-04T15:29:44.000+01:00'
-version: 1.9.0
+updated: '2026-12-04T16:46:11.000+01:00'
+version: 1.10.0
 ---
 
 # Feature: ICAP (RFC 3507) support for the antivirus scan
@@ -71,7 +71,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 - [ ] ACC-013: After Phase 130, the `televerse.av.*` meter names and labels are unchanged (no new tag).
 - [ ] ACC-014: All clamd-specific text listed in Task 150.100 is updated in French, and the `.en.md` counterparts of FEAT feat-2-docs-en are updated in the same commits, with their source comments unchanged, so the feat-2-docs-en drift check reports nothing.
 - [ ] ACC-015: `AntivirusService` policy tests use a Mockito mock of `MalwareScanner` (no network): with a `Clean` verdict, an `Infected` verdict, a technical failure, and a scan that exceeds `app.antivirus.scan-timeout` (finding TEST-5 of FEAT feat-1-code-review), for both `fail-mode` values, they assert the result, the exception, the meters and the `televerse.av.available` gauge. The same test cases apply to both engines, since the policy does not depend on the protocol.
-- [ ] ACC-016: The ICAP exchanges for clean, infected, Preview with `100 Continue` and Preview with `0; ieof` are recorded from the real stack and committed as test fixtures in `src/test/resources/fixtures/icap/`, with a README in French that names the c-icap, c-icap-modules and ClamAV versions and the recording commands. The fake server replays these fixtures.
+- [x] ACC-016: The ICAP exchanges for clean, infected, Preview with `100 Continue` and Preview with `0; ieof` are recorded from the real stack and committed as test fixtures in `src/test/resources/fixtures/icap/`, with a README in French that names the c-icap, c-icap-modules and ClamAV versions and the recording commands. The fake server replays these fixtures.
 - [ ] ACC-017: With `-Dicap.it.required=true`, the integration test fails instead of skipping when `ICAP_TEST_ENDPOINT` is not set or not reachable. The README "Lancer les tests" section gives the full command: start the stack, wait until it is healthy, run the test.
 - [ ] ACC-018: A test shows that the infected log line contains the `ISTag` of the response, and that a `Max-Connections` below `app.admission.upload.max-concurrent` or an `Options-TTL` below `probe-interval` gives a WARN.
 - [ ] ACC-019: A test shows that before the first successful probe a scan sends no preview and sends `Allow: 204`, and that after a probe it uses the announced `Preview` size.
@@ -136,6 +136,13 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 - Reactor Netty 1.3.7 (Reactor BOM 2025.0.7, from Spring Boot 4.1.1): `TcpClient` uses by default Netty's asynchronous DNS resolver (`TcpResources.getOrCreateDefaultResolver`, `NameResolverProvider`), with a cache TTL between 0 and `Integer.MAX_VALUE` seconds, so the record TTL is honoured, and no negative cache. It does not use the JVM resolver or `networkaddress.cache.ttl`.
 - ClamAV matches EICAR only at offset 0 (followed only by whitespace) or as an extracted member (ZIP entry, PDF stream, compressed or not); EICAR after other bytes, as in a JPEG trailer, is not detected. A custom `.ndb` signature in the database directory is loaded, and its name gets the suffix `.UNOFFICIAL`.
 
+**Confirmed on the test stack** (Task 115.120, 2026-12-04, `src/test/docker/icap/`):
+- Through `avscan`: the EICAR file gives `200` with `Threat=Eicar-Test-Signature`; the marker at the end of PDF, JPEG, PNG and TIFF files, of a file of unknown type and of a 49 MB file gives `200` with `Threat=Televerse.Test.IcapMarker.UNOFFICIAL`; the same files without marker give `204`. The infected answer has `X-Infection-Found`, a folded `X-Violations-Found` (continuation lines start with a tab), an encapsulated `HTTP/1.0 403 Forbidden` and a chunked HTML block page whose chunk ends with two NUL bytes, then `0\r\n\r\n`.
+- c-icap started while clamd is down answers `OPTIONS` with `200` and every scan, EICAR included, with `204`; it stays so after clamd comes back, until c-icap is restarted. Its `ISTag` then differs from the normal one. The compose start order prevents it.
+- clamd stopped while c-icap runs: `500 Server error` with `Connection: close` (c-icap-client prints nothing for it, the bytes show it); `OPTIONS` still answers `200`; c-icap recovers by itself when clamd is back.
+- clamd opens its socket after loading its signatures; the stack is healthy about 20 s after start.
+- On a host with the Ubuntu package `clamav-daemon` (installed, even if stopped) and rootless Docker, the host's AppArmor profile `/usr/sbin/clamd` attaches to the clamd of the container by path: it refuses any socket under `/run` except `/run/clamav/clamd.ctl`, and refuses the descriptor passed by `clamd_mod` ("disconnected path"). The stack uses `/run/clamav/clamd.ctl` and starts a copy of clamd from `/usr/local/sbin`, which the profile does not match; nothing changes on the host.
+
 **Pass-through is the real risk.** c-icap `virus_scan` passes a file through without scanning it when the file is larger than `MaxObjectSize` (with the size limit on), when its type is not in `ScanFileTypes`, on an engine error with `PassOnError` on, or when it has no engine at all. The response then looks clean. This is the ICAP equivalent of the `StreamMaxLength` contract documented for clamd. RFC 3507 has no `OPTIONS` header for the maximum size, so the client cannot check it in general; the protection is the configuration contract of REQ-009 plus the integration test of ACC-007 (EICAR file, custom marker in every format and at the end of a file near the ceiling).
 
 **c-icap without engine.** The case "clamd was down when c-icap started" is the most dangerous: every upload is accepted as clean, and the `OPTIONS` probe of REQ-007 still reports the service as available. REQ-009 prevents it on the server side (start order, restart). On the client side, the canary scan of REQ-017 detects it: every probe also scans the EICAR string and expects an infected verdict. Without that verdict the service is unavailable, so `fail-mode` decides, instead of every upload passing as clean. It costs one small scan per pod per `probe-interval` (default 30 s) and an infection log line on the ICAP server each time; operators must not alert on these lines (Impact in the PR).
@@ -143,9 +150,9 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 **Integration test without a new dependency.** Testcontainers and failsafe are not in the POM. The integration test is a Spring-context `*Test` class run by Surefire, like `DocumentControllerTest`. It reads `ICAP_TEST_ENDPOINT` and skips through a JUnit assumption when the variable is unset or the server does not answer `OPTIONS`, like `NativeProbes`. A skipped run proves nothing, and the repository has no CI, so `-Dicap.it.required=true` turns the skip into a failure for a deliberate run (ACC-017).
 
 **The test stack is committed, not only described.** Without committed configuration files, nothing checks the REQ-009 contract and the integration test cannot be repeated. The stack lives in `src/test/docker/icap/`. It is test material, so it does not conflict with the dev-only `Dockerfile` at the root. It goes into the upstream PR (Task 150.130) and is removed from it later if upstream asks. It contains:
-- a compose file with two containers, `clamd` and `c-icap`, that share a volume for the clamd Unix socket (`LocalSocket` in it, socket mode readable by the c-icap user); c-icap uses `zFILDES` over that socket, so no temporary-file path has to match between the containers;
+- a compose file with two containers, `clamd` and `c-icap`, that share a volume for the clamd Unix socket `/run/clamav/clamd.ctl` (the Debian default path, also the default of `clamd_mod`, and the only path the host AppArmor profile described above allows; socket mode 666); c-icap uses `zFILDES` over that socket, so no temporary-file path has to match between the containers;
 - `clamd`: the full `clamav/clamav` image (signatures included) pinned by digest, with freshclam disabled, so the signature version is reproducible and no network is needed; `clamd.conf` per REQ-009; the custom test signature;
-- `c-icap`: a Dockerfile on `debian:trixie-slim` pinned by digest, with `c-icap` and `libc-icap-mod-virus-scan` installed from `snapshot.debian.org` at a fixed date (a plain `apt-get install c-icap=<version>` breaks when Debian replaces the version); `c-icap.conf` and `virus_scan.conf` per REQ-009;
+- `c-icap`: a Dockerfile on `debian:trixie-slim` pinned by digest, with `c-icap`, `libc-icap-mod-virus-scan` and `socat` (for the recordings) installed from `snapshot.debian.org` at a fixed date (`20261201T000000Z`) (a plain `apt-get install c-icap=<version>` breaks when Debian replaces the version); `c-icap.conf` and `virus_scan.conf` per REQ-009;
 - health checks: `clamd` is healthy when it answers `PING`; `c-icap` depends on `clamd` with `condition: service_healthy` (start order of REQ-009) and is healthy when `c-icap-client` (same package) gets an `OPTIONS` answer.
 
 **Custom test signature.** The rule `Televerse.Test.IcapMarker:0:*:<hex of GE-TELEVERSE-ICAP-TEST-MARKER-7f3c9a2e5b1d4068>` in a `.ndb` file of the database directory matches the marker anywhere in a file. It was checked with ClamAV 1.5.5 at the end of PDF, JPEG, PNG and TIFF files and in a compressed PDF stream; a clean PDF stayed clean. The marker is a fixed value, recorded in Task 115.100: the `.ndb` file holds only hex, so local antivirus software does not quarantine the repository, and a long ASCII marker with a random 64-bit part cannot match a real upload. EICAR stays as one test case, to show that the real signatures are loaded.
@@ -197,9 +204,9 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 
 #### Phase 115: Test stack and recorded exchanges
 
-- [ ] Task 115.100: Commit the c-icap + ClamAV test stack in `src/test/docker/icap/` per REQ-009 and Design Notes "The test stack is committed" and "Custom test signature": compose file, shared socket volume, c-icap Dockerfile from `snapshot.debian.org`, `c-icap.conf`, `virus_scan.conf`, `clamd.conf` with `AlertExceedsMax yes`, the `.ndb` signature with the marker value, images pinned by digest, health checks and start order. Describe how to start it in the README.
-- [ ] Task 115.110: Record the ICAP exchanges of ACC-016 from the stack with `c-icap-client` through a `socat` relay, and commit them as fixtures with their French README.
-- [ ] Task 115.120: Confirm on the running stack: EICAR and the marker in every format are detected through `avscan`; with clamd stopped before c-icap starts, c-icap answers `OPTIONS` and `204` (this setup is kept as a documented command, so that ACC-020 can be checked against it once the client exists); the start order of the compose file prevents it. Update REQ-009 and the Design Notes if the behaviour differs.
+- [x] Task 115.100: Commit the c-icap + ClamAV test stack in `src/test/docker/icap/` per REQ-009 and Design Notes "The test stack is committed" and "Custom test signature": compose file, shared socket volume, c-icap Dockerfile from `snapshot.debian.org`, `c-icap.conf`, `virus_scan.conf`, `clamd.conf` with `AlertExceedsMax yes`, the `.ndb` signature with the marker value, images pinned by digest, health checks and start order. Describe how to start it in the README.
+- [x] Task 115.110: Record the ICAP exchanges of ACC-016 from the stack with `c-icap-client` through a `socat` relay, and commit them as fixtures with their French README.
+- [x] Task 115.120: Confirm on the running stack: EICAR and the marker in every format are detected through `avscan`; with clamd stopped before c-icap starts, c-icap answers `OPTIONS` and `204` (this setup is kept as a documented command, so that ACC-020 can be checked against it once the client exists); the start order of the compose file prevents it. Update REQ-009 and the Design Notes if the behaviour differs.
 
 #### Phase 120: ICAP client
 
@@ -246,7 +253,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 
 ### Current Status
 
-**As of 2026-12-04**: In progress. Phases 100, 105 and 110 done; next is Phase 115 (test stack and recorded exchanges). After Phase 110: 503 tests, 0 failures, 0 skipped. Planned and refined twice on 2026-12-04 (test strategy, then findings checked against the c-icap, c-icap-modules and ClamAV source and a real ClamAV scan); canary probe decided (REQ-017). Announced upstream in republique-et-canton-de-geneve/ge-televerse-back#1; fork tracking in dfch/ge-televerse-back#3.
+**As of 2026-12-04**: In progress. Phases 100 to 115 done; next is Phase 120 (ICAP client). After Phase 110: 503 tests, 0 failures, 0 skipped. Planned and refined twice on 2026-12-04 (test strategy, then findings checked against the c-icap, c-icap-modules and ClamAV source and a real ClamAV scan); canary probe decided (REQ-017). Announced upstream in republique-et-canton-de-geneve/ge-televerse-back#1; fork tracking in dfch/ge-televerse-back#3.
 
 ### Blockers
 
@@ -255,6 +262,14 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 ### Updates
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-04 15:46:11.000Z - Phase 115 done: test stack, recordings, checks
+
+Task 115.100: the stack is in `src/test/docker/icap/` (compose file, c-icap Dockerfile from a dated Debian snapshot, `c-icap.conf`, `virus_scan.conf` with `DefaultEngine clamd` (the default `clamav` engine is another module), `clamd_mod.conf`, `clamd.conf` with `AlertExceedsMax yes`, the `.ndb` test signature, a French README with the server-side contract). Two problems found and solved on the way, both described in the stack README: the image's `/init` changes the owner of `/var/lib/clamav`, so the test signature is copied, not mounted; and the host AppArmor profile of the Ubuntu package `clamav-daemon` attaches to the clamd of the container under rootless Docker.
+
+Task 115.110: `record-fixtures.sh` records eight exchanges through a `socat` relay into `src/test/resources/fixtures/icap/` (OPTIONS; clean and infected, each with `0; ieof` and with `100 Continue`; engine down while c-icap runs, both ways; c-icap started without engine). Inputs are fixed bytes; the infected cases use the test marker, so no EICAR is committed. A `.gitattributes` keeps the `.bin` files byte-exact and the stack files LF.
+
+Task 115.120: all checks as expected; results in Design Notes "Confirmed on the test stack". The no-engine case (`204` for an infected file, `OPTIONS` still `200`) is confirmed, which backs REQ-009 (start order) and REQ-017 (EICAR canary). The full Maven suite is unchanged by this phase (no Java change).
 
 #### 2026-12-04 14:29:44.000Z - Phase 110 done: scanner abstraction
 

@@ -1,0 +1,67 @@
+# Pile de test ICAP : c-icap (virus_scan + clamd_mod) devant clamd.
+# Usage : cf. README.md. Rien de cette pile ne part en production.
+name: ge-televerse-icap-test
+
+services:
+  clamd:
+    # Image complète (signatures incluses), épinglée : version de signatures
+    # reproductible, pas de téléchargement au démarrage.
+    image: clamav/clamav:stable@sha256:cc5dfc094ba3afcec914ce00a860e9263d24ac6625131fc69c943cdd2bae5f56
+    environment:
+      CLAMAV_NO_FRESHCLAMD: "true"
+    # Socket : /run/clamav/clamd.ctl, chemin Debian par défaut, aussi celui de
+    # clamd_mod. Sur un hôte où le paquet clamav-daemon est installé, son profil
+    # AppArmor /usr/sbin/clamd s'applique aussi au clamd du conteneur (rattaché
+    # par le chemin du binaire) et refuse tout autre chemin sous /run.
+    # Avant le /init de l'image (qui lance tini puis clamd) :
+    # - le volume partagé arrive appartenant à root : clamd (utilisateur clamav)
+    #   doit pouvoir y créer son socket ;
+    # - /init attend /run/clamav/clamd.sock ou /tmp/clamd.sock et s'arrête après
+    #   CLAMD_STARTUP_TIMEOUT sans l'un des deux : le lien /tmp/clamd.sock vers
+    #   notre socket lui suffit ;
+    # - /init fait un chown -R de /var/lib/clamav : la signature de test est
+    #   copiée dedans plutôt que montée, sinon le chown échoue (montage en
+    #   lecture seule) ou change le propriétaire du fichier sur l'hôte.
+    # - sur un hôte avec le paquet clamav-daemon et Docker rootless (qui ne pose
+    #   pas de profil AppArmor sur les conteneurs), le profil de l'hôte
+    #   /usr/sbin/clamd se rattache au clamd du conteneur par son chemin et
+    #   refuse le descripteur que clamd_mod passe sur le socket (zFILDES,
+    #   « disconnected path »). Une copie du binaire dans /usr/local/sbin, placé
+    #   avant /usr/sbin dans le PATH de l'image, n'est pas rattachée. Rien ne
+    #   change sur l'hôte.
+    entrypoint: ["sh", "-c",
+                 "mkdir -p /usr/local/sbin && cp /usr/sbin/clamd /usr/local/sbin/clamd && chown clamav:clamav /run/clamav && ln -sf /run/clamav/clamd.ctl /tmp/clamd.sock && cp /televerse/televerse-test.ndb /var/lib/clamav/ && exec /init"]
+    volumes:
+      - clamd-socket:/run/clamav
+      - ./clamd/clamd.conf:/etc/clamav/clamd.conf:ro
+      - ./clamd/televerse-test.ndb:/televerse/televerse-test.ndb:ro
+    healthcheck:
+      # clamd n'ouvre ses sockets qu'après avoir chargé sa base : un PONG
+      # prouve que les signatures sont prêtes.
+      test: ["CMD-SHELL", "clamdcheck.sh"]
+      interval: 5s
+      timeout: 5s
+      retries: 3
+      start_period: 180s
+
+  c-icap:
+    build: ./c-icap
+    image: ge-televerse-icap-test/c-icap:local
+    # c-icap démarré sans clamd joignable laisse tout passer en 204 jusqu'à
+    # son redémarrage (REQ-009) : il attend que clamd réponde.
+    depends_on:
+      clamd:
+        condition: service_healthy
+    volumes:
+      - clamd-socket:/run/clamav
+    ports:
+      - "127.0.0.1:1344:1344"
+    healthcheck:
+      test: ["CMD-SHELL", "c-icap-client -i 127.0.0.1 -p 1344 -s avscan -method OPTIONS >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  clamd-socket:

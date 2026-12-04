@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Enregistre des échanges ICAP réels avec la pile de test, pour que le faux
+# serveur des tests unitaires (FakeIcapServer) rejoue des réponses de c-icap et
+# non des réponses écrites à la main (feat-1-icap-antivirus, ACC-016).
+#
+# Effet :   relance la pile (docker compose), arrête et redémarre clamd et c-icap
+#           pour les cas de panne, écrit les échanges dans
+#           src/test/resources/fixtures/icap/<cas>.request.bin et .response.bin.
+# Entrées : aucune ; les fichiers envoyés sont générés ici, octets fixes.
+#           Aucun EICAR : les cas infectés utilisent le marqueur de la
+#           signature de test Televerse.Test.IcapMarker.
+# Usage :   src/test/docker/icap/record-fixtures.sh
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+OUT="$(cd "${HERE}/../../resources/fixtures" && pwd)/icap"
+C=ge-televerse-icap-test-c-icap-1
+MARK='GE-TELEVERSE-ICAP-TEST-MARKER-7f3c9a2e5b1d4068'
+dc() { docker compose -f "${HERE}/compose.yaml" "$@"; }
+mkdir -p "${OUT}"
+
+# Entrées : texte répété, plus petit (ieof) ou plus grand (100 Continue) que le
+# Preview annoncé par c-icap (1024 octets).
+inputs() {
+  docker exec "${C}" sh -c "rm -rf /rec && mkdir -p /rec/in && cd /rec/in &&
+    printf 'clean small file\n' > clean-small.txt &&
+    { printf '%%PDF-1.4\n'; i=0; while [ \$i -lt 100 ]; do printf 'clean line %03d of a test document\n' \$i; i=\$((i+1)); done; } > clean-large.pdf &&
+    { printf 'infected small file '; printf '%s' '${MARK}'; } > infected-small.txt &&
+    { cat clean-large.pdf; printf '%s' '${MARK}'; } > infected-large.pdf"
+}
+
+# Un cas = une connexion relayée par socat ; -r et -R écrivent chaque sens tel quel.
+record() { # nom fichier|- (OPTIONS)
+  local name="$1" file="$2"
+  docker exec -d "${C}" socat -r "/rec/${name}.request.bin" -R "/rec/${name}.response.bin" \
+    TCP-LISTEN:1345,reuseaddr TCP:127.0.0.1:1344
+  sleep 1
+  if [ "${file}" = - ]; then
+    docker exec "${C}" c-icap-client -i 127.0.0.1 -p 1345 -s avscan >/dev/null 2>&1 || true
+  else
+    docker exec "${C}" sh -c "c-icap-client -i 127.0.0.1 -p 1345 -s avscan -f /rec/in/${file} -o /rec/${name}.body.out -v" >/dev/null 2>&1 || true
+  fi
+  sleep 1
+  docker cp -q "${C}:/rec/${name}.request.bin" "${OUT}/${name}.request.bin"
+  docker cp -q "${C}:/rec/${name}.response.bin" "${OUT}/${name}.response.bin"
+  echo "recorded ${name}: $(head -c 200 "${OUT}/${name}.response.bin" | head -1 | tr -d '\r')"
+}
+
+dc up -d --build --wait
+inputs
+record options -
+record clean-ieof clean-small.txt
+record clean-continue clean-large.pdf
+record infected-ieof infected-small.txt
+record infected-continue infected-large.pdf
+
+# clamd arrêté pendant que c-icap tourne : erreur technique.
+dc stop -t 2 clamd
+record engine-down-ieof clean-small.txt
+record engine-down-continue clean-large.pdf
+
+# c-icap démarré sans clamd : « Antivirus engine is not available, allow 204 »,
+# même pour un fichier infecté (contrat REQ-009, sonde canari REQ-017).
+dc stop -t 2 c-icap
+dc up -d --no-deps c-icap
+sleep 4
+inputs
+record no-engine-infected-ieof infected-small.txt
+
+# Retour à une pile saine, dans le bon ordre.
+dc up -d --wait --force-recreate
+echo "fixtures in ${OUT}"
