@@ -16,7 +16,7 @@ package ch.ge.ael.geteleverse.controller;
  * <p>Le mapping est volontairement restreint aux points de parsing
  * ({@code countPdfPages} pour les PDF, {@code convertToPdf} pour les images) :
  * une {@link java.io.IOException} en aval (rendu de vignette, I/O S3, socket
- * clamd) n'est pas un fichier corrompu et conserve sa propre sémantique
+ * antivirus) n'est pas un fichier corrompu et conserve sa propre sémantique
  * d'erreur (500, 503, etc.).</p>
  */
 public class CorruptFileException extends RuntimeException {

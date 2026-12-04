@@ -17,6 +17,19 @@ d'intégration et n'est jamais commitée dans le POM.
 - Section « Contacts » et « Gouvernance » dans le README.
 - `Dockerfile` public, sur base OpenJDK 21 + Ghostscript, pour construire et
   exercer le service en conteneur hors de l'infrastructure de l'État.
+- **Moteur antivirus ICAP (RFC 3507)**, au choix du protocole natif de clamd :
+  `app.antivirus.engine: clamd | icap` (défaut `clamd`, rien ne change pour les
+  déploiements existants), réglages `app.antivirus.icap.*` et variables
+  `ANTIVIRUS_ENGINE`, `ANTIVIRUS_ICAP_HOST`, `ANTIVIRUS_ICAP_PORT`,
+  `ANTIVIRUS_ICAP_SERVICE`. Client non bloquant, sans dépendance ajoutée, TLS en
+  option. Chaque probe scanne aussi la chaîne EICAR : un serveur ICAP qui laisse
+  passer sans scanner (c-icap démarré sans moteur) rend l'antivirus indisponible au
+  lieu de valider chaque upload. Mêmes codes d'erreur, même API, mêmes métriques.
+  Le serveur ICAP doit respecter un contrat de configuration (README, section
+  Antivirus) ; une pile de test c-icap + ClamAV le décrit dans
+  `src/test/docker/icap/`.
+- Erreur journalisée au démarrage quand `app.antivirus.max-stream-size` est sous
+  `app.limits.multipart-ceiling` (moteur clamd), sans bloquer le démarrage.
 
 ### Modifié
 
@@ -80,6 +93,9 @@ d'intégration et n'est jamais commitée dans le POM.
   sinks, sonde antivirus, moniteur `/tmp` et éviction du rate-limit partageaient un
   thread unique : un balayage ralenti par Hazelcast suspendait les heartbeats, et
   proxies comme watchdog du front coupaient alors tous les flux SSE du pod.
+- Documentation de l'antivirus : les deux moteurs, et la note « Tester avec EICAR »
+  corrigée (ClamAV détecte EICAR en début de fichier ou dans un membre extrait,
+  flux PDF compressé compris, mais pas ajouté après d'autres octets).
 
 ### Corrigé
 

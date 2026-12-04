@@ -237,7 +237,7 @@ app:
     # Surcharge programmatiquement la valeur lue depuis hazelcast-client.yaml.
     namespace: ${HAZELCAST_NAMESPACE}
   antivirus:
-    # Active le probe au démarrage, le re-probe périodique et le scan INSTREAM
+    # Active le probe au démarrage, le re-probe périodique et le scan
     # de chaque upload. Quand `enabled=false`, le service log « disabled »
     # au démarrage et `scan(...)` est un no-op — utile en dev local.
     enabled: true
@@ -263,27 +263,31 @@ app:
     host: ${ANTIVIRUS_HOST:clamav-svc}
     # Port natif clamd. La lib parle TCP INSTREAM directement.
     port: ${ANTIVIRUS_PORT:3310}
-    # Timeout d'un PING (probe au démarrage et re-probe périodique). La lib
-    # n'expose pas de connect-timeout : AntivirusService enveloppe chaque ping
-    # dans un Future borné par cette valeur pour ne pas figer le pod si clamd
-    # est blackholé. Volontairement court — un PING qui traîne signale un vrai
-    # problème, pas une charge légitime.
+    # Timeout du probe (au démarrage et re-probe périodique), deux moteurs.
+    # clamd : la lib n'expose pas de connect-timeout, ClamdScanner enveloppe
+    # chaque PING dans un Future borné par cette valeur pour ne pas figer le
+    # pod si clamd est blackholé. ICAP : délai de connexion, puis de l'OPTIONS
+    # et du canari EICAR. Volontairement court — un probe qui traîne signale
+    # un vrai problème, pas une charge légitime.
     timeout: PT5S
-    # Timeout d'un scan INSTREAM. Distinct de `timeout` : couvre le worst-case
-    # d'un push de `maxStreamSize` (60 MB) sur TCP + le scan côté clamd, qui
+    # Timeout d'un scan, deux moteurs. Distinct de `timeout` : couvre le worst-case
+    # d'un envoi de 50-60 MB sur TCP + le scan côté moteur, qui
     # prend plusieurs secondes pour un PDF de taille réelle. Une valeur trop
     # courte (ex. 5 s) coupe le socket en plein scan et déclenche faussement
     # le fail-mode → 503 sur des uploads pourtant légitimes.
     scan-timeout: PT30S
-    # Doit rester ≥ app.limits.multipart-ceiling (50 MB), sinon clamd tronque
+    # Moteur clamd seulement. Doit rester ≥ app.limits.multipart-ceiling (50 MB),
+    # sinon clamd tronque
     # silencieusement le flux → faux négatif. Aligner avec StreamMaxLength
-    # côté clamd.conf (le client ne pousse pas cette valeur, c'est un contrat).
+    # côté clamd.conf (le client ne pousse pas cette valeur, c'est un contrat ;
+    # une valeur en dessous est journalisée en erreur au démarrage).
     max-stream-size: 60MB
-    # closed : scan en échec (clamd injoignable / timeout) → 503 ANTIVIRUS_UNAVAILABLE.
-    # open   : scan en échec → WARN + upload accepté (uniquement pour dégradation maîtrisée).
+    # closed : scan en échec (moteur injoignable / timeout) → 503 ANTIVIRUS_UNAVAILABLE.
+    # open   : scan en échec → erreur journalisée + upload accepté (uniquement pour
+    #          dégradation maîtrisée).
     # Une infection avérée reste bloquée indépendamment du fail-mode.
     fail-mode: closed
-    # Période de re-probe PING entre deux uploads. Alimente la gauge
+    # Période du re-probe entre deux uploads. Alimente la gauge
     # televerse.av.available — alerte si =0 pendant > 1 min.
     probe-interval: PT30S
   rate-limit:
@@ -537,9 +541,11 @@ app:
     # Sur Linux/prod le binaire reste `gs` via la conf principale.
     binary-name: gswin64c
   antivirus:
-    # Pas de clamd local en dev : on désactive le probe pour éviter le WARN
+    # Pas d'antivirus local en dev : on désactive le probe pour éviter le WARN
     # « unreachable » au démarrage. Réactivable ponctuellement pour tester
-    # contre un clamd Docker (`docker run -p 3310:3310 clamav/clamav`).
+    # contre un clamd Docker (`docker run -p 3310:3310 clamav/clamav`) ou
+    # contre la pile ICAP de src/test/docker/icap/ (engine: icap, icap.host:
+    # 127.0.0.1).
     enabled: false
   originator:
     # Désactivé en dev : un seul poste = une seule IP source, donc la deuxième

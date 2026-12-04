@@ -58,6 +58,8 @@ Working note for the English translations (Task 100.110). It stays in the fork. 
 | reprise de session | session resumption | |
 | sous-processus | subprocess | |
 | réplica | replica | |
+| moteur (antivirus) | engine | `app.antivirus.engine`: `clamd`, `icap`. |
+| sonde canari | canary probe | The EICAR scan of each ICAP probe (feat-1-icap-antivirus REQ-017). |
 | correction de perspective | perspective correction | |
 | dominante colorée | color cast | |
 | liste blanche | allowlist | |
@@ -92,7 +94,7 @@ French headings that are link targets, their English heading and the English anc
 | README | `#principe` | How it works | `#how-it-works` |
 | README | `#créer-une-session` | Create a session | `#create-a-session` |
 | README | `#distribution-multi-pods` | Multi-pod distribution | `#multi-pod-distribution` |
-| README | `#antivirus-clamav` | Antivirus (ClamAV) | `#antivirus-clamav` (changes with feat-1-icap-antivirus) |
+| README | `#antivirus` | Antivirus | `#antivirus` (was `#antivirus-clamav` before feat-1-icap-antivirus) |
 | README | `#profils-de-taille-par-origine` | Size profiles by origin | `#size-profiles-by-origin` |
 | README | `#déploiement` | Deployment | `#deployment` |
 | README | `#structure-du-projet` | Project structure | `#project-structure` |

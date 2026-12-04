@@ -472,7 +472,7 @@ Deux formes de corps selon l'origine du rejet : les réponses construites par `U
 | `413`     | `SESSION_SIZE_EXCEEDED`| `error`     | La page ou le cumul d'un PDF multi-pages ferait dépasser `maxTotalBytes`. Rollback S3 automatique. |
 | `415`     | `INVALID_FILE_FORMAT`  | `errorCode` | Extension hors `app.upload.allowed-formats`                              |
 | `422`     | `CORRUPT_FILE`         | `error`     | Fichier illisible / endommagé : ni PDF ni image décodable (PDFBox / ImageIO). Non-retryable — l'utilisateur doit choisir un autre fichier. |
-| `422`     | `INFECTED_FILE`        | `error`     | Fichier rejeté par le scan antivirus (clamd). Non-retryable.             |
+| `422`     | `INFECTED_FILE`        | `error`     | Fichier rejeté par le scan antivirus (clamd ou ICAP). Non-retryable.     |
 | `429`     | `PAGE_LIMIT_REACHED`   | `errorCode` | `maxPages` atteint                                                       |
 | `429`     | `PDF_TOO_MANY_PAGES`   | `errorCode` | Le PDF contient plus de pages que les slots restants (pré-contrôle, ou refus sous verrou avec aucune page attachée) |
 | `429`     | `UPLOAD_BUSY`          | `error`     | Admission control saturé (bulkhead) — retryable après `Retry-After`      |

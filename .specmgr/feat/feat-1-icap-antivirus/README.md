@@ -4,8 +4,8 @@ created: '2026-12-03T14:23:35.129+01:00'
 id: feat-1-icap-antivirus
 status: progress
 type: feat
-updated: '2026-12-04T18:32:17.000+01:00'
-version: 1.14.0
+updated: '2026-12-04T18:42:40.000+01:00'
+version: 1.15.0
 ---
 
 # Feature: ICAP (RFC 3507) support for the antivirus scan
@@ -69,7 +69,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 - [x] ACC-011: A test with the fake server over TLS shows that a certificate not trusted by the configured bundle, or with a wrong host name, gives a technical failure.
 - [x] ACC-012: A test shows that a new connection is opened for each scan and each probe.
 - [x] ACC-013: After Phase 130, the `televerse.av.*` meter names and labels are unchanged (no new tag).
-- [ ] ACC-014: All clamd-specific text listed in Task 150.100 is updated in French, and the `.en.md` counterparts of FEAT feat-2-docs-en are updated in the same commits, with their source comments unchanged, so the feat-2-docs-en drift check reports nothing.
+- [x] ACC-014: All clamd-specific text listed in Task 150.100 is updated in French, and the `.en.md` counterparts of FEAT feat-2-docs-en are updated in the same commits, with their source comments unchanged, so the feat-2-docs-en drift check reports nothing.
 - [x] ACC-015: `AntivirusService` policy tests use a Mockito mock of `MalwareScanner` (no network): with a `Clean` verdict, an `Infected` verdict, a technical failure, and a scan that exceeds `app.antivirus.scan-timeout` (finding TEST-5 of FEAT feat-1-code-review), for both `fail-mode` values, they assert the result, the exception, the meters and the `televerse.av.available` gauge. The same test cases apply to both engines, since the policy does not depend on the protocol.
 - [x] ACC-016: The ICAP exchanges for clean, infected, Preview with `100 Continue` and Preview with `0; ieof` are recorded from the real stack and committed as test fixtures in `src/test/resources/fixtures/icap/`, with a README in French that names the c-icap, c-icap-modules and ClamAV versions and the recording commands. The fake server replays these fixtures.
 - [x] ACC-017: With `-Dicap.it.required=true`, the integration test fails instead of skipping when `ICAP_TEST_ENDPOINT` is not set or not reachable. The README "Lancer les tests" section gives the full command: start the stack, wait until it is healthy, run the test.
@@ -243,17 +243,17 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 
 #### Phase 150: Documentation and PR
 
-- [ ] Task 150.100: Update in French: README lines that name clamd or ClamAV only (introduction, architecture diagram, Antivirus section, stack table, upload error table, configuration table with the new environment variables, metrics, "Lancer les tests" with `ICAP_TEST_ENDPOINT` and `-Dicap.it.required`); the README paragraph "Tester avec EICAR", corrected per Design Notes "Facts checked in the source" (EICAR is found at offset 0 or as an extracted member, also in a compressed PDF stream, but not after other bytes); the `INFECTED_FILE` line of `docs/api.md`; the Javadoc of `AntivirusService`, `AntivirusProperties`, `InfectedFileException` and `AntivirusUnavailableException`; the gauge description; the `app.antivirus` comments of `application.yml`, including the dev profile.
-- [ ] Task 150.110: Add the CHANGELOG `[Non publié]` entry under `Ajouté`.
-- [ ] Task 150.120: Update the `.en.md` counterparts in the same commits as the French changes of Task 150.100 and Task 150.110; keep their source comments unchanged (they name upstream commits only), and run the feat-2-docs-en drift check before merging. FEAT feat-2-docs-en is in review and lands before this code, so this task always applies.
+- [x] Task 150.100: Update in French: README lines that name clamd or ClamAV only (introduction, architecture diagram, Antivirus section, stack table, upload error table, configuration table with the new environment variables, metrics, "Lancer les tests" with `ICAP_TEST_ENDPOINT` and `-Dicap.it.required`); the README paragraph "Tester avec EICAR", corrected per Design Notes "Facts checked in the source" (EICAR is found at offset 0 or as an extracted member, also in a compressed PDF stream, but not after other bytes); the `INFECTED_FILE` line of `docs/api.md`; the Javadoc of `AntivirusService`, `AntivirusProperties`, `InfectedFileException` and `AntivirusUnavailableException`; the gauge description; the `app.antivirus` comments of `application.yml`, including the dev profile.
+- [x] Task 150.110: Add the CHANGELOG `[Non publié]` entry under `Ajouté`.
+- [x] Task 150.120: Update the `.en.md` counterparts in the same commits as the French changes of Task 150.100 and Task 150.110; keep their source comments unchanged (they name upstream commits only), and run the feat-2-docs-en drift check before merging. FEAT feat-2-docs-en is in review and lands before this code, so this task always applies.
 - [ ] Task 150.130: Open the upstream PR against `opensource`, from a branch based on `upstream/opensource`, including `.specmgr/feat/feat-1-icap-antivirus/` so upstream can see the plan (remove it later if upstream asks) and `src/test/docker/icap/` (both removed later if upstream asks), and without `AGENTS.md`, the `.en.md` files and the other FEATs, which stay in the fork. The PR description lists the impact items of the Design Notes.
-- [ ] Task 150.140: Update AGENTS.md (fork only, English, not in the upstream PR): the integration test in "Tests" with `ICAP_TEST_ENDPOINT` and `-Dicap.it.required`; the `max-stream-size` rule in "Runtime and config" marked as clamd-only; `src/test/docker/icap/` as test-only Docker material next to the dev-only `Dockerfile`.
+- [x] Task 150.140: Update AGENTS.md (fork only, English, not in the upstream PR): the integration test in "Tests" with `ICAP_TEST_ENDPOINT` and `-Dicap.it.required`; the `max-stream-size` rule in "Runtime and config" marked as clamd-only; `src/test/docker/icap/` as test-only Docker material next to the dev-only `Dockerfile`.
 
 ## Progress
 
 ### Current Status
 
-**As of 2026-12-04**: In progress. Phases 100 to 140 done; next is Phase 150 (documentation and pull requests). All acceptance criteria met except ACC-014 (documentation). After Phase 110: 503 tests, 0 failures, 0 skipped. Planned and refined twice on 2026-12-04 (test strategy, then findings checked against the c-icap, c-icap-modules and ClamAV source and a real ClamAV scan); canary probe decided (REQ-017). Announced upstream in republique-et-canton-de-geneve/ge-televerse-back#1; fork tracking in dfch/ge-televerse-back#3.
+**As of 2026-12-04**: In progress. Phases 100 to 140 and the documentation of Phase 150 done; all acceptance criteria met. Open: Task 150.130 (pull requests; the upstream one only on the user's request). After Phase 110: 503 tests, 0 failures, 0 skipped. Planned and refined twice on 2026-12-04 (test strategy, then findings checked against the c-icap, c-icap-modules and ClamAV source and a real ClamAV scan); canary probe decided (REQ-017). Announced upstream in republique-et-canton-de-geneve/ge-televerse-back#1; fork tracking in dfch/ge-televerse-back#3.
 
 ### Blockers
 
@@ -262,6 +262,12 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 ### Updates
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-04 17:42:40.000Z - Documentation done (Tasks 150.100, 150.110, 150.120, 150.140)
+
+French: README (introduction, architecture diagram, Antivirus section rewritten as common policy plus `clamd` and `icap` engines with the server-side contract, stack table, upload error table, configuration table with `ANTIVIRUS_ENGINE` and `ANTIVIRUS_ICAP_*`, "Lancer les tests" with the stack, project tree, deployment, metrics), the corrected "Tester avec EICAR" note, the `INFECTED_FILE` line of `docs/api.md`, the Javadoc of `AntivirusProperties`, `InfectedFileException`, `AntivirusUnavailableException` and the clamd-only comments of `UploadController`, `GlobalExceptionHandler` and `CorruptFileException`, the `app.antivirus` comments of `application.yml` (dev profile included), and the CHANGELOG under `[Non publié]` (Ajouté: the ICAP engine and the REQ-018 startup error; Modifié: the antivirus documentation). The README heading is now "Antivirus", anchor `#antivirus` (was `#antivirus-clamav`); the one link to it is updated. Also corrected in the README: fail-open logs an error, not a WARN (the existing behaviour).
+
+English: the same changes in `README.en.md`, `docs/api.en.md` and `CHANGELOG.en.md`, line 1 unchanged; glossary of feat-2-docs-en updated (new anchor, "engine", "canary probe"). `lychee --offline --include-fragments` on the changed files reports only the accepted `https://…` of a quoted log message. Fork-only: AGENTS.md (Java 21 for Maven, ICAP tests and their switch, Spring-context test list, EICAR rule, engine settings, server contract and canary, test-only Docker material). Full suite: 625 tests, 0 failures, 18 skipped (no stack).
 
 #### 2026-12-04 17:32:17.000Z - Phase 140 done
 

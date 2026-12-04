@@ -20,6 +20,18 @@ integration chain and is never committed in the POM.
 - "Contacts" and "Governance" sections in the README.
 - Public `Dockerfile`, based on OpenJDK 21 + Ghostscript, to build and
   exercise the service in a container outside the State's infrastructure.
+- **ICAP antivirus engine (RFC 3507)**, as an alternative to the native clamd
+  protocol: `app.antivirus.engine: clamd | icap` (default `clamd`, nothing changes
+  for existing deployments), `app.antivirus.icap.*` settings and the variables
+  `ANTIVIRUS_ENGINE`, `ANTIVIRUS_ICAP_HOST`, `ANTIVIRUS_ICAP_PORT`,
+  `ANTIVIRUS_ICAP_SERVICE`. Non-blocking client, no added dependency, optional TLS.
+  Each probe also scans the EICAR string: an ICAP server that lets files through
+  without scanning (c-icap started without engine) makes the antivirus unavailable
+  instead of passing every upload. Same error codes, same API, same metrics. The
+  ICAP server must follow a configuration contract (README, Antivirus section); a
+  c-icap + ClamAV test stack describes it in `src/test/docker/icap/`.
+- Error logged at startup when `app.antivirus.max-stream-size` is below
+  `app.limits.multipart-ceiling` (clamd engine), without blocking the startup.
 
 ### Changed
 
@@ -83,6 +95,9 @@ integration chain and is never committed in the POM.
   sweep, the antivirus probe, the `/tmp` monitor and rate-limit eviction shared a
   single thread: a sweep slowed down by Hazelcast suspended the heartbeats, and
   proxies as well as the front-end watchdog then cut all SSE streams of the pod.
+- Antivirus documentation: the two engines, and the "Testing with EICAR" note
+  corrected (ClamAV detects EICAR at the start of a file or in an extracted member,
+  compressed PDF stream included, but not when appended after other bytes).
 
 ### Fixed
 
