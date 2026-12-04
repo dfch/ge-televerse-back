@@ -4,8 +4,8 @@ created: '2026-12-03T14:23:35.129+01:00'
 id: feat-1-icap-antivirus
 status: planning
 type: feat
-updated: '2026-12-04T08:03:44.000+01:00'
-version: 1.2.2
+updated: '2026-12-04T10:10:50.000+01:00'
+version: 1.3.0
 ---
 
 # Feature: ICAP (RFC 3507) support for the antivirus scan
@@ -37,7 +37,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 - REQ-006: A technical failure follows the existing `app.antivirus.fail-mode` (`closed` gives `503 ANTIVIRUS_UNAVAILABLE`, `open` lets the upload through with a WARN).
 - REQ-007: The startup probe and the periodic re-probe send ICAP `OPTIONS`, are bounded by `app.antivirus.timeout`, and update the `televerse.av.available` gauge. The client opens a new connection for each request (no connection pool), so the host name is resolved again within the DNS TTL.
 - REQ-008: The client keeps the `Preview`, `ISTag`, `Options-TTL` and `Max-Connections` values of the last successful `OPTIONS` response and uses them for the following scans. If no probe has succeeded yet, the client sends no preview and still sends `Allow: 204`.
-- REQ-009: The server-side configuration that prevents unscanned pass-through is a documented contract, checked by the integration test: c-icap `virus_scan.MaxObjectSize` at least `app.limits.multipart-ceiling`; `virus_scan.ScanFileTypes` covering every format of `app.upload.allowed-formats`, images included; `virus_scan.SendPercentData` off; `virus_scan.PassOnError` off; ClamAV `StreamMaxLength`, `MaxFileSize` and `MaxScanSize` at least `app.limits.multipart-ceiling`. If a vendor sends the non-standard `Max-Size` header in `OPTIONS` and its value is below `app.limits.multipart-ceiling`, the application logs an ERROR naming both values; this is a best-effort extra check, not the protection.
+- REQ-009: The server-side configuration that prevents unscanned pass-through is a documented contract, committed as the configuration files of the test stack (Task 140.130) and checked by the integration test: c-icap `virus_scan.MaxObjectSize` at least `app.limits.multipart-ceiling`; `virus_scan.ScanFileTypes` covering every format of `app.upload.allowed-formats`, images included; `virus_scan.SendPercentData` off; `virus_scan.PassOnError` off; ClamAV `StreamMaxLength`, `MaxFileSize` and `MaxScanSize` at least `app.limits.multipart-ceiling`. If a vendor sends the non-standard `Max-Size` header in `OPTIONS` and its value is below `app.limits.multipart-ceiling`, the application logs an ERROR naming both values; this is a best-effort extra check, not the protection.
 - REQ-010: The upload file name never reaches the ICAP request. The synthetic request URL and headers are fixed values; if a later vendor profile needs a name, it is percent-encoded and limited in length.
 - REQ-011: Header values received from the ICAP server (signature names, `ISTag`, error text) have control characters removed and are limited to 256 characters before they are logged or put into an exception.
 - REQ-012: The response is bounded: ICAP and encapsulated headers at most 16 KB together; the body of a `200` response is read and discarded chunk by chunk without being kept in memory. On timeout or cancellation the connection is closed.
@@ -50,17 +50,25 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 
 - [ ] ACC-001: With no `app.antivirus.engine` set, every existing test case in `AntivirusServiceTest` runs with the same assertions; only test setup helpers (for example `props()` and the service constructor) change. The clamd path behaves as before.
 - [ ] ACC-002: Before the refactor, new tests cover the clamd startup probe, the periodic re-probe, and the client rebuild after a failed probe; they pass before and after Phase 110.
-- [ ] ACC-003: Unit tests against an in-process fake ICAP server cover: clean (204); clean (200, encapsulated 200, complete body); infected (200 + `X-Infection-Found`, signature name asserted); infected (200 + folded `X-Violations-Found`, signature names asserted); infected (encapsulated 403); infected with an unparsable header (`UNKNOWN`); 200 with truncated chunked body (technical failure); Preview with `100 Continue`; Preview with `0; ieof`; early final response during upload; server without preview; 5xx; malformed status line; oversized headers; connection refused; timeout.
+- [ ] ACC-003: Unit tests of `IcapScanner` against the in-process fake ICAP server (`testutil/FakeIcapServer`) cover: clean (204); clean (200, encapsulated 200, complete body); infected (200 + `X-Infection-Found`, signature name asserted); infected (200 + folded `X-Violations-Found`, signature names asserted); infected (encapsulated 403); infected with an unparsable header (`UNKNOWN`); 200 with truncated chunked body (technical failure); Preview with `100 Continue`; Preview with `0; ieof`; early final response during upload; server without preview; 5xx; malformed status line; oversized headers; connection refused; timeout. The clean, infected, `100 Continue` and `0; ieof` cases replay the responses recorded from the real stack (ACC-016), not responses written by hand.
 - [ ] ACC-004: With `engine=icap` and `fail-mode=closed`, an unreachable ICAP server returns `503 ANTIVIRUS_UNAVAILABLE`; with `fail-mode=open`, the upload is accepted and a WARN is logged.
 - [ ] ACC-005: A test with an upload file name containing CR, LF and non-ASCII characters shows that the bytes sent to the fake server contain none of them.
 - [ ] ACC-006: A test with a server header value containing control characters and more than 256 characters shows that the log line and the exception message contain the cleaned, shortened value.
-- [ ] ACC-007: The integration test runs through the upload endpoint against a real c-icap + ClamAV stack configured per REQ-009, and checks: EICAR in a PDF gives `422 INFECTED_FILE`; EICAR appended to a JPEG gives `422 INFECTED_FILE`; EICAR at the end of a file just below `app.limits.multipart-ceiling` gives `422 INFECTED_FILE`; a clean PDF and a clean JPEG are accepted. The EICAR string is built at runtime and no EICAR file is committed. The test skips itself through a JUnit assumption when `ICAP_TEST_ENDPOINT` is not set or not reachable, and the skip shows in the Surefire report.
+- [ ] ACC-007: The integration test runs through the upload endpoint against the committed c-icap + ClamAV stack (Task 140.130), configured per REQ-009, and checks:
+  - The canonical 68-byte EICAR file gives `422 INFECTED_FILE`, and the signature name is asserted. This proves that real ClamAV signatures work. EICAR is not used for the other cases: ClamAV matches EICAR only as an exact file (README, "Tester avec EICAR"), so EICAR appended to a file is not detected.
+  - A test marker that matches the custom test signature of the stack (an `.ndb` rule with offset `*`), placed at the end of a file of each format in `app.upload.allowed-formats` (PDF, JPEG, PNG, TIFF), gives `422 INFECTED_FILE`. This proves that `ScanFileTypes` covers every format.
+  - The same marker at the end of a file just below `app.limits.multipart-ceiling` gives `422 INFECTED_FILE`. This proves that the whole file is scanned (`MaxObjectSize`, `StreamMaxLength`, `MaxFileSize`, `MaxScanSize`).
+  - A clean file of each allowed format is accepted.
+  The EICAR string and the marker are built at runtime; no EICAR file is committed. The test skips itself through a JUnit assumption when `ICAP_TEST_ENDPOINT` is not set or not reachable, and the skip shows in the Surefire report, unless ACC-017 applies.
 - [ ] ACC-008: A test that records the thread names used during a scan and a probe shows that no blocking call runs on a Netty event-loop thread.
 - [ ] ACC-009: `ProductionClasspathTest` passes, and `mvn dependency:tree` shows no new dependency in any scope.
 - [ ] ACC-010: Configuration tests show the defaults of `app.antivirus.icap.*`, the startup failure on an unknown `engine` value, and the startup ERROR for a `Max-Size` below the ceiling.
 - [ ] ACC-011: A test with the fake server over TLS shows that a certificate not trusted by the configured bundle, or with a wrong host name, gives a technical failure.
 - [ ] ACC-012: A test shows that a new connection is opened for each scan and each probe.
 - [ ] ACC-013: The `televerse.av.*` meter names and labels are unchanged (no new tag).
+- [ ] ACC-015: `AntivirusService` policy tests use a Mockito mock of `MalwareScanner` (no network): with a `Clean` verdict, an `Infected` verdict, and a technical failure, for both `fail-mode` values, they assert the result, the exception, the meters and the `televerse.av.available` gauge. The same test cases apply to both engines, since the policy does not depend on the protocol.
+- [ ] ACC-016: The ICAP exchanges for clean, infected, Preview with `100 Continue` and Preview with `0; ieof` are recorded from the real stack and committed as test fixtures (`src/test/resources/fixtures/icap/`), with a README that names the c-icap, c-icap-modules and ClamAV versions and the command used to record them. The fake server replays these fixtures.
+- [ ] ACC-017: With `-Dicap.it.required=true`, the integration test fails instead of skipping when `ICAP_TEST_ENDPOINT` is not set or not reachable. The README "Lancer les tests" section gives the full command: start the stack, wait until it is healthy, run the test.
 - [ ] ACC-014: All clamd-specific text listed in Task 150.100 is updated in French; the `.en.md` counterparts of FEAT feat-2-docs-en are updated if that feature has landed (merged into `fork/main`), in the same commits as the French changes and with their source comments unchanged, so the feat-2-docs-en drift check reports nothing.
 
 ### Scope
@@ -109,7 +117,19 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 
 **Pass-through is the real risk.** c-icap `virus_scan` passes a file through without scanning it when the file is larger than `MaxObjectSize`, when its type is not in `ScanFileTypes`, or on an engine error with `PassOnError` on. The response then looks clean. This is the ICAP equivalent of the `StreamMaxLength` contract documented for clamd. RFC 3507 has no `OPTIONS` header for the maximum size, so the client cannot check it in general; the protection is the documented configuration plus the integration test with EICAR at the end of a file near the ceiling and EICAR in an image.
 
-**Integration test without a new dependency.** Testcontainers and failsafe are not in the POM. The integration test is a Spring-context `*Test` class run by Surefire, like `DocumentControllerTest`. It reads `ICAP_TEST_ENDPOINT` and skips through a JUnit assumption when the variable is unset or the server does not answer `OPTIONS`, like `NativeProbes`. The c-icap + ClamAV stack for local runs is described in the README, with images pinned by digest; whether to commit a compose file is asked in the upstream issue, since it would be the first one in the repository and there is no official c-icap image.
+**Integration test without a new dependency.** Testcontainers and failsafe are not in the POM. The integration test is a Spring-context `*Test` class run by Surefire, like `DocumentControllerTest`. It reads `ICAP_TEST_ENDPOINT` and skips through a JUnit assumption when the variable is unset or the server does not answer `OPTIONS`, like `NativeProbes`. A skipped run proves nothing, and the repository has no CI, so `-Dicap.it.required=true` turns the skip into a failure for a deliberate run (ACC-017).
+
+**The test stack is committed, not only described.** Without committed configuration files, nothing checks the REQ-009 contract and the integration test cannot be repeated. The stack lives in `src/test/docker/icap/`: a compose file; a c-icap Dockerfile built from a pinned distribution package (there is no official c-icap image) with `c-icap.conf` and `virus_scan.conf`; the ClamAV image pinned by digest with its `clamd.conf`; and the custom test signature. It is test material, so it does not conflict with the dev-only `Dockerfile` at the root. It stays in the fork if upstream does not want it in the PR (Task 150.130).
+
+**Why a custom test signature and not EICAR.** ClamAV matches EICAR only when the file is exactly the 68-byte string (README, "Tester avec EICAR"). EICAR appended to an image or to a large file is not detected, so it cannot prove that every format and the whole file are scanned. A custom `.ndb` signature with offset `*` matches a fixed marker anywhere in the file. The canonical EICAR file stays as one test case, to show that real signatures are loaded.
+
+**Upstream `dockerfile` branch.** Upstream branch `dockerfile` (commit 1f24d29) adds only `.github/workflows/docker-publish.yml`, which builds the jar with `-DskipTests` and publishes the dev image to GHCR. Its `Dockerfile` is the same as the root one: an application image without ClamAV. It does not help this test stack, because the integration test runs the application in-process. It is the first CI in the upstream repository: if it lands, a later job could start `src/test/docker/icap/` and run the tests with `-Dicap.it.required=true`. This is a proposal for upstream, not part of this FEAT.
+
+**Readiness of the stack.** c-icap can answer `OPTIONS` while clamd is still loading its signature database (to confirm in Task 100.130). The compose healthcheck therefore waits for clamd to answer `PING` and for c-icap to answer `OPTIONS`; the test runs only on a healthy stack. The ClamAV container needs the signature database: either `freshclam` at startup (network access, several minutes) or a database volume kept between runs.
+
+**Two levels of test doubles.** `AntivirusService` tests mock the `MalwareScanner` interface with Mockito (ACC-015): they test the policy and need no protocol. `IcapScanner` tests run against `FakeIcapServer`, an in-process server on Reactor Netty `TcpServer` (already on the classpath), because a Mockito mock cannot test encoding, chunking, Preview or timeouts. Each test gives the fake a script (responses, delays, closing the connection early); the fake records the bytes it receives (ACC-005) and counts connections (ACC-012). TLS uses a test keystore committed in test resources, because Netty's `SelfSignedCertificate` may need BouncyCastle, which would be a new dependency.
+
+**Fixtures recorded from the real stack.** If the same person writes the client and the fake server, a wrong reading of RFC 3507 is in both and the tests still pass. The main fake responses are therefore recorded from the real c-icap stack and replayed (ACC-016). Hand-written responses remain only for the cases the real server does not produce on demand (truncated body, malformed status line, oversized headers, 5xx).
 
 **Metrics.** No tag is added to the existing `televerse.av.*` meters, so existing Prometheus series and dashboards are unchanged. The engine in use is logged at startup.
 
@@ -118,7 +138,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 ### Related Decisions
 
 - FEAT feat-2-docs-en: its English files are updated by Task 150.120 if it lands first, in the same commits as the French changes (feat-2-docs-en Design Notes "Drift").
-- Open: whether a dev compose file for c-icap + ClamAV is committed, or only described in the README (asked upstream).
+- The c-icap + ClamAV test stack is committed in `src/test/docker/icap/` (Decisions Made, 2026-12-04). Open: whether it goes into the upstream PR (asked upstream).
 
 ### Task List
 
@@ -140,6 +160,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 - [ ] Task 110.110: Move the clamd protocol code into `ClamdScanner`; `AntivirusService` keeps policy, metrics and scheduling.
 - [ ] Task 110.120: Add `app.antivirus.engine` (default `clamd`, unknown value fails startup) and select the scanner bean from it.
 - [ ] Task 110.130: Adapt the setup helpers of `AntivirusServiceTest` and run the full suite; same test cases, same assertions (ACC-001).
+- [ ] Task 110.140: Change the package-private test constructor of `AntivirusService` to take a `MalwareScanner` instead of a `ClamavClient`; the existing clamd cases move to a `ClamdScannerTest` that keeps the `ClamavClient` mock.
 
 #### Phase 120: ICAP client
 
@@ -161,24 +182,27 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 
 #### Phase 140: Tests and dev stack
 
-- [ ] Task 140.100: In-process fake ICAP server and unit tests for every case in ACC-003, plus ACC-005, ACC-006, ACC-011 and ACC-012.
+- [ ] Task 140.100: `testutil/FakeIcapServer` on Reactor Netty `TcpServer` (scripted responses and delays, record of received bytes, connection count, TLS from a committed test keystore) and unit tests for every case in ACC-003, plus ACC-005, ACC-006, ACC-011 and ACC-012. Depends on the fixtures of Task 140.135.
+- [ ] Task 140.105: `AntivirusService` policy tests with a mocked `MalwareScanner` (ACC-015).
 - [ ] Task 140.110: Thread-name test for the event loop (ACC-008).
 - [ ] Task 140.120: Configuration tests (ACC-010) and meter check (ACC-013).
-- [ ] Task 140.130: Describe the c-icap + ClamAV dev stack per REQ-009, images pinned by digest; commit a compose file only if upstream agrees.
+- [ ] Task 140.130: Commit the c-icap + ClamAV test stack in `src/test/docker/icap/` per REQ-009: compose file, c-icap Dockerfile from a pinned package, `c-icap.conf`, `virus_scan.conf`, `clamd.conf`, the custom `.ndb` test signature, images pinned by digest, and a healthcheck that waits for clamd `PING` and c-icap `OPTIONS`. Describe how to start it in the README.
+- [ ] Task 140.135: Record the ICAP exchanges of ACC-016 from the stack and commit them as fixtures with their README.
 - [ ] Task 140.140: Integration test of ACC-007.
+- [ ] Task 140.145: Add the `icap.it.required` switch (ACC-017) and run the integration test with it against the stack; check in the Surefire report that it ran.
 
 #### Phase 150: Documentation and PR
 
 - [ ] Task 150.100: Update in French: README lines that name clamd or ClamAV only (introduction, architecture diagram, Antivirus section, stack table, upload error table, configuration table with the new environment variables, metrics, "Lancer les tests" with `ICAP_TEST_ENDPOINT`); the `INFECTED_FILE` line of `docs/api.md`; the Javadoc of `AntivirusService`, `AntivirusProperties`, `InfectedFileException` and `AntivirusUnavailableException`; the gauge description; the `app.antivirus` comments of `application.yml`, including the dev profile.
 - [ ] Task 150.110: Add the CHANGELOG `[Non publié]` entry under `Ajouté`.
 - [ ] Task 150.120: If FEAT feat-2-docs-en has landed (merged into `fork/main`), update the `.en.md` counterparts in the same commits as the French changes of Task 150.100 and Task 150.110; keep their source comments unchanged (they name upstream commits only), and run the feat-2-docs-en drift check before merging. If it has not landed, do nothing here: its Task 120.150 translates these changes before it merges.
-- [ ] Task 150.130: Open the upstream PR from a branch based on the upstream integration branch, including `.specmgr/feat/feat-1-icap-antivirus/` so upstream can see the plan (remove it later if upstream asks), and without `AGENTS.md`, the `.en.md` files and the other FEATs, which stay in the fork. The PR description lists the impact items of the Design Notes.
+- [ ] Task 150.130: Open the upstream PR from a branch based on the upstream integration branch, including `.specmgr/feat/feat-1-icap-antivirus/` so upstream can see the plan (remove it later if upstream asks) and `src/test/docker/icap/` if upstream agrees, and without `AGENTS.md`, the `.en.md` files and the other FEATs, which stay in the fork. The PR description lists the impact items of the Design Notes.
 
 ## Progress
 
 ### Current Status
 
-**As of 2026-12-03**: Planned and refined. Announced upstream in republique-et-canton-de-geneve/ge-televerse-back#1; fork tracking in dfch/ge-televerse-back#3. No code written.
+**As of 2026-12-04**: Planned and refined; test strategy revised (real stack committed, custom test signature, two levels of test doubles). Announced upstream in republique-et-canton-de-geneve/ge-televerse-back#1; fork tracking in dfch/ge-televerse-back#3. No code written.
 
 ### Blockers
 
@@ -187,6 +211,10 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 ### Updates
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-04 09:10:50.000Z - Test strategy revised
+
+ACC-007 no longer relies on EICAR appended to files, which ClamAV does not detect; a custom test signature proves that every allowed format and the whole file are scanned. The c-icap + ClamAV stack is committed in `src/test/docker/icap/` with a readiness healthcheck. Added ACC-015 (service tests with a mocked `MalwareScanner`), ACC-016 (fake server replays responses recorded from the real stack), ACC-017 (switch that makes the integration test fail instead of skip), and Tasks 110.140, 140.105, 140.135 and 140.145.
 
 #### 2026-12-04 07:03:44.000Z - ACC-014 aligned with "landed"
 
@@ -211,6 +239,10 @@ Plan drafted from the analysis of `AntivirusService`, `AntivirusProperties`, `Up
 ### Decisions Made
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-04 09:10:50.000Z - Test stack committed, custom test signature
+
+The user wants a real test against c-icap + ClamAV containers and a mocked ICAP for unit tests. The stack is committed in `src/test/docker/icap/` in the fork, because a stack that is only described cannot check the REQ-009 contract; whether it goes upstream stays open. A custom `.ndb` signature replaces EICAR for the format and size checks, because ClamAV matches EICAR only as an exact file. Still no Testcontainers: the stack is started with compose before the test.
 
 #### 2026-12-03 13:47:10.000Z - AGENTS.md stays in the fork
 
