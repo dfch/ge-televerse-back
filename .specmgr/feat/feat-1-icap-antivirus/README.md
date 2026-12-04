@@ -4,8 +4,8 @@ created: '2026-12-03T14:23:35.129+01:00'
 id: feat-1-icap-antivirus
 status: planning
 type: feat
-updated: '2026-12-04T11:15:33.000+01:00'
-version: 1.5.0
+updated: '2026-12-04T12:42:48.000+01:00'
+version: 1.5.1
 ---
 
 # Feature: ICAP (RFC 3507) support for the antivirus scan
@@ -104,7 +104,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 #### Depends On
 
 - An upstream issue announcing the feature (done: republique-et-canton-de-geneve/ge-televerse-back#1) and an answer from upstream.
-- Clarification with upstream of the PR target branch: CONTRIBUTING.md says `develop`, but the public repository only has `opensource`.
+- The upstream PR targets `opensource` (decided 2026-12-04; CONTRIBUTING.md still says `develop`, which the public repository does not have).
 - Findings of FEAT feat-1-code-review that touch `AntivirusService` or `UploadController`.
 
 #### Blocks
@@ -165,7 +165,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 #### Phase 100: Upstream alignment and facts
 
 - [x] Task 100.100: Open an issue on the upstream repository announcing the ICAP feature (EN, with an automatic FR translation): republique-et-canton-de-geneve/ge-televerse-back#1.
-- [ ] Task 100.110: Confirm with upstream the PR target branch (`develop` per CONTRIBUTING.md, or `opensource`).
+- [x] Task 100.110: Confirm the PR target branch (`develop` per CONTRIBUTING.md, or `opensource`). Decided by the user on 2026-12-04: `opensource`.
 - [ ] Task 100.120: Pick up relevant findings from FEAT feat-1-code-review (dfch/ge-televerse-back#10): R8 the probe timeout does not interrupt a hung ping and clamav-client sets no socket timeouts (the ICAP probe must set connect and read timeouts and really abort); CFG-1 `max-stream-size` is dead code and the ceiling invariant is unenforced (REQ-009 adds the real check); TEST-3 no test proves an infected/unscanned file never reaches storage; TEST-5 the scan-timeout fail-mode branch is untested (cover both for the ICAP engine).
 - [x] Task 100.130: Check against the c-icap and c-icap-modules documentation and source of the target version: the `virus_scan` defaults of `MaxObjectSize`, `ScanFileTypes`, `SendPercentData` and `PassOnError`; the infection headers sent (`X-Infection-Found`, `X-Violations-Found`, `X-Virus-ID`); the ICAP and encapsulated statuses used to block. Update REQ-004, REQ-005 and REQ-009 if they differ. Done in the source during the refinement of 2026-12-04 (Design Notes "Facts checked in the source"); the behaviour is confirmed on the running stack in Task 115.120.
 - [ ] Task 100.140: Check whether Reactor Netty's DNS resolver honours the record TTL by default, and whether Netty's HTTP decoder accepts `ICAP/1.0`.
@@ -225,7 +225,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 - [ ] Task 150.100: Update in French: README lines that name clamd or ClamAV only (introduction, architecture diagram, Antivirus section, stack table, upload error table, configuration table with the new environment variables, metrics, "Lancer les tests" with `ICAP_TEST_ENDPOINT` and `-Dicap.it.required`); the README paragraph "Tester avec EICAR", corrected per Design Notes "Facts checked in the source" (EICAR is found at offset 0 or as an extracted member, also in a compressed PDF stream, but not after other bytes); the `INFECTED_FILE` line of `docs/api.md`; the Javadoc of `AntivirusService`, `AntivirusProperties`, `InfectedFileException` and `AntivirusUnavailableException`; the gauge description; the `app.antivirus` comments of `application.yml`, including the dev profile.
 - [ ] Task 150.110: Add the CHANGELOG `[Non publié]` entry under `Ajouté`.
 - [ ] Task 150.120: Update the `.en.md` counterparts in the same commits as the French changes of Task 150.100 and Task 150.110; keep their source comments unchanged (they name upstream commits only), and run the feat-2-docs-en drift check before merging. FEAT feat-2-docs-en is in review and lands before this code, so this task always applies.
-- [ ] Task 150.130: Open the upstream PR from a branch based on the upstream integration branch, including `.specmgr/feat/feat-1-icap-antivirus/` so upstream can see the plan (remove it later if upstream asks) and `src/test/docker/icap/` if upstream agrees, and without `AGENTS.md`, the `.en.md` files and the other FEATs, which stay in the fork. The PR description lists the impact items of the Design Notes.
+- [ ] Task 150.130: Open the upstream PR against `opensource`, from a branch based on `upstream/opensource`, including `.specmgr/feat/feat-1-icap-antivirus/` so upstream can see the plan (remove it later if upstream asks) and `src/test/docker/icap/` if upstream agrees, and without `AGENTS.md`, the `.en.md` files and the other FEATs, which stay in the fork. The PR description lists the impact items of the Design Notes.
 - [ ] Task 150.140: Update AGENTS.md (fork only, English, not in the upstream PR): the integration test in "Tests" with `ICAP_TEST_ENDPOINT` and `-Dicap.it.required`; the `max-stream-size` rule in "Runtime and config" marked as clamd-only; `src/test/docker/icap/` as test-only Docker material next to the dev-only `Dockerfile`.
 
 ## Progress
@@ -236,11 +236,15 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 
 ### Blockers
 
-- Upstream PR target branch unknown (`develop` does not exist in the public repository).
+- None.
 
 ### Updates
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-04 11:42:48.000Z - Own branch, PR target decided
+
+The plan commits moved from `feat-2-docs-en` (already merged into `fork/main` as dfch/ge-televerse-back#12) to the branch `feat-1-icap-antivirus`, based on `fork/main`. Task 100.110 is done: the upstream PR targets `opensource`, so the blocker is removed.
 
 #### 2026-12-04 10:15:33.000Z - Canary probe added
 
@@ -281,6 +285,10 @@ Plan drafted from the analysis of `AntivirusService`, `AntivirusProperties`, `Up
 ### Decisions Made
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-04 11:42:48.000Z - Upstream PR targets opensource
+
+The user decided that the upstream PR targets `opensource`. CONTRIBUTING.md names `develop`, but the public repository has no such branch. Fork work for this FEAT is on `feat-1-icap-antivirus`, based on `fork/main`, and its fork PR targets `fork/main`.
 
 #### 2026-12-04 10:15:33.000Z - Canary scan in every ICAP probe
 
