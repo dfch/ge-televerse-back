@@ -4,7 +4,7 @@ created: '2026-12-03T14:24:22.242+01:00'
 id: feat-2-docs-en
 status: planning
 type: feat
-updated: '2026-12-04T08:27:43.000+01:00'
+updated: '2026-12-04T09:24:38.000+01:00'
 version: 1.4.0
 ---
 
@@ -131,10 +131,10 @@ In each case the heading `README.md:125`, its anchor `#antivirus-clamav` (linked
 
 #### Phase 120: Links and checks
 
-- [ ] Task 120.100: Check the source comment, H1 and language line of each English file, and run the `git merge-base --is-ancestor` check (ACC-001).
-- [ ] Task 120.110: Point internal links and anchors to the English files and headings (REQ-005).
-- [ ] Task 120.120: Run lychee and the link grep, and check the Mermaid rendering on GitHub after the push (ACC-002, ACC-003).
-- [ ] Task 120.130: Review each pair side by side (ACC-004 to ACC-006).
+- [x] Task 120.100: Check the source comment, H1 and language line of each English file, and run the `git merge-base --is-ancestor` check (ACC-001).
+- [x] Task 120.110: Point internal links and anchors to the English files and headings (REQ-005).
+- [x] Task 120.120: Run lychee and the link grep, and check the Mermaid rendering on GitHub after the push (ACC-002, ACC-003).
+- [x] Task 120.130: Review each pair side by side (ACC-004 to ACC-006).
 - [ ] Task 120.150: As the last step before merging, after Phase 130: rebase this branch on `fork/main`, run both drift checks, translate what they report, and check ACC-008.
 
 #### Phase 130: Maintenance
@@ -146,7 +146,7 @@ In each case the heading `README.md:125`, its anchor `#antivirus-clamav` (linked
 
 ### Current Status
 
-**As of 2026-12-04**: Phases 100 and 110 done: all 7 English files written and committed, one commit per file. Next: Phase 120 (links and checks; ACC-002 already passes). Fork-only; GitHub issue dfch/ge-televerse-back#2; defects in dfch/ge-televerse-back#11.
+**As of 2026-12-04**: Phases 100 to 120 done, except Task 120.150, which runs last, after Phase 130. ACC-001 to ACC-006 pass. Branch `feat-2-docs-en` pushed to the fork. Next: Phase 130 (`AGENTS.md` section, drift-check test). Fork-only; GitHub issue dfch/ge-televerse-back#2; defects in dfch/ge-televerse-back#11.
 
 ### Blockers
 
@@ -155,6 +155,10 @@ In each case the heading `README.md:125`, its anchor `#antivirus-clamav` (linked
 ### Updates
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-04 08:24:38.000Z - Phase 120 done, except Task 120.150
+
+Task 120.100: each English file has its source comment, H1 and language line, every source commit (`b9d4b9f`) is on `upstream/opensource`, and both drift checks report nothing. Task 120.110: links point to English files and anchors; by request, link text that is a file name now shows the `.en.md` name (REQ-005 updated). Task 120.120: lychee over all English files reports only the accepted `https://…` exception, and the French-link grep finds nothing (ACC-002); the branch was pushed to the fork and GitHub renders the README.en.md diagram with the same labels and flow numbers as the local rendering (ACC-003). Task 120.130: three reviewers who had not translated the files compared each pair side by side and made 20 small fixes: wording, glossary terms (retry, assess, integration chain), straight quotes around quoted UI strings, "must not" for a prohibition, and "fluorescent" for "néon". No omissions or additions were found. ACC-004 to ACC-006 pass. Two more defects posted to dfch/ge-televerse-back#11.
 
 #### 2026-12-04 07:27:44.000Z - Phase 110 done
 

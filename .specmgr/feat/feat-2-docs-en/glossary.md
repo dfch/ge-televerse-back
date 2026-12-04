@@ -51,7 +51,9 @@ Working note for the English translations (Task 100.110). It stays in the fork. 
 | garde-fou | safeguard | |
 | en vol | in flight | |
 | bail de finalisation | finalization lease | |
-| rejeu, rejouer | retry | |
+| rejeu, rejouer | retry | "Replay" only for a security replay of a request (docs/api.md:42); "repeats" for a periodic PING (README.md:119). |
+| qualifier, qualification (un signalement, un constat) | assess, assessment | Not "qualify". |
+| éclairage néon | fluorescent lighting | Not "neon". |
 | défaut de cache | cache miss | |
 | reprise de session | session resumption | |
 | sous-processus | subprocess | |
