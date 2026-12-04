@@ -4,7 +4,7 @@ created: '2026-12-03T14:24:22.242+01:00'
 id: feat-2-docs-en
 status: planning
 type: feat
-updated: '2026-12-04T09:24:38.000+01:00'
+updated: '2026-12-04T09:55:57.000+01:00'
 version: 1.4.0
 ---
 
@@ -139,14 +139,14 @@ In each case the heading `README.md:125`, its anchor `#antivirus-clamav` (linked
 
 #### Phase 130: Maintenance
 
-- [ ] Task 130.100: Add a short section to `AGENTS.md`: the two drift checks and when to run them; a fork commit that changes a French file in Scope updates its `.en.md` file in the same commit; `.en.md` files are in English, an exception to "docs are in French"; API changes also update `docs/api.en.md`.
-- [ ] Task 130.110: Test the drift checks as ACC-007 describes.
+- [x] Task 130.100: Add a short section to `AGENTS.md`: the two drift checks and when to run them; a fork commit that changes a French file in Scope updates its `.en.md` file in the same commit; `.en.md` files are in English, an exception to "docs are in French"; API changes also update `docs/api.en.md`.
+- [x] Task 130.110: Test the drift checks as ACC-007 describes.
 
 ## Progress
 
 ### Current Status
 
-**As of 2026-12-04**: Phases 100 to 120 done, except Task 120.150, which runs last, after Phase 130. ACC-001 to ACC-006 pass. Branch `feat-2-docs-en` pushed to the fork. Next: Phase 130 (`AGENTS.md` section, drift-check test). Fork-only; GitHub issue dfch/ge-televerse-back#2; defects in dfch/ge-televerse-back#11.
+**As of 2026-12-04**: All tasks done except Task 120.150, the last step before merging. ACC-001 to ACC-007 pass. Fork-only; GitHub issue dfch/ge-televerse-back#2; defects in dfch/ge-televerse-back#11.
 
 ### Blockers
 
@@ -155,6 +155,10 @@ In each case the heading `README.md:125`, its anchor `#antivirus-clamav` (linked
 ### Updates
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-04 08:55:57.000Z - Phase 130 done
+
+Task 130.100: `AGENTS.md` has a new "English translations (fork only)" section: the seven pairs, the source comment, the same-commit rule for fork changes, the upstream check as a copy-paste loop over `git ls-files '*.en.md'`, the fork check, lychee after each update, and the translation rules. The language rule now names the `.en.md` exception, and the API-change rule names `docs/api.en.md`. Task 130.110 (ACC-007): right after translation, the upstream check reports nothing; with the source comment of `README.en.md` (and, in a second run with the loop copied from `AGENTS.md`, `CHANGELOG.en.md`) set to `edb530e`, it lists `8e3c5be`; the fork check reports nothing on this branch, and on a throwaway local branch with one French change to `SECURITY.md` it shows that change while the upstream check stays silent. The throwaway branch was deleted and never pushed.
 
 #### 2026-12-04 08:24:38.000Z - Phase 120 done, except Task 120.150
 
