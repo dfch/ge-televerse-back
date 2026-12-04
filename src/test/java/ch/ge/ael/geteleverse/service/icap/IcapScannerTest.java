@@ -1,0 +1,470 @@
+package ch.ge.ael.geteleverse.service.icap;
+
+import ch.ge.ael.geteleverse.config.AntivirusProperties;
+import ch.ge.ael.geteleverse.config.AntivirusProperties.FailMode;
+import ch.ge.ael.geteleverse.config.IcapProperties;
+import ch.ge.ael.geteleverse.controller.AntivirusUnavailableException;
+import ch.ge.ael.geteleverse.controller.InfectedFileException;
+import ch.ge.ael.geteleverse.service.AntivirusService;
+import ch.ge.ael.geteleverse.service.ProbeResult;
+import ch.ge.ael.geteleverse.service.ScanVerdict;
+import ch.ge.ael.geteleverse.testutil.FakeIcapServer;
+import ch.ge.ael.geteleverse.testutil.FakeIcapServer.Script;
+import ch.ge.ael.geteleverse.testutil.TestCertificates;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.slf4j.LoggerFactory;
+import org.springframework.util.unit.DataSize;
+import reactor.test.StepVerifier;
+
+import java.net.ServerSocket;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.Arrays;
+import java.util.List;
+
+import static ch.ge.ael.geteleverse.testutil.FakeIcapServer.Trigger.headers;
+import static ch.ge.ael.geteleverse.testutil.FakeIcapServer.Trigger.lastChunk;
+import static ch.ge.ael.geteleverse.testutil.FakeIcapServer.recorded;
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * {@link IcapScanner} contre le faux serveur ICAP en processus
+ * (feat-1-icap-antivirus Task 140.100 : ACC-003, ACC-005, ACC-006, ACC-011,
+ * ACC-012, ACC-018, ACC-019). Les réponses de c-icap sont celles enregistrées
+ * sur la vraie pile ; seuls les cas que c-icap ne produit pas à la demande sont
+ * écrits à la main.
+ */
+class IcapScannerTest {
+
+    // Réponses enregistrées : [0] = OPTIONS, puis celles du RESPMOD.
+    private static final byte[] OPTIONS = recorded("options").get(0);
+    private static final byte[] CONTINUE = recorded("clean-continue").get(1);
+    private static final byte[] NO_CONTENT = recorded("clean-ieof").get(1);
+    private static final byte[] INFECTED = recorded("infected-ieof").get(1);
+    private static final byte[] SERVER_ERROR = recorded("engine-down-ieof").get(1);
+    private static final String MARKER_SIGNATURE = "Televerse.Test.IcapMarker.UNOFFICIAL";
+
+    private FakeIcapServer server;
+    private ListAppender<ILoggingEvent> logs;
+    private Logger logger;
+
+    @BeforeEach
+    void setUp() {
+        server = FakeIcapServer.start();
+        logger = (Logger) LoggerFactory.getLogger("antivirus");
+        logs = new ListAppender<>();
+        logs.start();
+        logger.addAppender(logs);
+    }
+
+    @AfterEach
+    void tearDown() {
+        logger.detachAppender(logs);
+        server.close();
+    }
+
+    // --- Outils.
+
+    private static AntivirusProperties antivirus(FailMode failMode, Duration scanTimeout) {
+        return new AntivirusProperties(true, null, null, 0, Duration.ofSeconds(2), scanTimeout,
+                DataSize.ofMegabytes(60), failMode, Duration.ofSeconds(30));
+    }
+
+    private IcapScanner scanner(String host, int port, io.netty.handler.ssl.SslContext ssl) {
+        return new IcapScanner(antivirus(FailMode.CLOSED, Duration.ofSeconds(5)),
+                new IcapProperties(host, port, null, ssl != null, null, null), new CIcapClamavProfile(), ssl,
+                new IcapScanner.Limits(DataSize.ofMegabytes(50).toBytes(), 8, Duration.ofSeconds(30)));
+    }
+
+    private IcapScanner scanner() {
+        return scanner("127.0.0.1", server.port(), null);
+    }
+
+    private static byte[] ascii(String s) {
+        return s.getBytes(StandardCharsets.ISO_8859_1);
+    }
+
+    /** Contenu ASCII déterministe, sans motif de fin de chunk. */
+    private static byte[] content(int size) {
+        var b = new byte[size];
+        for (int i = 0; i < size; i++) {
+            b[i] = (byte) ('a' + i % 26);
+        }
+        return b;
+    }
+
+    /** Scripts d'un probe réussi : OPTIONS, puis le canari EICAR vu infecté. */
+    private void enqueueProbe(byte[] options) {
+        server.enqueue(Script.options(options));
+        server.enqueue(Script.script().replyAndClose(lastChunk(1), INFECTED));
+    }
+
+    private ScanVerdict scan(IcapScanner scanner, byte[] bytes) {
+        return scanner.scan(bytes, "f.pdf").block(Duration.ofSeconds(10));
+    }
+
+    private static String twoHundred(String icapHeaders, int httpStatus, String body) {
+        var http = "HTTP/1.1 " + httpStatus + " X\r\n\r\n";
+        return "ICAP/1.0 200 OK\r\n" + icapHeaders + "Encapsulated: res-hdr=0, res-body=" + http.length()
+                + "\r\n\r\n" + http + body;
+    }
+
+    private List<String> lines(Level level) {
+        return logs.list.stream().filter(e -> e.getLevel() == level).map(ILoggingEvent::getFormattedMessage).toList();
+    }
+
+    // --- ACC-003 : verdicts.
+
+    @Test
+    void clean204_withIeof_afterProbe() {
+        var scanner = scanner();
+        enqueueProbe(OPTIONS);
+        assertThat(scanner.probe().block(Duration.ofSeconds(5))).isEqualTo(ProbeResult.UP);
+        server.enqueue(Script.script().replyAndClose(lastChunk(1), NO_CONTENT));
+
+        assertThat(scan(scanner, content(500))).isEqualTo(ScanVerdict.Clean.INSTANCE);
+
+        var request = server.connections().getLast().receivedText();
+        assertThat(request).contains("Preview: 1024\r\n", "Allow: 204\r\n").endsWith("\r\n0; ieof\r\n\r\n");
+    }
+
+    @Test
+    void clean_after100Continue_sendsTheRestOfTheFile() {
+        var scanner = scanner();
+        enqueueProbe(OPTIONS);
+        scanner.probe().block(Duration.ofSeconds(5));
+        server.enqueue(Script.script().reply(lastChunk(1), CONTINUE).replyAndClose(lastChunk(2), NO_CONTENT));
+        var payload = content(5000);
+
+        assertThat(scan(scanner, payload)).isEqualTo(ScanVerdict.Clean.INSTANCE);
+
+        var request = server.connections().getLast().receivedText();
+        assertThat(request).contains("Preview: 1024\r\n", "\r\n400\r\n");
+        // Preview de 1024 octets, puis le reste : 3976 = 0xf88.
+        assertThat(request).contains("\r\n0\r\n\r\nf88\r\n").endsWith(new String(payload, 1024, 3976, StandardCharsets.ISO_8859_1)
+                + "\r\n0\r\n\r\n");
+    }
+
+    @Test
+    void clean200_encapsulated200_completeBody() {
+        server.enqueue(Script.script().replyAndClose(lastChunk(1), ascii(twoHundred("", 200, "5\r\nhello\r\n0\r\n\r\n"))));
+        assertThat(scan(scanner(), content(100))).isEqualTo(ScanVerdict.Clean.INSTANCE);
+    }
+
+    @Test
+    void infected_recorded_namesTheSignature_andCarriesTheIstag() {
+        server.enqueue(Script.script().replyAndClose(lastChunk(1), INFECTED));
+
+        assertThat(scan(scanner(), content(100))).isInstanceOfSatisfying(ScanVerdict.Infected.class, v -> {
+            assertThat(v.signatures()).containsExactly(MARKER_SIGNATURE);
+            assertThat(v.istag()).startsWith("\"CI0001-");
+        });
+    }
+
+    @Test
+    void infected_foldedViolationsOnly() {
+        server.enqueue(Script.script().replyAndClose(lastChunk(1), ascii(twoHundred(
+                "X-Violations-Found: 2\r\n\t-\r\n\tSig.One\r\n\t0\r\n\t0\r\n\t-\r\n\tSig.Two\r\n\t0\r\n\t0\r\n",
+                403, "0\r\n\r\n"))));
+        assertThat(((ScanVerdict.Infected) scan(scanner(), content(10))).signatures()).containsExactly("Sig.One", "Sig.Two");
+    }
+
+    @Test
+    void infected_encapsulated403_withoutHeader_isUnknown() {
+        server.enqueue(Script.script().replyAndClose(lastChunk(1), ascii(twoHundred("", 403, "0\r\n\r\n"))));
+        assertThat(((ScanVerdict.Infected) scan(scanner(), content(10))).signatures()).containsExactly("UNKNOWN");
+    }
+
+    @Test
+    void infected_unparsableHeader_isUnknown() {
+        server.enqueue(Script.script().replyAndClose(lastChunk(1),
+                ascii(twoHundred("X-Infection-Found: ???\r\n", 200, "0\r\n\r\n"))));
+        assertThat(((ScanVerdict.Infected) scan(scanner(), content(10))).signatures()).containsExactly("UNKNOWN");
+    }
+
+    @Test
+    void truncatedBody_isATechnicalFailure() {
+        // Le serveur ferme au milieu du corps : forme d'un envoi partiel interrompu.
+        server.enqueue(Script.script().replyAndClose(lastChunk(1), ascii(twoHundred("", 200, "5\r\nhel"))));
+        StepVerifier.create(scanner().scan(content(10), "f.pdf"))
+                .expectErrorSatisfies(e -> assertThat(e).isInstanceOf(IcapProtocolException.class).hasMessageContaining("truncated"))
+                .verify(Duration.ofSeconds(5));
+    }
+
+    @Test
+    void earlyFinalResponse_duringTheUpload_isUsed() {
+        // Sans preview, 8 Mo : le serveur répond dès les en-têtes, pendant l'envoi.
+        server.enqueue(Script.script().reply(headers(), INFECTED));
+        assertThat(((ScanVerdict.Infected) scan(scanner(), content(8 * 1024 * 1024))).signatures())
+                .containsExactly(MARKER_SIGNATURE);
+        // Le client ferme dès la réponse finale, sans finir l'envoi.
+    }
+
+    @Test
+    void earlyFinalResponse_thenServerClose_isNeverClean() {
+        // Le serveur répond puis ferme avec des données non lues : TCP peut envoyer un reset
+        // qui efface la réponse côté client. Infecté ou panne technique, jamais propre.
+        server.enqueue(Script.script().replyAndClose(headers(), INFECTED));
+        Object outcome = scanner().scan(content(8 * 1024 * 1024), "f.pdf")
+                .map(Object.class::cast)
+                .onErrorResume(e -> reactor.core.publisher.Mono.just(e))
+                .block(Duration.ofSeconds(10));
+        assertThat(outcome).isNotEqualTo(ScanVerdict.Clean.INSTANCE)
+                .satisfiesAnyOf(o -> assertThat(o).isInstanceOf(ScanVerdict.Infected.class),
+                        o -> assertThat(o).isInstanceOf(Throwable.class));
+    }
+
+    @Test
+    void serverWithoutPreview_scanSendsTheWholeFile() {
+        var options = new String(OPTIONS, StandardCharsets.ISO_8859_1).replace("Preview: 1024\r\n", "");
+        var scanner = scanner();
+        enqueueProbe(ascii(options));
+        assertThat(scanner.probe().block(Duration.ofSeconds(5))).isEqualTo(ProbeResult.UP);
+        assertThat(scanner.options().preview()).isNull();
+        server.enqueue(Script.script().replyAndClose(lastChunk(1), NO_CONTENT));
+
+        assertThat(scan(scanner, content(5000))).isEqualTo(ScanVerdict.Clean.INSTANCE);
+        var request = server.connections().getLast().receivedText();
+        assertThat(request).doesNotContain("Preview:").contains("Allow: 204\r\n", "\r\n1388\r\n").endsWith("\r\n0\r\n\r\n");
+    }
+
+    @Test
+    void serverError_recorded500_isATechnicalFailure() {
+        server.enqueue(Script.script().replyAndClose(lastChunk(1), SERVER_ERROR));
+        StepVerifier.create(scanner().scan(content(10), "f.pdf"))
+                .expectErrorSatisfies(e -> assertThat(e).hasMessageContaining("ICAP status 500"))
+                .verify(Duration.ofSeconds(5));
+    }
+
+    @Test
+    void malformedStatusLine_isATechnicalFailure() {
+        server.enqueue(Script.script().replyAndClose(lastChunk(1), ascii("HTTP/1.1 204 No Content\r\n\r\n")));
+        StepVerifier.create(scanner().scan(content(10), "f.pdf"))
+                .expectError(IcapProtocolException.class).verify(Duration.ofSeconds(5));
+    }
+
+    @Test
+    void oversizedHeaders_areATechnicalFailure() {
+        server.enqueue(Script.script().replyAndClose(lastChunk(1),
+                ascii("ICAP/1.0 204 No Content\r\nX-Big: " + "a".repeat(20_000) + "\r\n\r\n")));
+        StepVerifier.create(scanner().scan(content(10), "f.pdf"))
+                .expectErrorSatisfies(e -> assertThat(e).hasMessageContaining("larger than"))
+                .verify(Duration.ofSeconds(5));
+    }
+
+    @Test
+    void closedWithoutResponse_isATechnicalFailure() {
+        server.enqueue(Script.script().closeWhen(lastChunk(1)));
+        StepVerifier.create(scanner().scan(content(10), "f.pdf"))
+                .expectErrorSatisfies(e -> assertThat(e).hasMessageContaining("without an ICAP response"))
+                .verify(Duration.ofSeconds(5));
+    }
+
+    @Test
+    void connectionRefused_scanFails_andProbeIsDown() throws Exception {
+        int closedPort;
+        try (var s = new ServerSocket(0)) {
+            closedPort = s.getLocalPort();
+        }
+        var scanner = scanner("127.0.0.1", closedPort, null);
+
+        StepVerifier.create(scanner.scan(content(10), "f.pdf")).expectError().verify(Duration.ofSeconds(5));
+        assertThat(scanner.probe().block(Duration.ofSeconds(5))).isEqualTo(ProbeResult.DOWN);
+        assertThat(lines(Level.WARN)).anySatisfy(l -> assertThat(l).startsWith("Antivirus unreachable host=127.0.0.1"));
+    }
+
+    @Test
+    void scanTimeout_givesUnavailable_andClosesTheConnection() throws InterruptedException {
+        // Serveur muet : le timeout du scan (AntivirusService) annule et la connexion se ferme.
+        var props = antivirus(FailMode.CLOSED, Duration.ofMillis(300));
+        var scanner = new IcapScanner(props, new IcapProperties("127.0.0.1", server.port(), null, false, null, null),
+                new CIcapClamavProfile(), null, new IcapScanner.Limits(null, 8, Duration.ofSeconds(30)));
+        server.enqueue(Script.script());   // probe de démarrage du service : muet aussi
+        server.enqueue(Script.script());
+        var service = new AntivirusService(props, new SimpleMeterRegistry(), scanner);
+
+        StepVerifier.create(service.scan(content(10), "f.pdf"))
+                .expectError(AntivirusUnavailableException.class).verify(Duration.ofSeconds(5));
+
+        assertThat(server.connections()).hasSize(2);
+        assertThat(server.connections().get(1).awaitClosed(Duration.ofSeconds(5))).isTrue();
+    }
+
+    @Test
+    void probeTimeout_isDown_andClosesTheConnection() throws InterruptedException {
+        server.enqueue(Script.script());
+        assertThat(scanner().probe().block(Duration.ofSeconds(5))).isEqualTo(ProbeResult.DOWN);
+        assertThat(server.connections().getFirst().awaitClosed(Duration.ofSeconds(5))).isTrue();
+        assertThat(lines(Level.WARN)).anySatisfy(l -> assertThat(l).startsWith("Antivirus probe timeout host=127.0.0.1"));
+    }
+
+    // --- ACC-005 : le nom de fichier n'atteint pas le serveur.
+
+    @Test
+    void filename_neverReachesTheServer() {
+        server.enqueue(Script.script().replyAndClose(lastChunk(1), NO_CONTENT));
+
+        scanner().scan(content(10), "evil\r\nX-Injected: 1 é ü.pdf").block(Duration.ofSeconds(5));
+
+        var request = server.connections().getFirst().received();
+        var text = new String(request, StandardCharsets.ISO_8859_1);
+        assertThat(text).doesNotContain("evil", "X-Injected", ".pdf");
+        for (byte b : request) {
+            assertThat(b & 0xff).as("non-ASCII byte sent").isLessThan(0x80);
+        }
+    }
+
+    // --- ACC-006 : valeurs du serveur nettoyées dans le log et l'exception.
+
+    @Test
+    void serverValues_areCleanedInTheLogAndTheException() {
+        var hostile = "Evil\u0007\u001b[31mName" + "x".repeat(400);
+        var scanner = scanner();
+        enqueueProbe(OPTIONS);
+        var service = new AntivirusService(antivirus(FailMode.CLOSED, Duration.ofSeconds(5)), new SimpleMeterRegistry(), scanner);
+        server.enqueue(Script.script().replyAndClose(lastChunk(1),
+                ascii(twoHundred("ISTag: \"t\u0001ag\"\r\nX-Virus-ID: " + hostile + "\r\n", 403, "0\r\n\r\n"))));
+
+        StepVerifier.create(service.scan(content(10), "f.pdf"))
+                .expectErrorSatisfies(e -> {
+                    var infected = (InfectedFileException) e;
+                    var name = infected.signatures().iterator().next();
+                    assertThat(name).startsWith("Evil[31mName").hasSize(IcapText.MAX_LENGTH);
+                    assertThat(infected.getMessage().chars()).noneMatch(Character::isISOControl);
+                })
+                .verify(Duration.ofSeconds(5));
+
+        var line = lines(Level.WARN).stream().filter(l -> l.startsWith("Malware detected")).findFirst().orElseThrow();
+        assertThat(line.chars()).noneMatch(Character::isISOControl);
+        assertThat(line).contains("istag=\"tag\"").doesNotContain("x".repeat(300));
+    }
+
+    // --- ACC-011 : TLS.
+
+    @Test
+    void tls_trustedCertificateForTheHost_works(@TempDir Path dir) {
+        var identity = TestCertificates.generate(dir, "localhost", "dns:localhost,ip:127.0.0.1");
+        try (var tls = FakeIcapServer.startTls(identity.serverContext())) {
+            tls.enqueue(Script.script().replyAndClose(lastChunk(1), NO_CONTENT));
+            var scanner = scanner("localhost", tls.port(), IcapScanner.sslContext(TestCertificates.trusting(identity.certificate())));
+
+            assertThat(scan(scanner, content(10))).isEqualTo(ScanVerdict.Clean.INSTANCE);
+        }
+    }
+
+    @Test
+    void tls_untrustedCertificate_isATechnicalFailure(@TempDir Path dir) {
+        var identity = TestCertificates.generate(dir, "localhost", "dns:localhost,ip:127.0.0.1");
+        var other = TestCertificates.generate(dir, "other", "dns:localhost");
+        try (var tls = FakeIcapServer.startTls(identity.serverContext())) {
+            tls.enqueue(Script.script().replyAndClose(lastChunk(1), NO_CONTENT));
+            var scanner = scanner("localhost", tls.port(), IcapScanner.sslContext(TestCertificates.trusting(other.certificate())));
+
+            StepVerifier.create(scanner.scan(content(10), "f.pdf"))
+                    .expectErrorSatisfies(e -> assertThat(chain(e)).contains("unable to find valid certification path"))
+                    .verify(Duration.ofSeconds(5));
+        }
+    }
+
+    @Test
+    void tls_wrongHostName_isATechnicalFailure(@TempDir Path dir) {
+        // Certificat de confiance, mais émis pour un autre nom que celui du serveur configuré.
+        var identity = TestCertificates.generate(dir, "elsewhere", "dns:other.test");
+        try (var tls = FakeIcapServer.startTls(identity.serverContext())) {
+            tls.enqueue(Script.script().replyAndClose(lastChunk(1), NO_CONTENT));
+            var scanner = scanner("localhost", tls.port(), IcapScanner.sslContext(TestCertificates.trusting(identity.certificate())));
+
+            StepVerifier.create(scanner.scan(content(10), "f.pdf"))
+                    .expectErrorSatisfies(e -> assertThat(chain(e)).contains("No subject alternative DNS name matching localhost"))
+                    .verify(Duration.ofSeconds(5));
+        }
+    }
+
+    /** Messages de toute la chaîne des causes, pour vérifier la raison d'un échec TLS. */
+    private static String chain(Throwable e) {
+        var sb = new StringBuilder();
+        for (var t = e; t != null; t = t.getCause()) {
+            sb.append(t.getClass().getSimpleName()).append(": ").append(t.getMessage()).append(" | ");
+        }
+        return sb.toString();
+    }
+
+    // --- ACC-012 : une connexion neuve par requête.
+
+    @Test
+    void newConnection_forEachScanAndProbe() {
+        var scanner = scanner();
+        enqueueProbe(OPTIONS);
+        server.enqueue(Script.script().replyAndClose(lastChunk(1), NO_CONTENT));
+        enqueueProbe(OPTIONS);
+        server.enqueue(Script.script().replyAndClose(lastChunk(1), NO_CONTENT));
+
+        scanner.probe().block(Duration.ofSeconds(5));
+        scan(scanner, content(10));
+        scanner.probe().block(Duration.ofSeconds(5));
+        scan(scanner, content(10));
+
+        // Probe = OPTIONS + canari ; scan = RESPMOD : six connexions, une requête chacune.
+        assertThat(server.connections()).hasSize(6);
+        assertThat(server.connections()).extracting(c -> c.receivedText().split(" ", 2)[0])
+                .containsExactly("OPTIONS", "RESPMOD", "RESPMOD", "OPTIONS", "RESPMOD", "RESPMOD");
+        assertThat(server.connections()).allSatisfy(c ->
+                assertThat(c.receivedText().split("ICAP/1.0\r\n", -1)).hasSize(2));
+    }
+
+    // --- ACC-018 : contrôles des valeurs OPTIONS, une fois par changement.
+
+    @Test
+    void optionsChecks_areLoggedOncePerChange() {
+        var options = new String(OPTIONS, StandardCharsets.ISO_8859_1).replace("Options-TTL: 3600\r\n",
+                "Options-TTL: 10\r\nMax-Connections: 2\r\nMax-Size: 1048576\r\n");
+        var scanner = scanner();
+        enqueueProbe(ascii(options));
+        enqueueProbe(ascii(options));
+
+        scanner.probe().block(Duration.ofSeconds(5));
+        scanner.probe().block(Duration.ofSeconds(5));
+
+        assertThat(lines(Level.ERROR)).containsExactly("ICAP server Max-Size=1048576 is below "
+                + "app.limits.multipart-ceiling=52428800: the end of large files may not be scanned");
+        assertThat(lines(Level.WARN)).containsExactly(
+                "ICAP server Max-Connections=2 is below app.admission.upload.max-concurrent=8",
+                "ICAP server Options-TTL=10s is shorter than app.antivirus.probe-interval=PT30S");
+    }
+
+    // --- ACC-019 : preview seulement après un probe réussi.
+
+    @Test
+    void beforeTheFirstProbe_noPreview_butAllow204_thenTheAnnouncedPreview() {
+        var scanner = scanner();
+        server.enqueue(Script.script().replyAndClose(lastChunk(1), NO_CONTENT));
+        scan(scanner, content(100));
+        var before = server.connections().getLast().receivedText();
+        assertThat(before).contains("Allow: 204\r\n").doesNotContain("Preview:");
+
+        var options = new String(OPTIONS, StandardCharsets.ISO_8859_1).replace("Preview: 1024", "Preview: 10");
+        enqueueProbe(ascii(options));
+        scanner.probe().block(Duration.ofSeconds(5));
+        server.enqueue(Script.script().reply(lastChunk(1), CONTINUE).replyAndClose(lastChunk(2), NO_CONTENT));
+        scan(scanner, content(100));
+
+        var after = server.connections().getLast().receivedText();
+        assertThat(after).contains("Preview: 10\r\n", "\r\na\r\nabcdefghij\r\n0\r\n\r\n");
+    }
+
+    // Garde-fou : le contenu de test ne contient pas de fin de chunk, sinon les déclencheurs se tromperaient.
+    @Test
+    void testContent_hasNoChunkTerminator() {
+        assertThat(new String(content(100_000), StandardCharsets.ISO_8859_1)).doesNotContain("\r\n0");
+        assertThat(Arrays.equals(content(3), ascii("abc"))).isTrue();
+    }
+}

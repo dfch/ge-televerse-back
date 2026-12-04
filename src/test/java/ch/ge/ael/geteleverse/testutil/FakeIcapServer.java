@@ -1,0 +1,301 @@
+package ch.ge.ael.geteleverse.testutil;
+
+import io.netty.handler.ssl.SslContext;
+import reactor.core.Disposable;
+import reactor.core.publisher.Mono;
+import reactor.core.publisher.Sinks;
+import reactor.netty.DisposableServer;
+import reactor.netty.NettyInbound;
+import reactor.netty.NettyOutbound;
+import reactor.netty.tcp.TcpServer;
+
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
+
+/**
+ * Faux serveur ICAP en processus pour les tests d'{@code IcapScanner}
+ * (feat-1-icap-antivirus Task 140.100).
+ *
+ * <p>Chaque connexion acceptée prend le script suivant de la file ({@link #enqueue}) ;
+ * sans script, la connexion est fermée tout de suite. Un script est une suite
+ * d'étapes : quand les octets reçus vérifient une condition ({@link Trigger}),
+ * envoyer une réponse, éventuellement après un délai, puis éventuellement fermer.
+ * Les réponses viennent en principe des échanges enregistrés sur c-icap
+ * ({@link #recorded}), pour que le client et le faux serveur ne partagent pas
+ * la même lecture de la RFC 3507.</p>
+ *
+ * <p>Le serveur garde, par connexion, les octets reçus et la fermeture par le
+ * client ({@link Connection}).</p>
+ */
+public final class FakeIcapServer implements AutoCloseable {
+
+    private final DisposableServer server;
+    private final ConcurrentLinkedQueue<Script> scripts = new ConcurrentLinkedQueue<>();
+    private final List<Connection> connections = new CopyOnWriteArrayList<>();
+
+    private FakeIcapServer(SslContext sslContext) {
+        var tcp = TcpServer.create().host("127.0.0.1").port(0).handle(this::handle);
+        if (sslContext != null) {
+            tcp = tcp.secure(spec -> spec.sslContext(sslContext));
+        }
+        this.server = tcp.bindNow(Duration.ofSeconds(5));
+    }
+
+    public static FakeIcapServer start() {
+        return new FakeIcapServer(null);
+    }
+
+    public static FakeIcapServer startTls(SslContext serverContext) {
+        return new FakeIcapServer(serverContext);
+    }
+
+    public int port() {
+        return server.port();
+    }
+
+    /** Ajoute le script de la prochaine connexion. */
+    public FakeIcapServer enqueue(Script script) {
+        scripts.add(script);
+        return this;
+    }
+
+    public List<Connection> connections() {
+        return Collections.unmodifiableList(connections);
+    }
+
+    @Override
+    public void close() {
+        server.disposeNow(Duration.ofSeconds(5));
+    }
+
+    // --- Une connexion.
+
+    /** Ce que le serveur a vu d'une connexion. */
+    public static final class Connection {
+        private final ByteArrayOutputStream received = new ByteArrayOutputStream();
+        private final CountDownLatch clientClosed = new CountDownLatch(1);
+
+        public synchronized byte[] received() {
+            return received.toByteArray();
+        }
+
+        public String receivedText() {
+            return new String(received(), StandardCharsets.ISO_8859_1);
+        }
+
+        /**
+         * Attend la fermeture de la connexion. Avec un script qui ne ferme jamais
+         * (serveur muet), seule une fermeture par le client y mène.
+         */
+        public boolean awaitClosed(Duration timeout) throws InterruptedException {
+            return clientClosed.await(timeout.toMillis(), TimeUnit.MILLISECONDS);
+        }
+
+        synchronized void append(byte[] bytes) {
+            received.write(bytes, 0, bytes.length);
+        }
+    }
+
+    private Mono<Void> handle(NettyInbound in, NettyOutbound out) {
+        var conn = new Connection();
+        connections.add(conn);
+        var script = scripts.poll();
+        Sinks.Many<byte[]> outSink = Sinks.many().unicast().onBackpressureBuffer();
+        if (script == null) {
+            outSink.tryEmitComplete();
+            return out.sendByteArray(outSink.asFlux()).then();
+        }
+        var runner = new Runner(script, conn, outSink);
+        // La fin de la lecture n'est pas un signal fiable (l'abonnement est libéré quand
+        // l'envoi se termine) : on suit la fermeture de la connexion elle-même.
+        in.withConnection(c -> c.onDispose(conn.clientClosed::countDown));
+        Disposable reading = in.receive().asByteArray()
+                .subscribe(bytes -> {
+                    conn.append(bytes);
+                    runner.advance();
+                }, err -> { }, () -> { });
+        runner.advance();
+        return out.sendByteArray(outSink.asFlux()).then()
+                .doFinally(s -> reading.dispose());
+    }
+
+    /** Déroule les étapes d'un script au fil des octets reçus. */
+    private static final class Runner {
+        private final Script script;
+        private final Connection conn;
+        private final Sinks.Many<byte[]> out;
+        private int next;
+
+        Runner(Script script, Connection conn, Sinks.Many<byte[]> out) {
+            this.script = script;
+            this.conn = conn;
+            this.out = out;
+        }
+
+        synchronized void advance() {
+            while (next < script.steps.size()) {
+                var step = script.steps.get(next);
+                if (!step.when.test(conn.received())) {
+                    return;
+                }
+                next++;
+                if (step.delay.isZero()) {
+                    emit(step);
+                } else {
+                    Mono.delay(step.delay).subscribe(x -> emit(step));
+                }
+            }
+        }
+
+        private void emit(Step step) {
+            var failure = Sinks.EmitFailureHandler.busyLooping(Duration.ofSeconds(2));
+            if (step.response != null && step.response.length > 0) {
+                out.emitNext(step.response, failure);
+            }
+            if (step.close) {
+                out.emitComplete(failure);
+            }
+        }
+    }
+
+    // --- Scripts.
+
+    private record Step(Trigger when, byte[] response, Duration delay, boolean close) {
+    }
+
+    /** Suite d'étapes d'une connexion. Sans étape finale qui ferme, la connexion reste ouverte. */
+    public static final class Script {
+        private final List<Step> steps = new ArrayList<>();
+
+        public static Script script() {
+            return new Script();
+        }
+
+        public Script reply(Trigger when, byte[] response) {
+            steps.add(new Step(when, response, Duration.ZERO, false));
+            return this;
+        }
+
+        public Script replyAfter(Trigger when, Duration delay, byte[] response) {
+            steps.add(new Step(when, response, delay, false));
+            return this;
+        }
+
+        public Script replyAndClose(Trigger when, byte[] response) {
+            steps.add(new Step(when, response, Duration.ZERO, true));
+            return this;
+        }
+
+        public Script closeWhen(Trigger when) {
+            steps.add(new Step(when, null, Duration.ZERO, true));
+            return this;
+        }
+
+        /** Réponse à un {@code OPTIONS} : une seule étape après les en-têtes. */
+        public static Script options(byte[] response) {
+            return script().reply(Trigger.headers(), response);
+        }
+    }
+
+    /** Condition sur les octets reçus d'une connexion. */
+    @FunctionalInterface
+    public interface Trigger extends Predicate<byte[]> {
+
+        /** Dès la connexion. */
+        static Trigger immediately() {
+            return b -> true;
+        }
+
+        /** Les en-têtes ICAP de la requête sont reçus (première ligne vide). */
+        static Trigger headers() {
+            return b -> indexOf(b, CRLFCRLF, 0) >= 0;
+        }
+
+        /**
+         * Le {@code n}-ième chunk final est reçu ({@code 0\r\n\r\n} ou {@code 0; ieof\r\n\r\n}) :
+         * 1 = fin du preview ou du corps sans preview, 2 = fin du corps après un {@code 100 Continue}.
+         */
+        static Trigger lastChunk(int n) {
+            return b -> count(b, LAST_CHUNK) + count(b, LAST_CHUNK_IEOF) >= n;
+        }
+
+        /** Au moins {@code n} octets reçus. */
+        static Trigger bytes(int n) {
+            return b -> b.length >= n;
+        }
+    }
+
+    private static final byte[] CRLFCRLF = "\r\n\r\n".getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] LAST_CHUNK = "\r\n0\r\n\r\n".getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] LAST_CHUNK_IEOF = "\r\n0; ieof\r\n\r\n".getBytes(StandardCharsets.US_ASCII);
+
+    private static int indexOf(byte[] data, byte[] pattern, int from) {
+        outer:
+        for (int i = from; i <= data.length - pattern.length; i++) {
+            for (int j = 0; j < pattern.length; j++) {
+                if (data[i + j] != pattern[j]) {
+                    continue outer;
+                }
+            }
+            return i;
+        }
+        return -1;
+    }
+
+    private static int count(byte[] data, byte[] pattern) {
+        int n = 0;
+        int i = indexOf(data, pattern, 0);
+        while (i >= 0) {
+            n++;
+            i = indexOf(data, pattern, i + pattern.length);
+        }
+        return n;
+    }
+
+    // --- Réponses enregistrées.
+
+    /**
+     * Réponses d'un échange enregistré ({@code src/test/resources/fixtures/icap/<name>.response.bin}),
+     * découpées une par une : {@code [0]} est la réponse à l'{@code OPTIONS} que
+     * c-icap-client envoie d'abord, puis viennent celles du {@code RESPMOD}.
+     */
+    public static List<byte[]> recorded(String name) {
+        try (var in = FakeIcapServer.class.getResourceAsStream("/fixtures/icap/" + name + ".response.bin")) {
+            if (in == null) {
+                throw new IllegalArgumentException("no fixture " + name);
+            }
+            return split(in.readAllBytes());
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Découpe un flux de réponses aux frontières que le lecteur de l'application y trouve. */
+    private static List<byte[]> split(byte[] bytes) {
+        var parser = new ch.ge.ael.geteleverse.service.icap.IcapResponseParser();
+        var out = new ArrayList<byte[]>();
+        int start = 0;
+        var done = new boolean[1];
+        for (int i = 0; i < bytes.length; i++) {
+            done[0] = false;
+            parser.feed(io.netty.buffer.Unpooled.wrappedBuffer(bytes, i, 1), r -> done[0] = true);
+            if (done[0]) {
+                out.add(java.util.Arrays.copyOfRange(bytes, start, i + 1));
+                start = i + 1;
+            }
+        }
+        if (start != bytes.length) {
+            throw new IllegalStateException("fixture ends in the middle of a response");
+        }
+        return out;
+    }
+}

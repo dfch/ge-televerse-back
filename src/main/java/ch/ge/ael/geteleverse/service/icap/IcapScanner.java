@@ -95,24 +95,22 @@ public class IcapScanner implements MalwareScanner {
                 .port(icap.port())
                 .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, (int) antivirus.timeout().toMillis());
         if (sslContext != null) {
-            tcp = tcp.secure(spec -> spec.sslContext(sslContext)
-                    // Vérifie que le certificat est bien celui de l'hôte configuré (REQ-015).
-                    .handlerConfigurator(handler -> {
-                        var params = handler.engine().getSSLParameters();
-                        params.setEndpointIdentificationAlgorithm("HTTPS");
-                        handler.engine().setSSLParameters(params);
-                    }));
+            tcp = tcp.secure(spec -> spec.sslContext(sslContext));
         }
         this.client = tcp;
     }
 
     /**
      * Contexte TLS client à partir des autorités de confiance d'un bundle SSL Spring.
+     * Le nom d'hôte est vérifié (REQ-015). Netty 4.2 le fait déjà par défaut, mais
+     * ce défaut se désactive pour toute la JVM par une propriété système : il est
+     * donc posé ici explicitement.
      */
     public static SslContext sslContext(SslBundle bundle) {
         try {
             return SslContextBuilder.forClient()
                     .trustManager(bundle.getManagers().getTrustManagerFactory())
+                    .endpointIdentificationAlgorithm("HTTPS")
                     .build();
         } catch (SSLException e) {
             throw new IllegalStateException("cannot build the TLS context of the ICAP client", e);
