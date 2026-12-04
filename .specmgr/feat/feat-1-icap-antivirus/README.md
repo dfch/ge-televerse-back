@@ -4,8 +4,8 @@ created: '2026-12-03T14:23:35.129+01:00'
 id: feat-1-icap-antivirus
 status: planning
 type: feat
-updated: '2026-12-04T13:05:02.000+01:00'
-version: 1.6.1
+updated: '2026-12-04T13:08:54.000+01:00'
+version: 1.6.2
 ---
 
 # Feature: ICAP (RFC 3507) support for the antivirus scan
@@ -175,6 +175,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 - [x] Task 100.130: Check against the c-icap and c-icap-modules documentation and source of the target version: the `virus_scan` defaults of `MaxObjectSize`, `ScanFileTypes`, `SendPercentData` and `PassOnError`; the infection headers sent (`X-Infection-Found`, `X-Violations-Found`, `X-Virus-ID`); the ICAP and encapsulated statuses used to block. Update REQ-004, REQ-005 and REQ-009 if they differ. Done in the source during the refinement of 2026-12-04 (Design Notes "Facts checked in the source"); the behaviour is confirmed on the running stack in Task 115.120.
 - [x] Task 100.140: Check whether Reactor Netty's DNS resolver honours the record TTL by default, and whether Netty's HTTP decoder accepts `ICAP/1.0`. Done in the source: the TTL is honoured; the decoder rejects `ICAP/1.0`, so the decoder is hand-written (Design Notes).
 - [x] Task 100.150: Decide whether the re-probe also scans EICAR as a canary (Design Notes "c-icap without engine"). Decided yes by the user on 2026-12-04: REQ-017 and ACC-020; upstream is told through the PR impact list.
+- [ ] Task 100.160: Install the build and test tools on the dev workstation: Maven 3.9+ and the JDK 21 from the distribution packages, with `JAVA_HOME` of the JDK 21 in `~/.mavenrc` so that only Maven runs on Java 21 (the POM targets 21; nxt has only Java 25). The owner runs `bin/100-160-00-install-build-tools.sh` (sudo); `bin/100-160-01-verify-build-tools.sh` (no sudo) checks Maven >= 3.9 on Java 21, `gs` and Docker.
 
 #### Phase 105: Safety net for the refactor
 
@@ -239,7 +240,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 
 ### Current Status
 
-**As of 2026-12-04**: Phase 100 done except the upstream answers on issue #1. Planned and refined twice on 2026-12-04 (test strategy, then findings checked against the c-icap, c-icap-modules and ClamAV source and a real ClamAV scan); canary probe decided (REQ-017). Announced upstream in republique-et-canton-de-geneve/ge-televerse-back#1; fork tracking in dfch/ge-televerse-back#3. No code written.
+**As of 2026-12-04**: Phase 100 done except Task 100.160 (the owner runs the install script). Planned and refined twice on 2026-12-04 (test strategy, then findings checked against the c-icap, c-icap-modules and ClamAV source and a real ClamAV scan); canary probe decided (REQ-017). Announced upstream in republique-et-canton-de-geneve/ge-televerse-back#1; fork tracking in dfch/ge-televerse-back#3. No code written.
 
 ### Blockers
 
@@ -248,6 +249,10 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 ### Updates
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-04 12:08:54.000Z - Task 100.160 added: build tools
+
+Maven is not installed on nxt, and its only JDK is Java 25 while the POM targets Java 21. Added Task 100.160 with an install script (owner, sudo) and a verify script (agent), one script per task in `bin/` as in the LlmOps repository. `JAVA_HOME` goes into `~/.mavenrc`, which the `mvn` launcher reads itself: `~/.bashrc` returns early for non-interactive shells, and the other Maven projects on nxt also target Java 21. Phase 105 starts once the verify script passes.
 
 #### 2026-12-04 11:47:13.000Z - Phase 100 tasks done
 
