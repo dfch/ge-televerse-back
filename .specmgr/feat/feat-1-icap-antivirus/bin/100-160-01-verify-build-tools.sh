@@ -17,7 +17,7 @@ pass() { echo "PASS $*"; }
 fail() { echo "FAIL $*"; rc=1; }
 
 if command -v mvn >/dev/null; then
-  v="$(mvn -v 2>/dev/null)"
+  v="$(mvn -B -v 2>/dev/null)"   # -B : sans couleurs ANSI, qui cassent les sed ci-dessous
   mv="$(sed -nE 's/^Apache Maven ([0-9]+\.[0-9]+(\.[0-9]+)?).*/\1/p' <<<"${v}")"
   jv="$(sed -nE 's/^Java version: ([0-9]+)[.0-9]*.*/\1/p' <<<"${v}")"
   jh="$(sed -nE 's/^Java version: .*runtime: (.*)$/\1/p' <<<"${v}")"

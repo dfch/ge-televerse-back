@@ -94,8 +94,13 @@ public class AntivirusService {
         this(properties, meterRegistry, () -> client);
     }
 
-    private AntivirusService(AntivirusProperties properties, MeterRegistry meterRegistry,
-                              Supplier<ClamavClient> clientFactory) {
+    /**
+     * Constructeur de test avec factory : chaque appel peut rendre un client
+     * différent, ce qui rend observable la reconstruction du client après un
+     * probe en échec (le constructeur à client unique la masque).
+     */
+    AntivirusService(AntivirusProperties properties, MeterRegistry meterRegistry,
+                     Supplier<ClamavClient> clientFactory) {
         this.properties = properties;
         this.clientFactory = clientFactory;
         this.client = clientFactory.get();

@@ -2,10 +2,10 @@
 classification: null
 created: '2026-12-03T14:23:35.129+01:00'
 id: feat-1-icap-antivirus
-status: planning
+status: progress
 type: feat
-updated: '2026-12-04T13:08:54.000+01:00'
-version: 1.6.2
+updated: '2026-12-04T13:15:22.000+01:00'
+version: 1.7.0
 ---
 
 # Feature: ICAP (RFC 3507) support for the antivirus scan
@@ -175,11 +175,11 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 - [x] Task 100.130: Check against the c-icap and c-icap-modules documentation and source of the target version: the `virus_scan` defaults of `MaxObjectSize`, `ScanFileTypes`, `SendPercentData` and `PassOnError`; the infection headers sent (`X-Infection-Found`, `X-Violations-Found`, `X-Virus-ID`); the ICAP and encapsulated statuses used to block. Update REQ-004, REQ-005 and REQ-009 if they differ. Done in the source during the refinement of 2026-12-04 (Design Notes "Facts checked in the source"); the behaviour is confirmed on the running stack in Task 115.120.
 - [x] Task 100.140: Check whether Reactor Netty's DNS resolver honours the record TTL by default, and whether Netty's HTTP decoder accepts `ICAP/1.0`. Done in the source: the TTL is honoured; the decoder rejects `ICAP/1.0`, so the decoder is hand-written (Design Notes).
 - [x] Task 100.150: Decide whether the re-probe also scans EICAR as a canary (Design Notes "c-icap without engine"). Decided yes by the user on 2026-12-04: REQ-017 and ACC-020; upstream is told through the PR impact list.
-- [ ] Task 100.160: Install the build and test tools on the dev workstation: Maven 3.9+ and the JDK 21 from the distribution packages, with `JAVA_HOME` of the JDK 21 in `~/.mavenrc` so that only Maven runs on Java 21 (the POM targets 21; nxt has only Java 25). The owner runs `bin/100-160-00-install-build-tools.sh` (sudo); `bin/100-160-01-verify-build-tools.sh` (no sudo) checks Maven >= 3.9 on Java 21, `gs` and Docker.
+- [x] Task 100.160: Install the build and test tools on the dev workstation: Maven 3.9+ and the JDK 21 from the distribution packages, with `JAVA_HOME` of the JDK 21 in `~/.mavenrc` so that only Maven runs on Java 21 (the POM targets 21; nxt has only Java 25). The owner runs `bin/100-160-00-install-build-tools.sh` (sudo); `bin/100-160-01-verify-build-tools.sh` (no sudo) checks Maven >= 3.9 on Java 21, `gs` and Docker.
 
 #### Phase 105: Safety net for the refactor
 
-- [ ] Task 105.100: Add tests for the clamd startup probe, the periodic re-probe and the client rebuild after a failed probe (ACC-002).
+- [x] Task 105.100: Add tests for the clamd startup probe, the periodic re-probe and the client rebuild after a failed probe (ACC-002).
 
 #### Phase 110: Scanner abstraction (no behaviour change)
 
@@ -240,7 +240,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 
 ### Current Status
 
-**As of 2026-12-04**: Phase 100 done except Task 100.160 (the owner runs the install script). Planned and refined twice on 2026-12-04 (test strategy, then findings checked against the c-icap, c-icap-modules and ClamAV source and a real ClamAV scan); canary probe decided (REQ-017). Announced upstream in republique-et-canton-de-geneve/ge-televerse-back#1; fork tracking in dfch/ge-televerse-back#3. No code written.
+**As of 2026-12-04**: In progress. Phases 100 and 105 done; next is Phase 110 (scanner abstraction). Planned and refined twice on 2026-12-04 (test strategy, then findings checked against the c-icap, c-icap-modules and ClamAV source and a real ClamAV scan); canary probe decided (REQ-017). Announced upstream in republique-et-canton-de-geneve/ge-televerse-back#1; fork tracking in dfch/ge-televerse-back#3. Baseline before the refactor: 461 tests, 0 failures, 0 skipped.
 
 ### Blockers
 
@@ -249,6 +249,12 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 ### Updates
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-04 12:15:22.000Z - Phase 105 done
+
+Task 100.160: the owner ran the install script; the verify script passes (Maven 3.9.12 on Java 21.0.13, Ghostscript 10.06.0, Docker 29.10.1). Its version check now runs `mvn -B`, because the coloured output of `mvn -v` broke the parsing. Baseline `mvn test` on the unchanged code: 453 tests, 0 failures, 0 skipped (the native and Ghostscript tests ran).
+
+Task 105.100: eight new tests in `AntivirusServiceTest` for the clamd startup probe (success, failure, hung ping bounded by `timeout`, no rebuild at startup), the re-probe (both directions, gauge) and the client rebuild after a failed re-probe (the next probe and scan use the new client; no rebuild after a successful probe; no probe when disabled). To observe the rebuild, the constructor of `AntivirusService` that takes a client factory is now package-private instead of private; no behaviour change. A mutation check (rebuild disabled) makes the rebuild test fail. Full suite: 461 tests, 0 failures, 0 skipped. ACC-002 is met before Phase 110; it is checked again after Phase 110 and Phase 130.
 
 #### 2026-12-04 12:08:54.000Z - Task 100.160 added: build tools
 
