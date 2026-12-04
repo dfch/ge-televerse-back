@@ -71,7 +71,7 @@ class IcapRequestEncoderTest {
         assertThat(text(chunks.get(0))).startsWith("10000\r\na").endsWith("\r\n");
         assertThat(text(chunks.get(2))).startsWith("a\r\n").endsWith("z\r\n");
         int total = chunks.stream().mapToInt(ByteBuf::readableBytes).sum();
-        assertThat(total).isEqualTo(bytes.length + 2 * ("10000\r\n\r\n".length()) + "a\r\n\r\n".length());
+        assertThat(total).isEqualTo(bytes.length + 2 * "10000\r\n\r\n".length() + "a\r\n\r\n".length());
         // Tranche du tableau d'origine : une modification du tableau se voit dans le chunk.
         bytes[1] = 'b';
         assertThat(ByteBufUtil.getBytes(chunks.get(0), 7, 2)).containsExactly('a', 'b');

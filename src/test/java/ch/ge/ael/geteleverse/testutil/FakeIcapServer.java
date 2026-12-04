@@ -239,16 +239,21 @@ public final class FakeIcapServer implements AutoCloseable {
     private static final byte[] LAST_CHUNK_IEOF = "\r\n0; ieof\r\n\r\n".getBytes(StandardCharsets.US_ASCII);
 
     private static int indexOf(byte[] data, byte[] pattern, int from) {
-        outer:
         for (int i = from; i <= data.length - pattern.length; i++) {
-            for (int j = 0; j < pattern.length; j++) {
-                if (data[i + j] != pattern[j]) {
-                    continue outer;
-                }
+            if (matchesAt(data, pattern, i)) {
+                return i;
             }
-            return i;
         }
         return -1;
+    }
+
+    private static boolean matchesAt(byte[] data, byte[] pattern, int at) {
+        for (int j = 0; j < pattern.length; j++) {
+            if (data[at + j] != pattern[j]) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static int count(byte[] data, byte[] pattern) {
