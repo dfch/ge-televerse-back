@@ -10,11 +10,11 @@ Spring Boot 4.1 / WebFlux backend (Java 21, Maven) for GE-Televerse: mobile docu
 - Version comes from `${revision}`, defaulting to `0.0.0-LOCAL-SNAPSHOT`. Never edit `<version>` in the POM.
 
 ## Language and workflow
-- Commit messages, code comments and docs in the repo are written in French. Code identifiers are in English. (This file is in English by request.)
+- Commit messages, code comments and docs in the repo are written in French. Code identifiers are in English. (This file and the `.en.md` translations are in English; see "English translations".)
 - Commits use Conventional Commits with an optional scope, e.g. `fix(pdf): ...`.
 - Branch from `develop` and target PRs at `develop`, never `main`.
 - User-visible changes go in `CHANGELOG.md` under `[Non publié]` (Ajouté / Modifié / Corrigé / Sécurité).
-- API changes (endpoints, error codes) also update `docs/api.md` and the OpenAPI spec.
+- API changes (endpoints, error codes) also update `docs/api.md`, `docs/api.en.md` and the OpenAPI spec.
 - Match the comment style of the file you edit: comments explain *why*, not *what*.
 
 ## Code conventions that differ from defaults
@@ -44,3 +44,19 @@ Spring Boot 4.1 / WebFlux backend (Java 21, Maven) for GE-Televerse: mobile docu
 - `APP_CORS_ALLOWED_ORIGINS` and the indexed `APP_SESSIONCREATE_PROFILES_N_SUFFIX/PROFILE` variables replace the YAML list. Indexes must start at 0 with no gaps, or the app fails to start.
 - Actuator runs on a separate port, 9000.
 - The production image and CI pipeline live in a separate private repo. The `Dockerfile` here is dev-only.
+
+## English translations (fork only)
+- The French docs are the reference. Seven have an English translation next to them, `<name>.en.md`: `README.md`, `docs/api.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md`, `charte_open_source.md`, `src/test/resources/fixtures/README.md`. Plan and glossary: `.specmgr/feat/feat-2-docs-en/`.
+- Line 1 of each `.en.md` file names its source and the `upstream/opensource` commit it matches, e.g. `<!-- source: docs/api.md@b9d4b9f -->`. Never put a fork commit there: fork commits are rewritten when the fork is regrouped onto upstream.
+- A fork commit that changes one of these French files updates its `.en.md` file in the same commit and leaves line 1 unchanged.
+- Upstream check, after each upstream sync. It lists the upstream commits not yet translated:
+  ```bash
+  for en in $(git ls-files '*.en.md'); do
+    read -r src sha < <(sed -nE '1s/^<!-- source: ([^@]+)@([0-9a-f]+) -->$/\1 \2/p' "$en")
+    [ -n "$src" ] && git log --oneline "$sha..upstream/opensource" -- "$src" | sed "s|^|$en: |"
+  done
+  ```
+  For each file listed, translate `git diff <sha> upstream/opensource -- <source>`, then set line 1 to `git rev-parse --short upstream/opensource`. If the fork had already translated that change, only update line 1.
+- Fork check, before merging a fork branch that changes one of these French files: `git diff upstream/opensource HEAD -- <source>` shows the French changes not yet upstream. Each of them must be in the `.en.md` file.
+- After a translation update, run `lychee --offline --include-fragments` on the changed `.en.md` files. The only accepted error is the `https://…` in a quoted log message in `README.en.md`.
+- Translate faithfully, with the glossary. Code, identifiers, inline code, commit-message examples, and UI or log strings quoted from the application stay as they are. Links point to the `.en.md` files.
