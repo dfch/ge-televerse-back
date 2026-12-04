@@ -4,8 +4,8 @@ created: '2026-12-03T14:23:35.129+01:00'
 id: feat-1-icap-antivirus
 status: planning
 type: feat
-updated: '2026-12-03T18:40:11.000+01:00'
-version: 1.2.1
+updated: '2026-12-04T08:03:44.000+01:00'
+version: 1.2.2
 ---
 
 # Feature: ICAP (RFC 3507) support for the antivirus scan
@@ -61,7 +61,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 - [ ] ACC-011: A test with the fake server over TLS shows that a certificate not trusted by the configured bundle, or with a wrong host name, gives a technical failure.
 - [ ] ACC-012: A test shows that a new connection is opened for each scan and each probe.
 - [ ] ACC-013: The `televerse.av.*` meter names and labels are unchanged (no new tag).
-- [ ] ACC-014: All clamd-specific text listed in Task 150.100 is updated in French; the `.en.md` counterparts of FEAT feat-2-docs-en are updated if they already exist, in the same commits as the French changes and with their source comments unchanged, so the feat-2-docs-en drift check reports nothing.
+- [ ] ACC-014: All clamd-specific text listed in Task 150.100 is updated in French; the `.en.md` counterparts of FEAT feat-2-docs-en are updated if that feature has landed (merged into `fork/main`), in the same commits as the French changes and with their source comments unchanged, so the feat-2-docs-en drift check reports nothing.
 
 ### Scope
 
@@ -187,6 +187,10 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 ### Updates
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-04 07:03:44.000Z - ACC-014 aligned with "landed"
+
+ACC-014 now updates the `.en.md` files only if FEAT feat-2-docs-en has landed (merged into `fork/main`), as Task 150.120 says. feat-2-docs-en now finds drift against `upstream/opensource`; the rules of this FEAT (same commits, source comments unchanged) stay valid.
 
 #### 2026-12-03 17:40:11.000Z - "Landed" defined with feat-2-docs-en
 
