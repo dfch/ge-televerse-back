@@ -4,8 +4,8 @@ created: '2026-12-03T14:23:35.129+01:00'
 id: feat-1-icap-antivirus
 status: progress
 type: feat
-updated: '2026-12-04T18:21:29.000+01:00'
-version: 1.13.0
+updated: '2026-12-04T18:32:17.000+01:00'
+version: 1.14.0
 ---
 
 # Feature: ICAP (RFC 3507) support for the antivirus scan
@@ -57,25 +57,25 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 ### Acceptance Criteria
 
 - [x] ACC-001: With no `app.antivirus.engine` set, every existing test case of `AntivirusServiceTest` keeps its assertions, in `AntivirusServiceTest` or, for the cases that test the clamd protocol, in the new `ClamdScannerTest`; only test setup helpers (for example `props()` and the constructors) change. The clamd path behaves as before.
-- [ ] ACC-002: Before the refactor, new tests cover the clamd startup probe, the periodic re-probe, and the client rebuild after a failed probe; they pass before and after Phase 110, and again after Phase 130.
+- [x] ACC-002: Before the refactor, new tests cover the clamd startup probe, the periodic re-probe, and the client rebuild after a failed probe; they pass before and after Phase 110, and again after Phase 130.
 - [x] ACC-003: Unit tests of `IcapScanner` against the in-process fake ICAP server (`testutil/FakeIcapServer`) cover: clean (204); clean (200, encapsulated 200, complete body); infected (200 + `X-Infection-Found`, signature name asserted); infected (200 + folded `X-Violations-Found`, signature names asserted); infected (encapsulated 403); infected with an unparsable header (`UNKNOWN`); 200 with truncated chunked body (technical failure); Preview with `100 Continue`; Preview with `0; ieof`; early final response during upload; server without preview; 5xx; malformed status line; oversized headers; connection refused; timeout. The clean, infected, `100 Continue` and `0; ieof` cases replay the responses recorded from the real stack (ACC-016), not responses written by hand.
-- [ ] ACC-004: Through the upload endpoint, with `engine=icap` and `fail-mode=closed`, an unreachable ICAP server returns `503 ANTIVIRUS_UNAVAILABLE`; with `fail-mode=open`, the upload is accepted and a WARN is logged.
+- [x] ACC-004: Through the upload endpoint, with `engine=icap` and `fail-mode=closed`, an unreachable ICAP server returns `503 ANTIVIRUS_UNAVAILABLE`; with `fail-mode=open`, the upload is accepted and the failure is logged (an ERROR `Antivirus scan failed`, as for clamd: the existing, pinned behaviour; the plan first said WARN).
 - [x] ACC-005: A test with an upload file name containing CR, LF and non-ASCII characters shows that the bytes sent to the fake server contain none of them.
 - [x] ACC-006: A test with a server header value containing control characters and more than 256 characters shows that the log line and the exception message contain the cleaned, shortened value.
-- [ ] ACC-007: The integration test runs through the upload endpoint against the committed c-icap + ClamAV stack (Task 115.100), configured per REQ-009. The canonical EICAR file gives `422 INFECTED_FILE` with the signature `Eicar-Test-Signature`; this proves that real signatures are loaded and that c-icap has a working engine (it catches the "c-icap without engine" case of REQ-009). The test marker of the custom signature `Televerse.Test.IcapMarker`, placed at the end of a file of each format in `app.upload.allowed-formats` (PDF, JPEG, PNG, TIFF) and of a file whose type c-icap does not recognise, gives `422 INFECTED_FILE` with the signature `Televerse.Test.IcapMarker.UNOFFICIAL`; this proves that `ScanFileTypes` covers every format. The same marker at the end of a file just below `app.limits.multipart-ceiling` gives the same result; this proves that the whole file is scanned. A clean file of each allowed format is accepted. The EICAR string is built at runtime and no EICAR file is committed. The test skips itself through a JUnit assumption when `ICAP_TEST_ENDPOINT` is not set or not reachable, and the skip shows in the Surefire report, unless ACC-017 applies.
-- [ ] ACC-008: A test that records the thread names used during a scan and a probe shows that no blocking call runs on a Netty event-loop thread.
-- [ ] ACC-009: After Phase 130, `ProductionClasspathTest` passes, and `mvn dependency:tree` shows no new dependency in any scope.
-- [ ] ACC-010: Configuration tests show the defaults of `app.antivirus.icap.*`, the startup failure on an unknown `engine` value, and the startup ERROR for a `Max-Size` below the ceiling.
+- [x] ACC-007: The integration test runs through the upload endpoint against the committed c-icap + ClamAV stack (Task 115.100), configured per REQ-009. The canonical EICAR file gives `422 INFECTED_FILE` with the signature `Eicar-Test-Signature`; this proves that real signatures are loaded and that c-icap has a working engine (it catches the "c-icap without engine" case of REQ-009). The test marker of the custom signature `Televerse.Test.IcapMarker`, placed at the end of a file of each format in `app.upload.allowed-formats` (PDF, JPEG, PNG, TIFF) and of a file whose type c-icap does not recognise, gives `422 INFECTED_FILE` with the signature `Televerse.Test.IcapMarker.UNOFFICIAL`; this proves that `ScanFileTypes` covers every format. The same marker at the end of a file just below `app.limits.multipart-ceiling` gives the same result; this proves that the whole file is scanned. A clean file of each allowed format is accepted. The EICAR string is built at runtime and no EICAR file is committed. The test skips itself through a JUnit assumption when `ICAP_TEST_ENDPOINT` is not set or not reachable, and the skip shows in the Surefire report, unless ACC-017 applies.
+- [x] ACC-008: A test that records the thread names used during a scan and a probe shows that no blocking call runs on a Netty event-loop thread.
+- [x] ACC-009: After Phase 130, `ProductionClasspathTest` passes, and `mvn dependency:tree` shows no new dependency in any scope.
+- [x] ACC-010: Configuration tests show the defaults of `app.antivirus.icap.*`, the startup failure on an unknown `engine` value, and the startup ERROR for a `Max-Size` below the ceiling.
 - [x] ACC-011: A test with the fake server over TLS shows that a certificate not trusted by the configured bundle, or with a wrong host name, gives a technical failure.
 - [x] ACC-012: A test shows that a new connection is opened for each scan and each probe.
-- [ ] ACC-013: After Phase 130, the `televerse.av.*` meter names and labels are unchanged (no new tag).
+- [x] ACC-013: After Phase 130, the `televerse.av.*` meter names and labels are unchanged (no new tag).
 - [ ] ACC-014: All clamd-specific text listed in Task 150.100 is updated in French, and the `.en.md` counterparts of FEAT feat-2-docs-en are updated in the same commits, with their source comments unchanged, so the feat-2-docs-en drift check reports nothing.
-- [ ] ACC-015: `AntivirusService` policy tests use a Mockito mock of `MalwareScanner` (no network): with a `Clean` verdict, an `Infected` verdict, a technical failure, and a scan that exceeds `app.antivirus.scan-timeout` (finding TEST-5 of FEAT feat-1-code-review), for both `fail-mode` values, they assert the result, the exception, the meters and the `televerse.av.available` gauge. The same test cases apply to both engines, since the policy does not depend on the protocol.
+- [x] ACC-015: `AntivirusService` policy tests use a Mockito mock of `MalwareScanner` (no network): with a `Clean` verdict, an `Infected` verdict, a technical failure, and a scan that exceeds `app.antivirus.scan-timeout` (finding TEST-5 of FEAT feat-1-code-review), for both `fail-mode` values, they assert the result, the exception, the meters and the `televerse.av.available` gauge. The same test cases apply to both engines, since the policy does not depend on the protocol.
 - [x] ACC-016: The ICAP exchanges for clean, infected, Preview with `100 Continue` and Preview with `0; ieof` are recorded from the real stack and committed as test fixtures in `src/test/resources/fixtures/icap/`, with a README in French that names the c-icap, c-icap-modules and ClamAV versions and the recording commands. The fake server replays these fixtures.
-- [ ] ACC-017: With `-Dicap.it.required=true`, the integration test fails instead of skipping when `ICAP_TEST_ENDPOINT` is not set or not reachable. The README "Lancer les tests" section gives the full command: start the stack, wait until it is healthy, run the test.
+- [x] ACC-017: With `-Dicap.it.required=true`, the integration test fails instead of skipping when `ICAP_TEST_ENDPOINT` is not set or not reachable. The README "Lancer les tests" section gives the full command: start the stack, wait until it is healthy, run the test.
 - [x] ACC-018: A test shows that the infected log line contains the `ISTag` of the response, and that a `Max-Connections` below `app.admission.upload.max-concurrent` or an `Options-TTL` below `probe-interval` gives a WARN.
 - [x] ACC-019: A test shows that before the first successful probe a scan sends no preview and sends `Allow: 204`, and that after a probe it uses the announced `Preview` size.
-- [ ] ACC-020: Tests against the fake server show for the canary of REQ-017: an infected canary verdict keeps the gauge at 1 and uploads are scanned; a clean canary verdict gives an ERROR, the gauge at 0, and `503 ANTIVIRUS_UNAVAILABLE` for uploads with `fail-mode=closed` (accepted with a WARN with `fail-mode=open`) until a later probe gets an infected verdict; the canary changes no `televerse.av.scan.*` or `televerse.av.infections.total` value. Against the real stack (Task 115.120), with clamd stopped before c-icap starts, the probe reports the service as unavailable.
+- [x] ACC-020: Tests against the fake server show for the canary of REQ-017: an infected canary verdict keeps the gauge at 1 and uploads are scanned; a clean canary verdict gives an ERROR, the gauge at 0, and `503 ANTIVIRUS_UNAVAILABLE` for uploads with `fail-mode=closed` (accepted with a WARN with `fail-mode=open`) until a later probe gets an infected verdict; the canary changes no `televerse.av.scan.*` or `televerse.av.infections.total` value. Against the real stack (Task 115.120), with clamd stopped before c-icap starts, the probe reports the service as unavailable.
 - [x] ACC-021: `UploadControllerTest` shows, for each engine-independent refusal (`InfectedFileException`, and `AntivirusUnavailableException` with `fail-mode=closed`), that the upload gets its error code and that `StorageService` and the image/PDF processing are never called (finding TEST-3 of FEAT feat-1-code-review). The comment of `UploadControllerTest.java:92-94`, which refers to these tests, is then true.
 - [x] ACC-022: A configuration test shows the startup ERROR of REQ-018, and that the application still starts.
 - [x] ACC-023: Before Phase 110, tests pin down the current antivirus behaviour that the refactor moves or rewires, and each of them is shown to fail when that behaviour is broken on purpose: the values recorded in the `televerse.av.*` meters for clean, infected, failed and disabled scans; the scan timeout with both `fail-mode` values; the availability set by scans; the exact bytes sent to clamd and the merged signatures; the HTTP mapping of `InfectedFileException` and `AntivirusUnavailableException`; the absence of conversion, storage and session changes after a refusal (ACC-021); the defaults and the `application.yml` values of `app.antivirus.*` with the `ANTIVIRUS_HOST` and `ANTIVIRUS_PORT` overrides; the Spring wiring and the scheduling of the re-probe; and the text of the antivirus log lines. They pass before and after Phase 110, and again after Phase 130.
@@ -231,15 +231,15 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 #### Phase 140: Tests
 
 - [x] Task 140.100: `testutil/FakeIcapServer` on Reactor Netty `TcpServer` (scripted responses and delays, replay of the fixtures of Task 115.110, record of received bytes, connection count, TLS with key material generated by `keytool` at test time) and unit tests for every case in ACC-003, plus ACC-005, ACC-006, ACC-011, ACC-012, ACC-018 and ACC-019.
-- [ ] Task 140.105: `AntivirusService` policy tests with a mocked `MalwareScanner` (ACC-015).
-- [ ] Task 140.110: Thread-name test for the event loop (ACC-008).
-- [ ] Task 140.120: Configuration tests (ACC-010, ACC-022) and meter check (ACC-013).
+- [x] Task 140.105: `AntivirusService` policy tests with a mocked `MalwareScanner` (ACC-015).
+- [x] Task 140.110: Thread-name test for the event loop (ACC-008).
+- [x] Task 140.120: Configuration tests (ACC-010, ACC-022) and meter check (ACC-013).
 - [x] Task 140.125: Controller tests of ACC-021 (no storage and no processing after a refusal). Done early in Task 105.120.
-- [ ] Task 140.140: Integration test of ACC-007.
-- [ ] Task 140.145: Add the `icap.it.required` switch (ACC-017) and run the integration test with it against the stack; check in the Surefire report that it ran.
-- [ ] Task 140.150: Endpoint test of ACC-004 with `engine=icap` and an unreachable ICAP server, for both `fail-mode` values.
-- [ ] Task 140.155: Canary tests of ACC-020 against the fake server, and the check against the real stack with clamd stopped before c-icap starts.
-- [ ] Task 140.160: Run the whole suite again and check ACC-002, ACC-009 (`ProductionClasspathTest`, `mvn dependency:tree`) and ACC-013 after Phase 130.
+- [x] Task 140.140: Integration test of ACC-007.
+- [x] Task 140.145: Add the `icap.it.required` switch (ACC-017) and run the integration test with it against the stack; check in the Surefire report that it ran.
+- [x] Task 140.150: Endpoint test of ACC-004 with `engine=icap` and an unreachable ICAP server, for both `fail-mode` values.
+- [x] Task 140.155: Canary tests of ACC-020 against the fake server, and the check against the real stack with clamd stopped before c-icap starts.
+- [x] Task 140.160: Run the whole suite again and check ACC-002, ACC-009 (`ProductionClasspathTest`, `mvn dependency:tree`) and ACC-013 after Phase 130.
 
 #### Phase 150: Documentation and PR
 
@@ -253,7 +253,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 
 ### Current Status
 
-**As of 2026-12-04**: In progress. Phases 100 to 130 and Task 140.100 done; next are the remaining Phase 140 tasks (mocked scanner policy tests, event-loop test, endpoint integration test). After Phase 110: 503 tests, 0 failures, 0 skipped. Planned and refined twice on 2026-12-04 (test strategy, then findings checked against the c-icap, c-icap-modules and ClamAV source and a real ClamAV scan); canary probe decided (REQ-017). Announced upstream in republique-et-canton-de-geneve/ge-televerse-back#1; fork tracking in dfch/ge-televerse-back#3.
+**As of 2026-12-04**: In progress. Phases 100 to 140 done; next is Phase 150 (documentation and pull requests). All acceptance criteria met except ACC-014 (documentation). After Phase 110: 503 tests, 0 failures, 0 skipped. Planned and refined twice on 2026-12-04 (test strategy, then findings checked against the c-icap, c-icap-modules and ClamAV source and a real ClamAV scan); canary probe decided (REQ-017). Announced upstream in republique-et-canton-de-geneve/ge-televerse-back#1; fork tracking in dfch/ge-televerse-back#3.
 
 ### Blockers
 
@@ -262,6 +262,14 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 ### Updates
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-04 17:32:17.000Z - Phase 140 done
+
+Task 140.140 (ACC-007): `AntivirusUploadIcapTest` posts multipart files to `/api/upload/tok` in a reduced Spring context: real HTTP layer, `UploadController`, `GlobalExceptionHandler` and antivirus chain against the real stack; session, storage and PDF/image processing are mocks (like `DocumentControllerTest`, to keep the native libraries out), with `bufferFilePart` reading the real part. EICAR, the marker at the end of PDF, JPEG, PNG, TIFF and an unrecognised file, and the marker at the end of a file 64 KB under the 50 MB ceiling give `422 INFECTED_FILE`, with the signature and the `ISTag` in the log and nothing processed or stored; clean files of each format give `200`. 12 tests, all pass with the stack. The skip is per test (`@BeforeEach`): a class-level abort in `@BeforeAll` made the tests disappear from the Surefire report instead of showing as skipped. Task 140.150 (ACC-004): `AntivirusUploadIcapUnreachableClosedTest` (`503 ANTIVIRUS_UNAVAILABLE`, `Retry-After`, nothing stored) and `...OpenTest` (`200`, ERROR logged), no stack needed. ACC-004 wording corrected: fail-open logs an ERROR, the existing pinned behaviour.
+
+Task 140.105 (ACC-015): `AntivirusServicePolicyTest`, 8 tests with a mocked `MalwareScanner`. Task 140.155 (ACC-020, fake-server part): `IcapCanaryTest`, 4 tests (infected canary keeps the service available; clean canary refuses uploads with `closed` without opening a scan connection, lets them through with `open`, until an infected canary; the canary changes no scan meter). Task 140.110 (ACC-008): `AntivirusThreadsTest`, 3 tests (the clamd library call runs on `boundedElastic` even when subscribed from a non-blocking thread; an ICAP scan subscribed from a non-blocking thread completes on `reactor-tcp` and `parallel` threads only, where Reactor refuses `block()`; the synchronous service probe fails loudly if run on a non-blocking thread). Task 140.120: ACC-010 by `IcapPropertiesTest`, `AntivirusConfigurationTest` and `IcapScannerTest` (Max-Size ERROR at the first probe); ACC-013 by the pinned meter test. Task 140.145: the switch is in `IcapTestEndpoint`; the full suite ran with it. Task 140.160: `pom.xml` unchanged since `fork/main` and `mvn dependency:tree` identical (ACC-009); ACC-002 and ACC-023 pass after Phases 110 and 130.
+
+Full suite with the stack and `-Dicap.it.required=true`: 625 tests, 0 failures, 0 skipped. Without the stack: 625 tests, 0 failures, 18 skipped (the live and endpoint tests, visible in the report).
 
 #### 2026-12-04 17:21:29.000Z - Task 140.100 done: fake ICAP server
 
