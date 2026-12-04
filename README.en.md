@@ -780,15 +780,15 @@ Specific operational metrics exposed on `/actuator/prometheus` (in addition to t
 ## Contact & Support
 
 * **General questions:** Write to us at [opensource@etat.ge.ch](mailto:opensource@etat.ge.ch).
-* **Security vulnerabilities:** Do not open a public issue. Please refer to the security instructions in the [SECURITY.md](SECURITY.en.md) file.
+* **Security vulnerabilities:** Do not open a public issue. Please refer to the security instructions in the [SECURITY.en.md](SECURITY.en.md) file.
 
 ## Governance and related documents
 
 - [LICENSE](LICENSE): Apache 2.0 license, the State's default license for code.
 - [NOTICE](NOTICE): attributions of the redistributed third-party works (DocAligner, ONNX Runtime).
-- [CONTRIBUTING.md](CONTRIBUTING.en.md): report a bug, propose a change, code and commit conventions.
-- [CHANGELOG.md](CHANGELOG.en.md): changes by version, in the Keep a Changelog format.
-- [SECURITY.md](SECURITY.en.md): supported versions, vulnerability reporting, handling of security fixes, secrets management, SAST/SCA/SBOM.
-- [charte_open_source.md](charte_open_source.en.md): copy of the open source charter of the
+- [CONTRIBUTING.en.md](CONTRIBUTING.en.md): report a bug, propose a change, code and commit conventions.
+- [CHANGELOG.en.md](CHANGELOG.en.md): changes by version, in the Keep a Changelog format.
+- [SECURITY.en.md](SECURITY.en.md): supported versions, vulnerability reporting, handling of security fixes, secrets management, SAST/SCA/SBOM.
+- [charte_open_source.en.md](charte_open_source.en.md): copy of the open source charter of the
   Republic and canton of Geneva, to which the team commits for the publication of this code.
-- [docs/api.md](docs/api.en.md) and `docs/openapi/`: detailed API contract.
+- [docs/api.en.md](docs/api.en.md) and `docs/openapi/`: detailed API contract.

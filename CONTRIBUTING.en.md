@@ -21,7 +21,7 @@ welcoming environment for everyone.
 ### Reporting a bug
 
 > **A security flaw is not reported through a public issue.** Follow the
-> procedure described in [SECURITY.md](SECURITY.en.md).
+> procedure described in [SECURITY.en.md](SECURITY.en.md).
 
 - First check the existing issues to avoid duplicates.
 - Use a clear and descriptive title.
