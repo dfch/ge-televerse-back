@@ -477,7 +477,7 @@ Ghostscript is invoked as a **subprocess** (binary resolved via the `PATH`, `gsw
 ### Post-upload processing (on demand)
 
 - **Rotation**: 90° clockwise or counterclockwise (Java 2D).
-- **White balance**: neutralizes color casts (tungsten or neon lighting) via OpenCV `SimpleWB` (`xphoto` module).
+- **White balance**: neutralizes color casts (tungsten or fluorescent lighting) via OpenCV `SimpleWB` (`xphoto` module).
 - **Perspective correction**: detects the 4 corners of the document and straightens it (`warpPerspective`). 4-stage cascade:
   1. **DNN (DocAligner)**: ONNX model (lcnet100, ~4.7 MB embedded) that regresses the corners via a heatmap. Robust to perspective, folds and shadows; fails cleanly (null heatmap) on out-of-distribution images.
   2. **Strict**: Canny + approxPolyDP epsilon=0.02 on exactly 4 vertices.

@@ -121,7 +121,7 @@ list is the one at that moment. Once the composite PDF is written, the session g
 the client (disconnection) reopens the session; the merge of a dead pod releases it
 when the lease expires (`app.finalize-timeout` + 30 s).
 
-**Idempotent**: replayed on a session that is already finalized (lost response, retry),
+**Idempotent**: retried on a session that is already finalized (lost response, retry),
 it returns `200` and the same `documentId` without merging again.
 
 **Response 200:**
@@ -135,7 +135,7 @@ it returns `200` and the same `documentId` without merging again.
 
 **Errors:**
 - `400` — Invalid or expired session, or no page to merge
-- `429` `FINALIZE_BUSY` — Finalization admission control saturated (bulkhead `finalize`, separate from previews), **or** another finalization of the same session is in progress. Retryable after `Retry-After`: the replay gets the `documentId` once the first one is done.
+- `429` `FINALIZE_BUSY` — Finalization admission control saturated (bulkhead `finalize`, separate from previews), **or** another finalization of the same session is in progress. Retryable after `Retry-After`: the retry gets the `documentId` once the first one is done.
 - `504 Gateway Timeout` — the merge exceeded the configured timeout (`app.finalize-timeout`, default 2 min). The session is reopened. **The client timeout must be longer than this value**, otherwise the client abandons a merge that is still running.
 
 ### GET /api/sessions/{token}/preview.pdf
@@ -382,7 +382,7 @@ meantime).
 ### Session conflicts
 
 Mutations are checked under the session lock, against the authoritative state: a
-conflict writes nothing, and replaying the same request does not resolve it. The client
+conflict writes nothing, and retrying the same request does not resolve it. The client
 reloads the session (`GET /api/sessions/{token}`) and then, if needed, lets the user
 start again. Body: `{"error": "<code>", "message": "…"}`.
 
@@ -550,7 +550,7 @@ The backend applies the following processing to uploaded files:
 
 The user triggers the following processing with a button in the interface, on a page that is already uploaded. The PDF and the thumbnail are recreated on S3.
 
-- **White balance** (`POST .../white-balance`) — neutralizes color casts (tungsten, neon lighting) via OpenCV SimpleWB. Always applied (no prior detection).
+- **White balance** (`POST .../white-balance`) — neutralizes color casts (tungsten or fluorescent lighting) via OpenCV SimpleWB. Always applied (no prior detection).
 - **Perspective correction** (`POST .../deskew`) — automatically detects the document in the image and deskews it into a rectangle via OpenCV (Canny + findContours + warpPerspective). If detection fails, the page stays unchanged (`applied: false`).
 - **Automatic crop** (`POST .../crop`) — detects the document and crops to its bounding rectangle (boundingRect). Keeps the original pixels, no resampling. Complements deskew.
 - **Rotation** (`POST .../rotate?direction=cw|ccw`) — 90° clockwise or counterclockwise rotation via Java 2D. No OpenCV dependency.

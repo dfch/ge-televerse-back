@@ -90,11 +90,11 @@ integration chain and is never committed in the POM.
   edit rewrote the live PDF and its `-prev` in place BEFORE taking the session
   lock: a retry after `429 SESSION_BUSY` rotated the page a second time,
   two concurrent edits were lost, and the edit "succeeded" (200
-  « appliqué ») on a page deleted in the meantime. Each edit now writes
+  "appliqué") on a page deleted in the meantime. Each edit now writes
   its version under new keys, then the session adopts it under lock after
   checking that the page still exists, that it has not changed since it was read
   (`409 PAGE_GONE` / `409 PAGE_CHANGED`) and that the quota holds (`413
-  SESSION_SIZE_EXCEEDED`, previously ignored). Undo and « Annuler tout » make
+  SESSION_SIZE_EXCEEDED`, previously ignored). Undo and "Annuler tout" make
   the page point to the target version, without an S3 copy. A rejected version is
   deleted; abandoned keys are purged after adoption.
   The session has a status `OPEN` → `FINALIZING` → `FINALIZED`: during the
@@ -240,7 +240,7 @@ integration chain and is never committed in the POM.
   `LOGLEVEL_HTTP=DEBUG` set during an incident put JWTs in the logs, with
   which anyone reading them could consume a single-use document before
   the host application. `Authorization`, `Proxy-Authorization`, `Cookie` and
-  `Set-Cookie` are replaced with « [masqué] ».
+  `Set-Cookie` are replaced with "[masqué]".
 - **Clearing of the vulnerabilities reported by Nexus IQ**: thirteen findings on eight
   coordinates, all transitive. As Spring Boot 4.1.0 is the latest release of its
   line, the five dependencies it manages are fixed by overriding the BOM
@@ -362,7 +362,7 @@ integration chain and is never committed in the POM.
 
 - Migration to versioning based on Git tags: the version is no longer
   committed in the POM.
-- New build pipelines; security checks of the pipeline restored.
+- New build pipelines; security checks of the integration chain restored.
 - JWT validation temporarily disabled.
 
 ## [1.0.0] — 2026-07-02
@@ -582,7 +582,7 @@ recompression.
 - Rejection of PDFs exceeding `maxPages` before Ghostscript recompression.
 - Page edits no longer shrink the content inside the A4 page.
 - S3 key without a `userId`/`formId` prefix.
-- « (p.N) » suffix on the name of pages that come from a multi-page PDF.
+- "(p.N)" suffix on the name of pages that come from a multi-page PDF.
 - DocAligner is no longer silently disabled in production.
 - OpenBLAS dependency of OpenCV for Linux; `JAVA_TOOL_OPTIONS` for the UBI10 image.
 
