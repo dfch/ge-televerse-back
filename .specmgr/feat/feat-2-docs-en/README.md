@@ -2,9 +2,9 @@
 classification: null
 created: '2026-12-03T14:24:22.242+01:00'
 id: feat-2-docs-en
-status: planning
+status: review
 type: feat
-updated: '2026-12-04T09:56:33.000+01:00'
+updated: '2026-12-04T10:03:04.113+01:00'
 version: 1.4.0
 ---
 
