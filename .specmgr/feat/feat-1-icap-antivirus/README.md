@@ -4,8 +4,8 @@ created: '2026-12-03T14:23:35.129+01:00'
 id: feat-1-icap-antivirus
 status: planning
 type: feat
-updated: '2026-12-04T12:47:13.000+01:00'
-version: 1.6.0
+updated: '2026-12-04T13:05:02.000+01:00'
+version: 1.6.1
 ---
 
 # Feature: ICAP (RFC 3507) support for the antivirus scan
@@ -141,7 +141,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 
 **Integration test without a new dependency.** Testcontainers and failsafe are not in the POM. The integration test is a Spring-context `*Test` class run by Surefire, like `DocumentControllerTest`. It reads `ICAP_TEST_ENDPOINT` and skips through a JUnit assumption when the variable is unset or the server does not answer `OPTIONS`, like `NativeProbes`. A skipped run proves nothing, and the repository has no CI, so `-Dicap.it.required=true` turns the skip into a failure for a deliberate run (ACC-017).
 
-**The test stack is committed, not only described.** Without committed configuration files, nothing checks the REQ-009 contract and the integration test cannot be repeated. The stack lives in `src/test/docker/icap/`. It is test material, so it does not conflict with the dev-only `Dockerfile` at the root. It stays in the fork if upstream does not want it in the PR (Task 150.130). It contains:
+**The test stack is committed, not only described.** Without committed configuration files, nothing checks the REQ-009 contract and the integration test cannot be repeated. The stack lives in `src/test/docker/icap/`. It is test material, so it does not conflict with the dev-only `Dockerfile` at the root. It goes into the upstream PR (Task 150.130) and is removed from it later if upstream asks. It contains:
 - a compose file with two containers, `clamd` and `c-icap`, that share a volume for the clamd Unix socket (`LocalSocket` in it, socket mode readable by the c-icap user); c-icap uses `zFILDES` over that socket, so no temporary-file path has to match between the containers;
 - `clamd`: the full `clamav/clamav` image (signatures included) pinned by digest, with freshclam disabled, so the signature version is reproducible and no network is needed; `clamd.conf` per REQ-009; the custom test signature;
 - `c-icap`: a Dockerfile on `debian:trixie-slim` pinned by digest, with `c-icap` and `libc-icap-mod-virus-scan` installed from `snapshot.debian.org` at a fixed date (a plain `apt-get install c-icap=<version>` breaks when Debian replaces the version); `c-icap.conf` and `virus_scan.conf` per REQ-009;
@@ -162,7 +162,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 ### Related Decisions
 
 - FEAT feat-2-docs-en: its English files are updated by Task 150.120, in the same commits as the French changes (feat-2-docs-en Design Notes "Drift").
-- The c-icap + ClamAV test stack is committed in `src/test/docker/icap/` (Decisions Made, 2026-12-04). Open: whether it goes into the upstream PR (asked upstream).
+- The c-icap + ClamAV test stack is committed in `src/test/docker/icap/` and goes into the upstream PR (Decisions Made, 2026-12-04).
 - Canary probe with EICAR, one scan per pod per `probe-interval` (REQ-017, Decisions Made, 2026-12-04).
 
 ### Task List
@@ -232,7 +232,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 - [ ] Task 150.100: Update in French: README lines that name clamd or ClamAV only (introduction, architecture diagram, Antivirus section, stack table, upload error table, configuration table with the new environment variables, metrics, "Lancer les tests" with `ICAP_TEST_ENDPOINT` and `-Dicap.it.required`); the README paragraph "Tester avec EICAR", corrected per Design Notes "Facts checked in the source" (EICAR is found at offset 0 or as an extracted member, also in a compressed PDF stream, but not after other bytes); the `INFECTED_FILE` line of `docs/api.md`; the Javadoc of `AntivirusService`, `AntivirusProperties`, `InfectedFileException` and `AntivirusUnavailableException`; the gauge description; the `app.antivirus` comments of `application.yml`, including the dev profile.
 - [ ] Task 150.110: Add the CHANGELOG `[Non publié]` entry under `Ajouté`.
 - [ ] Task 150.120: Update the `.en.md` counterparts in the same commits as the French changes of Task 150.100 and Task 150.110; keep their source comments unchanged (they name upstream commits only), and run the feat-2-docs-en drift check before merging. FEAT feat-2-docs-en is in review and lands before this code, so this task always applies.
-- [ ] Task 150.130: Open the upstream PR against `opensource`, from a branch based on `upstream/opensource`, including `.specmgr/feat/feat-1-icap-antivirus/` so upstream can see the plan (remove it later if upstream asks) and `src/test/docker/icap/` if upstream agrees, and without `AGENTS.md`, the `.en.md` files and the other FEATs, which stay in the fork. The PR description lists the impact items of the Design Notes.
+- [ ] Task 150.130: Open the upstream PR against `opensource`, from a branch based on `upstream/opensource`, including `.specmgr/feat/feat-1-icap-antivirus/` so upstream can see the plan (remove it later if upstream asks) and `src/test/docker/icap/` (both removed later if upstream asks), and without `AGENTS.md`, the `.en.md` files and the other FEATs, which stay in the fork. The PR description lists the impact items of the Design Notes.
 - [ ] Task 150.140: Update AGENTS.md (fork only, English, not in the upstream PR): the integration test in "Tests" with `ICAP_TEST_ENDPOINT` and `-Dicap.it.required`; the `max-stream-size` rule in "Runtime and config" marked as clamd-only; `src/test/docker/icap/` as test-only Docker material next to the dev-only `Dockerfile`.
 
 ## Progress
@@ -296,6 +296,10 @@ Plan drafted from the analysis of `AntivirusService`, `AntivirusProperties`, `Up
 ### Decisions Made
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-04 12:05:02.000Z - Test stack goes into the upstream PR
+
+The user decided that everything goes into the upstream PR for now, including `src/test/docker/icap/`; it is removed later if upstream asks. Supersedes the open question of 2026-12-04 ("whether it goes into the upstream PR"). Nothing is posted upstream without the user's explicit request.
 
 #### 2026-12-04 11:42:48.000Z - Upstream PR targets opensource
 
