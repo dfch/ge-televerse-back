@@ -4,8 +4,8 @@ created: '2026-12-03T14:23:35.129+01:00'
 id: feat-1-icap-antivirus
 status: planning
 type: feat
-updated: '2026-12-04T10:25:00.000+01:00'
-version: 1.4.0
+updated: '2026-12-04T11:15:33.000+01:00'
+version: 1.5.0
 ---
 
 # Feature: ICAP (RFC 3507) support for the antivirus scan
@@ -35,7 +35,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
   - `200 OK` whose chunked body ends without the terminating chunk, any other ICAP status, a timeout, a connection failure or a protocol error: technical failure.
 - REQ-005: An infected verdict raises `InfectedFileException` carrying the signature names parsed from the infection headers of the vendor profile. The parser handles folded (multi-line) headers and the `X-Infection-Found` structure (`Type=…; Resolution=…; Threat=<name>;`). When the header is present but cannot be parsed, the verdict is still infected, with the signature `UNKNOWN`. This holds regardless of `fail-mode`.
 - REQ-006: A technical failure follows the existing `app.antivirus.fail-mode` (`closed` gives `503 ANTIVIRUS_UNAVAILABLE`, `open` lets the upload through with a WARN).
-- REQ-007: The startup probe and the periodic re-probe send ICAP `OPTIONS`, are bounded by `app.antivirus.timeout`, and update the `televerse.av.available` gauge. The client opens a new connection for each request (no connection pool), so the host name is resolved again within the DNS TTL. An `OPTIONS` answer proves that c-icap runs, not that its engine scans (see REQ-009 and Design Notes "c-icap without engine").
+- REQ-007: The startup probe and the periodic re-probe send ICAP `OPTIONS`, are bounded by `app.antivirus.timeout`, and update the `televerse.av.available` gauge. The client opens a new connection for each request (no connection pool), so the host name is resolved again within the DNS TTL. An `OPTIONS` answer proves that c-icap runs, not that its engine scans; the canary scan of REQ-017 checks the engine.
 - REQ-008: The client keeps the `Preview`, `ISTag`, `Options-TTL` and `Max-Connections` values of the last successful `OPTIONS` response and uses them for the following scans. If no probe has succeeded yet, the client sends no preview and still sends `Allow: 204`. `Options-TTL` does not schedule probes, `app.antivirus.probe-interval` does; if `Options-TTL` is shorter than `probe-interval`, the probe logs a WARN naming both values.
 - REQ-009: The server-side configuration that prevents unscanned pass-through is a documented contract, committed as the configuration files of the test stack (Task 115.100) and checked by the integration test:
   - c-icap starts only after clamd answers `PING`, and is restarted when clamd was not reachable at its start. Otherwise `virus_scan` answers every request with `204` (clean) for the life of the process, whatever `PassOnError` says.
@@ -51,6 +51,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 - REQ-014: `app.antivirus.icap.*` configures host, port (default 1344), service path (default `avscan`), TLS on or off, the name of an SSL bundle for trust material (default the existing `truststore` bundle), and the vendor profile (default `c-icap-clamav`), as a `@ConfigurationProperties` record. The existing `app.antivirus.timeout` (connect and probe) and `app.antivirus.scan-timeout` (one scan) apply to both engines. `app.antivirus.host`, `.port` and `.max-stream-size` apply only to `clamd`, and so does the `StreamMaxLength` contract.
 - REQ-015: With TLS on, the client checks the server certificate against the configured SSL bundle and checks the host name.
 - REQ-016: Each infected verdict log line includes the `ISTag` of the response, so the signature version is known. If `Max-Connections` from `OPTIONS` is below `app.admission.upload.max-concurrent`, the application logs a WARN.
+- REQ-017: With `engine=icap`, each pod's startup probe and each periodic re-probe, after a successful `OPTIONS`, also scans the EICAR string (built at runtime, never stored as a literal in the source) with a `RESPMOD` request bounded by `app.antivirus.timeout`. The probe succeeds only if the verdict is infected. A clean verdict means that the ICAP server lets files through without scanning: the application logs an ERROR, sets `televerse.av.available` to 0, and treats every upload scan as a technical failure (REQ-006, `fail-mode`) until a later probe gets an infected canary verdict. A technical failure of the canary counts as a failed probe. The canary scan is not recorded in the `televerse.av.scan.*` and `televerse.av.infections.total` meters and is not logged as a detected malware. The clamd engine has no canary: its `PING` goes to the scanning engine itself.
 
 ### Acceptance Criteria
 
@@ -73,6 +74,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 - [ ] ACC-017: With `-Dicap.it.required=true`, the integration test fails instead of skipping when `ICAP_TEST_ENDPOINT` is not set or not reachable. The README "Lancer les tests" section gives the full command: start the stack, wait until it is healthy, run the test.
 - [ ] ACC-018: A test shows that the infected log line contains the `ISTag` of the response, and that a `Max-Connections` below `app.admission.upload.max-concurrent` or an `Options-TTL` below `probe-interval` gives a WARN.
 - [ ] ACC-019: A test shows that before the first successful probe a scan sends no preview and sends `Allow: 204`, and that after a probe it uses the announced `Preview` size.
+- [ ] ACC-020: Tests against the fake server show for the canary of REQ-017: an infected canary verdict keeps the gauge at 1 and uploads are scanned; a clean canary verdict gives an ERROR, the gauge at 0, and `503 ANTIVIRUS_UNAVAILABLE` for uploads with `fail-mode=closed` (accepted with a WARN with `fail-mode=open`) until a later probe gets an infected verdict; the canary changes no `televerse.av.scan.*` or `televerse.av.infections.total` value. Against the real stack (Task 115.120), with clamd stopped before c-icap starts, the probe reports the service as unavailable.
 
 ### Scope
 
@@ -130,7 +132,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 
 **Pass-through is the real risk.** c-icap `virus_scan` passes a file through without scanning it when the file is larger than `MaxObjectSize` (with the size limit on), when its type is not in `ScanFileTypes`, on an engine error with `PassOnError` on, or when it has no engine at all. The response then looks clean. This is the ICAP equivalent of the `StreamMaxLength` contract documented for clamd. RFC 3507 has no `OPTIONS` header for the maximum size, so the client cannot check it in general; the protection is the configuration contract of REQ-009 plus the integration test of ACC-007 (EICAR file, custom marker in every format and at the end of a file near the ceiling).
 
-**c-icap without engine.** The case "clamd was down when c-icap started" is the most dangerous: every upload is accepted as clean, and the `OPTIONS` probe of REQ-007 still reports the service as available. REQ-009 prevents it on the server side (start order, restart). On the client side, an option is a canary probe: the re-probe also scans the EICAR string and expects an infected verdict, so the gauge goes to 0 when the engine is missing. It costs one scan per pod per `probe-interval` and an infection log line on the server each time, so it is a decision for upstream (Task 100.150).
+**c-icap without engine.** The case "clamd was down when c-icap started" is the most dangerous: every upload is accepted as clean, and the `OPTIONS` probe of REQ-007 still reports the service as available. REQ-009 prevents it on the server side (start order, restart). On the client side, the canary scan of REQ-017 detects it: every probe also scans the EICAR string and expects an infected verdict. Without that verdict the service is unavailable, so `fail-mode` decides, instead of every upload passing as clean. It costs one small scan per pod per `probe-interval` (default 30 s) and an infection log line on the ICAP server each time; operators must not alert on these lines (Impact in the PR).
 
 **Integration test without a new dependency.** Testcontainers and failsafe are not in the POM. The integration test is a Spring-context `*Test` class run by Surefire, like `DocumentControllerTest`. It reads `ICAP_TEST_ENDPOINT` and skips through a JUnit assumption when the variable is unset or the server does not answer `OPTIONS`, like `NativeProbes`. A skipped run proves nothing, and the repository has no CI, so `-Dicap.it.required=true` turns the skip into a failure for a deliberate run (ACC-017).
 
@@ -150,13 +152,13 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 
 **Metrics.** No tag is added to the existing `televerse.av.*` meters, so existing Prometheus series and dashboards are unchanged. The engine in use is logged at startup.
 
-**Impact to report in the PR** (CONTRIBUTING.md asks for it): new keys `app.antivirus.engine` and `app.antivirus.icap.*`, their environment variables (`ANTIVIRUS_ENGINE`, `ANTIVIRUS_ICAP_HOST`, `ANTIVIRUS_ICAP_PORT`, `ANTIVIRUS_ICAP_SERVICE`), no metric change, no API change, and the server-side contract of REQ-009 for whoever runs the c-icap service, including that c-icap runs next to clamd (shared socket) and starts after it.
+**Impact to report in the PR** (CONTRIBUTING.md asks for it): new keys `app.antivirus.engine` and `app.antivirus.icap.*`, their environment variables (`ANTIVIRUS_ENGINE`, `ANTIVIRUS_ICAP_HOST`, `ANTIVIRUS_ICAP_PORT`, `ANTIVIRUS_ICAP_SERVICE`), no metric change, no API change, and the server-side contract of REQ-009 for whoever runs the c-icap service, including that c-icap runs next to clamd (shared socket) and starts after it, and that each pod sends one EICAR canary scan per `probe-interval`, which the ICAP server logs as an infection.
 
 ### Related Decisions
 
 - FEAT feat-2-docs-en: its English files are updated by Task 150.120, in the same commits as the French changes (feat-2-docs-en Design Notes "Drift").
 - The c-icap + ClamAV test stack is committed in `src/test/docker/icap/` (Decisions Made, 2026-12-04). Open: whether it goes into the upstream PR (asked upstream).
-- Open: canary probe with EICAR (Design Notes "c-icap without engine", Task 100.150).
+- Canary probe with EICAR, one scan per pod per `probe-interval` (REQ-017, Decisions Made, 2026-12-04).
 
 ### Task List
 
@@ -167,7 +169,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 - [ ] Task 100.120: Pick up relevant findings from FEAT feat-1-code-review (dfch/ge-televerse-back#10): R8 the probe timeout does not interrupt a hung ping and clamav-client sets no socket timeouts (the ICAP probe must set connect and read timeouts and really abort); CFG-1 `max-stream-size` is dead code and the ceiling invariant is unenforced (REQ-009 adds the real check); TEST-3 no test proves an infected/unscanned file never reaches storage; TEST-5 the scan-timeout fail-mode branch is untested (cover both for the ICAP engine).
 - [x] Task 100.130: Check against the c-icap and c-icap-modules documentation and source of the target version: the `virus_scan` defaults of `MaxObjectSize`, `ScanFileTypes`, `SendPercentData` and `PassOnError`; the infection headers sent (`X-Infection-Found`, `X-Violations-Found`, `X-Virus-ID`); the ICAP and encapsulated statuses used to block. Update REQ-004, REQ-005 and REQ-009 if they differ. Done in the source during the refinement of 2026-12-04 (Design Notes "Facts checked in the source"); the behaviour is confirmed on the running stack in Task 115.120.
 - [ ] Task 100.140: Check whether Reactor Netty's DNS resolver honours the record TTL by default, and whether Netty's HTTP decoder accepts `ICAP/1.0`.
-- [ ] Task 100.150: Ask upstream whether the re-probe should also scan EICAR as a canary (Design Notes "c-icap without engine"); if yes, add a requirement and an acceptance criterion before Phase 130.
+- [x] Task 100.150: Decide whether the re-probe also scans EICAR as a canary (Design Notes "c-icap without engine"). Decided yes by the user on 2026-12-04: REQ-017 and ACC-020; upstream is told through the PR impact list.
 
 #### Phase 105: Safety net for the refactor
 
@@ -185,7 +187,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 
 - [ ] Task 115.100: Commit the c-icap + ClamAV test stack in `src/test/docker/icap/` per REQ-009 and Design Notes "The test stack is committed" and "Custom test signature": compose file, shared socket volume, c-icap Dockerfile from `snapshot.debian.org`, `c-icap.conf`, `virus_scan.conf`, `clamd.conf` with `AlertExceedsMax yes`, the `.ndb` signature with the marker value, images pinned by digest, health checks and start order. Describe how to start it in the README.
 - [ ] Task 115.110: Record the ICAP exchanges of ACC-016 from the stack with `c-icap-client` through a `socat` relay, and commit them as fixtures with their French README.
-- [ ] Task 115.120: Confirm on the running stack: EICAR and the marker in every format are detected through `avscan`; with clamd stopped before c-icap starts, c-icap answers `OPTIONS` and `204`; the start order of the compose file prevents it. Update REQ-009 and the Design Notes if the behaviour differs.
+- [ ] Task 115.120: Confirm on the running stack: EICAR and the marker in every format are detected through `avscan`; with clamd stopped before c-icap starts, c-icap answers `OPTIONS` and `204` (this setup is kept as a documented command, so that ACC-020 can be checked against it once the client exists); the start order of the compose file prevents it. Update REQ-009 and the Design Notes if the behaviour differs.
 
 #### Phase 120: ICAP client
 
@@ -204,6 +206,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 - [ ] Task 130.110: Add the best-effort `Max-Size` check, the `Max-Connections` WARN and the `Options-TTL` WARN.
 - [ ] Task 130.120: Clean server header values before logging (REQ-011) and log `ISTag` with infected verdicts.
 - [ ] Task 130.130: Log the engine in use at startup.
+- [ ] Task 130.140: Add the canary scan of REQ-017 to the ICAP probe, the "not scanning" state in `AntivirusService` that turns upload scans into technical failures, and keep the canary out of the scan meters and the malware log.
 
 #### Phase 140: Tests
 
@@ -214,6 +217,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 - [ ] Task 140.140: Integration test of ACC-007.
 - [ ] Task 140.145: Add the `icap.it.required` switch (ACC-017) and run the integration test with it against the stack; check in the Surefire report that it ran.
 - [ ] Task 140.150: Endpoint test of ACC-004 with `engine=icap` and an unreachable ICAP server, for both `fail-mode` values.
+- [ ] Task 140.155: Canary tests of ACC-020 against the fake server, and the check against the real stack with clamd stopped before c-icap starts.
 - [ ] Task 140.160: Run the whole suite again and check ACC-002, ACC-009 (`ProductionClasspathTest`, `mvn dependency:tree`) and ACC-013 after Phase 130.
 
 #### Phase 150: Documentation and PR
@@ -228,7 +232,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 
 ### Current Status
 
-**As of 2026-12-04**: Planned and refined twice on 2026-12-04 (test strategy, then findings checked against the c-icap, c-icap-modules and ClamAV source and a real ClamAV scan). Announced upstream in republique-et-canton-de-geneve/ge-televerse-back#1; fork tracking in dfch/ge-televerse-back#3. No code written.
+**As of 2026-12-04**: Planned and refined twice on 2026-12-04 (test strategy, then findings checked against the c-icap, c-icap-modules and ClamAV source and a real ClamAV scan); canary probe decided (REQ-017). Announced upstream in republique-et-canton-de-geneve/ge-televerse-back#1; fork tracking in dfch/ge-televerse-back#3. No code written.
 
 ### Blockers
 
@@ -237,6 +241,10 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 ### Updates
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-04 10:15:33.000Z - Canary probe added
+
+The user decided Task 100.150: every probe of the ICAP engine also scans EICAR and expects an infected verdict (REQ-017, ACC-020, Tasks 130.140 and 140.155). A clean canary verdict makes the service unavailable, so `fail-mode` applies instead of every upload passing as clean.
 
 #### 2026-12-04 09:25:00.000Z - Second refinement applied
 
@@ -273,6 +281,10 @@ Plan drafted from the analysis of `AntivirusService`, `AntivirusProperties`, `Up
 ### Decisions Made
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-04 10:15:33.000Z - Canary scan in every ICAP probe
+
+The user chose to scan EICAR in every startup probe and re-probe of each pod (one scan per pod per `probe-interval`). An `OPTIONS` answer cannot show that c-icap has a working engine, and c-icap without engine lets every file through as clean. The cost is one small scan per pod per interval and one infection log line on the ICAP server each time. A clean canary verdict makes upload scans technical failures, so `fail-mode` decides.
 
 #### 2026-12-04 09:25:00.000Z - c-icap next to clamd, start order part of the contract
 
