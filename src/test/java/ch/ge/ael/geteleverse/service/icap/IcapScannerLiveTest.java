@@ -8,6 +8,7 @@ import ch.ge.ael.geteleverse.testutil.IcapTestEndpoint;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.util.unit.DataSize;
+import reactor.test.StepVerifier;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -71,6 +72,9 @@ class IcapScannerLiveTest {
     @Test
     void probe_readsOptions_andTheCanaryIsDetected() {
         assertThat(scanner.options()).isNull();
+        // Avant le premier canari infecté, aucun scan ne part (REQ-017).
+        StepVerifier.create(scanner.scan(eicar(), "f.bin"))
+                .expectError(IcapProtocolException.class).verify(Duration.ofSeconds(10));
 
         assertThat(scanner.probe().block(Duration.ofSeconds(10))).isEqualTo(ProbeResult.UP);
 
@@ -78,14 +82,7 @@ class IcapScannerLiveTest {
         assertThat(scanner.options().istag()).startsWith("\"CI0001-");
         assertThat(scanner.options().optionsTtl()).isEqualTo(3600);
         // Le probe n'est réussi que parce que le canari EICAR revient infecté (REQ-017).
-        assertThat(scanner.notScanning()).isFalse();
-    }
-
-    @Test
-    void withoutPreview_beforeTheFirstProbe() {
-        assertThat(scan(clean(10_000))).isEqualTo(ScanVerdict.Clean.INSTANCE);
-        assertInfected(scan(eicar()), "Eicar-Test-Signature");
-        assertInfected(scan(withMarkerAtTheEnd(clean(10_000))), MARKER_SIGNATURE);
+        assertThat(scanner.verified()).isTrue();
     }
 
     @Test

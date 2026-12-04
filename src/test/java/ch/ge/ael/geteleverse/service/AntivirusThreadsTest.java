@@ -61,9 +61,13 @@ class AntivirusThreadsTest {
     @Test
     void icap_scan_completesFromANonBlockingThread_onNonBlockingThreadsOnly() {
         try (var server = FakeIcapServer.start()) {
+            // Probe réussi d'abord : avant un canari infecté, aucun scan ne part (REQ-017).
+            server.enqueue(Script.options(recorded("options").get(0)));
+            server.enqueue(Script.script().replyAndClose(lastChunk(1), recorded("infected-ieof").get(1)));
             server.enqueue(Script.script().replyAndClose(lastChunk(1), recorded("clean-ieof").get(1)));
             var scanner = new IcapScanner(props(), new IcapProperties("127.0.0.1", server.port(), null, false, null, null),
                     new CIcapClamavProfile(), null, new IcapScanner.Limits(null, 8, Duration.ofSeconds(30)));
+            assertThat(scanner.probe().block(Duration.ofSeconds(5))).isEqualTo(ProbeResult.UP);
             Set<String> threads = ConcurrentHashMap.newKeySet();
 
             StepVerifier.create(scanner.scan("x".getBytes(), "f.pdf")

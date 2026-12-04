@@ -139,6 +139,32 @@ class IcapCanaryTest {
         StepVerifier.create(service.scan("doc".getBytes(), "f.pdf")).verifyComplete();
     }
 
+    // REQ-017 : un serveur jamais vérifié ne rend pas de verdict propre.
+
+    @Test
+    void startupCanaryWithoutVerdict_refusesUploads_untilAnInfectedCanary() {
+        var registry = new SimpleMeterRegistry();
+        // Démarrage : l'OPTIONS répond, le canari tombe en panne technique.
+        probeWithCanary(SERVER_ERROR);
+        var service = service(FailMode.CLOSED, registry);
+        assertThat(service.isAvailable()).isFalse();
+        assertThat(scanner.verified()).isFalse();
+        assertThat(scanner.notScanning()).isFalse();
+
+        int before = server.connections().size();
+        StepVerifier.create(service.scan("doc".getBytes(), "f.pdf"))
+                .expectError(AntivirusUnavailableException.class).verify(Duration.ofSeconds(5));
+        assertThat(server.connections()).hasSize(before);
+        assertThat(lines(Level.ERROR)).contains("Antivirus scan failed filename=f.pdf error=the ICAP server is not "
+                + "verified yet (no infected EICAR canary since startup)");
+
+        probeWithCanary(INFECTED);
+        service.reprobeAvailability();
+        assertThat(service.isAvailable()).isTrue();
+        server.enqueue(Script.script().replyAndClose(lastChunk(1), CLEAN_204));
+        StepVerifier.create(service.scan("doc".getBytes(), "f.pdf")).verifyComplete();
+    }
+
     // REQ-017 : une panne technique du canari fait échouer le probe sans changer l'état « ne scanne pas ».
 
     @Test

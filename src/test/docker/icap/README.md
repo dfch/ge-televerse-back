@@ -44,7 +44,10 @@ seulement pour cette pile.
   `PING` (`depends_on: condition: service_healthy`). Un c-icap démarré sans
   clamd joignable répond `204` (propre) à tout, même à EICAR, et ce jusqu'à son
   redémarrage, alors qu'il répond normalement à `OPTIONS`. Vérifié sur cette
-  pile. Si clamd tombe *après* le démarrage de c-icap, c-icap répond
+  pile. La sonde canari de l'application ne le voit qu'à son probe suivant :
+  entre-temps, au plus `app.antivirus.probe-interval` (30 s par défaut), les
+  uploads passent sans être scannés. Cet ordre de démarrage est donc la vraie
+  protection, pas le canari. Si clamd tombe *après* le démarrage de c-icap, c-icap répond
   `500 Server error` et reprend seul quand clamd revient.
 - **Socket partagé.** `clamd_mod` n'utilise jamais INSTREAM : il passe à clamd
   le descripteur du fichier temporaire de c-icap (`zFILDES`) sur un socket Unix.

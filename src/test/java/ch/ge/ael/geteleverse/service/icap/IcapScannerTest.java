@@ -24,7 +24,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.util.unit.DataSize;
 import reactor.test.StepVerifier;
 
-import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -52,6 +51,10 @@ class IcapScannerTest {
     private static final byte[] INFECTED = recorded("infected-ieof").get(1);
     private static final byte[] SERVER_ERROR = recorded("engine-down-ieof").get(1);
     private static final String MARKER_SIGNATURE = "Televerse.Test.IcapMarker.UNOFFICIAL";
+    // OPTIONS sans Preview : après le probe de vérification, un scan envoie le fichier entier.
+    private static final byte[] OPTIONS_NO_PREVIEW =
+            new String(OPTIONS, StandardCharsets.ISO_8859_1).replace("Preview: 1024\r\n", "")
+                    .getBytes(StandardCharsets.ISO_8859_1);
 
     private FakeIcapServer server;
     private ListAppender<ILoggingEvent> logs;
@@ -87,6 +90,22 @@ class IcapScannerTest {
 
     private IcapScanner scanner() {
         return scanner("127.0.0.1", server.port(), null);
+    }
+
+    /**
+     * Le scanner refuse tout scan avant un canari infecté (REQ-017) : un probe
+     * réussi le vérifie. Ses scripts passent devant ceux déjà en file, et son
+     * OPTIONS n'annonce pas de Preview.
+     */
+    private static IcapScanner verified(FakeIcapServer on, IcapScanner scanner) {
+        on.enqueueFirst(Script.script().replyAndClose(lastChunk(1), INFECTED));
+        on.enqueueFirst(Script.options(OPTIONS_NO_PREVIEW));
+        assertThat(scanner.probe().block(Duration.ofSeconds(5))).isEqualTo(ProbeResult.UP);
+        return scanner;
+    }
+
+    private IcapScanner verifiedScanner() {
+        return verified(server, scanner());
     }
 
     private static byte[] ascii(String s) {
@@ -157,14 +176,14 @@ class IcapScannerTest {
     @Test
     void clean200_encapsulated200_completeBody() {
         server.enqueue(Script.script().replyAndClose(lastChunk(1), ascii(twoHundred("", 200, "5\r\nhello\r\n0\r\n\r\n"))));
-        assertThat(scan(scanner(), content(100))).isEqualTo(ScanVerdict.Clean.INSTANCE);
+        assertThat(scan(verifiedScanner(), content(100))).isEqualTo(ScanVerdict.Clean.INSTANCE);
     }
 
     @Test
     void infected_recorded_namesTheSignature_andCarriesTheIstag() {
         server.enqueue(Script.script().replyAndClose(lastChunk(1), INFECTED));
 
-        assertThat(scan(scanner(), content(100))).isInstanceOfSatisfying(ScanVerdict.Infected.class, v -> {
+        assertThat(scan(verifiedScanner(), content(100))).isInstanceOfSatisfying(ScanVerdict.Infected.class, v -> {
             assertThat(v.signatures()).containsExactly(MARKER_SIGNATURE);
             assertThat(v.istag()).startsWith("\"CI0001-");
         });
@@ -175,27 +194,27 @@ class IcapScannerTest {
         server.enqueue(Script.script().replyAndClose(lastChunk(1), ascii(twoHundred(
                 "X-Violations-Found: 2\r\n\t-\r\n\tSig.One\r\n\t0\r\n\t0\r\n\t-\r\n\tSig.Two\r\n\t0\r\n\t0\r\n",
                 403, "0\r\n\r\n"))));
-        assertThat(((ScanVerdict.Infected) scan(scanner(), content(10))).signatures()).containsExactly("Sig.One", "Sig.Two");
+        assertThat(((ScanVerdict.Infected) scan(verifiedScanner(), content(10))).signatures()).containsExactly("Sig.One", "Sig.Two");
     }
 
     @Test
     void infected_encapsulated403_withoutHeader_isUnknown() {
         server.enqueue(Script.script().replyAndClose(lastChunk(1), ascii(twoHundred("", 403, "0\r\n\r\n"))));
-        assertThat(((ScanVerdict.Infected) scan(scanner(), content(10))).signatures()).containsExactly("UNKNOWN");
+        assertThat(((ScanVerdict.Infected) scan(verifiedScanner(), content(10))).signatures()).containsExactly("UNKNOWN");
     }
 
     @Test
     void infected_unparsableHeader_isUnknown() {
         server.enqueue(Script.script().replyAndClose(lastChunk(1),
                 ascii(twoHundred("X-Infection-Found: ???\r\n", 200, "0\r\n\r\n"))));
-        assertThat(((ScanVerdict.Infected) scan(scanner(), content(10))).signatures()).containsExactly("UNKNOWN");
+        assertThat(((ScanVerdict.Infected) scan(verifiedScanner(), content(10))).signatures()).containsExactly("UNKNOWN");
     }
 
     @Test
     void truncatedBody_isATechnicalFailure() {
         // Le serveur ferme au milieu du corps : forme d'un envoi partiel interrompu.
         server.enqueue(Script.script().replyAndClose(lastChunk(1), ascii(twoHundred("", 200, "5\r\nhel"))));
-        StepVerifier.create(scanner().scan(content(10), "f.pdf"))
+        StepVerifier.create(verifiedScanner().scan(content(10), "f.pdf"))
                 .expectErrorSatisfies(e -> assertThat(e).isInstanceOf(IcapProtocolException.class).hasMessageContaining("truncated"))
                 .verify(Duration.ofSeconds(5));
     }
@@ -204,7 +223,7 @@ class IcapScannerTest {
     void earlyFinalResponse_duringTheUpload_isUsed() {
         // Sans preview, 8 Mo : le serveur répond dès les en-têtes, pendant l'envoi.
         server.enqueue(Script.script().reply(headers(), INFECTED));
-        assertThat(((ScanVerdict.Infected) scan(scanner(), content(8 * 1024 * 1024))).signatures())
+        assertThat(((ScanVerdict.Infected) scan(verifiedScanner(), content(8 * 1024 * 1024))).signatures())
                 .containsExactly(MARKER_SIGNATURE);
         // Le client ferme dès la réponse finale, sans finir l'envoi.
     }
@@ -214,7 +233,7 @@ class IcapScannerTest {
         // Le serveur répond puis ferme avec des données non lues : TCP peut envoyer un reset
         // qui efface la réponse côté client. Infecté ou panne technique, jamais propre.
         server.enqueue(Script.script().replyAndClose(headers(), INFECTED));
-        Object outcome = scanner().scan(content(8 * 1024 * 1024), "f.pdf")
+        Object outcome = verifiedScanner().scan(content(8 * 1024 * 1024), "f.pdf")
                 .map(Object.class::cast)
                 .onErrorResume(e -> reactor.core.publisher.Mono.just(e))
                 .block(Duration.ofSeconds(10));
@@ -240,7 +259,7 @@ class IcapScannerTest {
     @Test
     void serverError_recorded500_isATechnicalFailure() {
         server.enqueue(Script.script().replyAndClose(lastChunk(1), SERVER_ERROR));
-        StepVerifier.create(scanner().scan(content(10), "f.pdf"))
+        StepVerifier.create(verifiedScanner().scan(content(10), "f.pdf"))
                 .expectErrorSatisfies(e -> assertThat(e).hasMessageContaining("ICAP status 500"))
                 .verify(Duration.ofSeconds(5));
     }
@@ -248,7 +267,7 @@ class IcapScannerTest {
     @Test
     void malformedStatusLine_isATechnicalFailure() {
         server.enqueue(Script.script().replyAndClose(lastChunk(1), ascii("HTTP/1.1 204 No Content\r\n\r\n")));
-        StepVerifier.create(scanner().scan(content(10), "f.pdf"))
+        StepVerifier.create(verifiedScanner().scan(content(10), "f.pdf"))
                 .expectError(IcapProtocolException.class).verify(Duration.ofSeconds(5));
     }
 
@@ -256,7 +275,7 @@ class IcapScannerTest {
     void oversizedHeaders_areATechnicalFailure() {
         server.enqueue(Script.script().replyAndClose(lastChunk(1),
                 ascii("ICAP/1.0 204 No Content\r\nX-Big: " + "a".repeat(20_000) + "\r\n\r\n")));
-        StepVerifier.create(scanner().scan(content(10), "f.pdf"))
+        StepVerifier.create(verifiedScanner().scan(content(10), "f.pdf"))
                 .expectErrorSatisfies(e -> assertThat(e).hasMessageContaining("larger than"))
                 .verify(Duration.ofSeconds(5));
     }
@@ -264,20 +283,22 @@ class IcapScannerTest {
     @Test
     void closedWithoutResponse_isATechnicalFailure() {
         server.enqueue(Script.script().closeWhen(lastChunk(1)));
-        StepVerifier.create(scanner().scan(content(10), "f.pdf"))
+        StepVerifier.create(verifiedScanner().scan(content(10), "f.pdf"))
                 .expectErrorSatisfies(e -> assertThat(e).hasMessageContaining("without an ICAP response"))
                 .verify(Duration.ofSeconds(5));
     }
 
     @Test
-    void connectionRefused_scanFails_andProbeIsDown() throws Exception {
-        int closedPort;
-        try (var s = new ServerSocket(0)) {
-            closedPort = s.getLocalPort();
+    void connectionRefused_scanFails_andProbeIsDown() {
+        // Serveur vérifié, puis arrêté : son port refuse la connexion.
+        IcapScanner scanner;
+        try (var gone = FakeIcapServer.start()) {
+            scanner = verified(gone, scanner("127.0.0.1", gone.port(), null));
         }
-        var scanner = scanner("127.0.0.1", closedPort, null);
 
-        StepVerifier.create(scanner.scan(content(10), "f.pdf")).expectError().verify(Duration.ofSeconds(5));
+        StepVerifier.create(scanner.scan(content(10), "f.pdf"))
+                .expectErrorSatisfies(e -> assertThat(e).hasMessageContaining("Connection refused"))
+                .verify(Duration.ofSeconds(5));
         assertThat(scanner.probe().block(Duration.ofSeconds(5))).isEqualTo(ProbeResult.DOWN);
         assertThat(lines(Level.WARN)).anySatisfy(l -> assertThat(l).startsWith("Antivirus unreachable host=127.0.0.1"));
     }
@@ -288,15 +309,17 @@ class IcapScannerTest {
         var props = antivirus(FailMode.CLOSED, Duration.ofMillis(300));
         var scanner = new IcapScanner(props, new IcapProperties("127.0.0.1", server.port(), null, false, null, null),
                 new CIcapClamavProfile(), null, new IcapScanner.Limits(null, 8, Duration.ofSeconds(30)));
-        server.enqueue(Script.script());   // probe de démarrage du service : muet aussi
+        // Probe de démarrage du service réussi (OPTIONS, canari infecté), puis un scan sans réponse.
+        server.enqueue(Script.options(OPTIONS_NO_PREVIEW));
+        server.enqueue(Script.script().replyAndClose(lastChunk(1), INFECTED));
         server.enqueue(Script.script());
         var service = new AntivirusService(props, new SimpleMeterRegistry(), scanner);
 
         StepVerifier.create(service.scan(content(10), "f.pdf"))
                 .expectError(AntivirusUnavailableException.class).verify(Duration.ofSeconds(5));
 
-        assertThat(server.connections()).hasSize(2);
-        assertThat(server.connections().get(1).awaitClosed(Duration.ofSeconds(5))).isTrue();
+        assertThat(server.connections()).hasSize(3);
+        assertThat(server.connections().get(2).awaitClosed(Duration.ofSeconds(5))).isTrue();
     }
 
     @Test
@@ -335,12 +358,13 @@ class IcapScannerTest {
     void scan_subscribedTwice_sendsTheSameRequestTwice() {
         server.enqueue(Script.script().replyAndClose(lastChunk(1), NO_CONTENT));
         server.enqueue(Script.script().replyAndClose(lastChunk(1), NO_CONTENT));
-        var scan = scanner().scan(content(100), "f.pdf");
+        var scan = verifiedScanner().scan(content(100), "f.pdf");
 
         assertThat(scan.block(Duration.ofSeconds(5))).isEqualTo(ScanVerdict.Clean.INSTANCE);
         assertThat(scan.block(Duration.ofSeconds(5))).isEqualTo(ScanVerdict.Clean.INSTANCE);
-        assertThat(server.connections()).hasSize(2);
-        assertThat(server.connections().get(1).received()).isEqualTo(server.connections().get(0).received());
+        // Connexions 0 et 1 : le probe de vérification.
+        assertThat(server.connections()).hasSize(4);
+        assertThat(server.connections().get(3).received()).isEqualTo(server.connections().get(2).received());
     }
 
     // --- ACC-005 : le nom de fichier n'atteint pas le serveur.
@@ -349,9 +373,9 @@ class IcapScannerTest {
     void filename_neverReachesTheServer() {
         server.enqueue(Script.script().replyAndClose(lastChunk(1), NO_CONTENT));
 
-        scanner().scan(content(10), "evil\r\nX-Injected: 1 é ü.pdf").block(Duration.ofSeconds(5));
+        verifiedScanner().scan(content(10), "evil\r\nX-Injected: 1 é ü.pdf").block(Duration.ofSeconds(5));
 
-        var request = server.connections().getFirst().received();
+        var request = server.connections().getLast().received();
         var text = new String(request, StandardCharsets.ISO_8859_1);
         assertThat(text).doesNotContain("evil", "X-Injected", ".pdf");
         for (byte b : request) {
@@ -391,7 +415,8 @@ class IcapScannerTest {
         var identity = TestCertificates.generate(dir, "localhost", "dns:localhost,ip:127.0.0.1");
         try (var tls = FakeIcapServer.startTls(identity.serverContext())) {
             tls.enqueue(Script.script().replyAndClose(lastChunk(1), NO_CONTENT));
-            var scanner = scanner("localhost", tls.port(), IcapScanner.sslContext(TestCertificates.trusting(identity.certificate())));
+            var scanner = verified(tls,
+                    scanner("localhost", tls.port(), IcapScanner.sslContext(TestCertificates.trusting(identity.certificate()))));
 
             assertThat(scan(scanner, content(10))).isEqualTo(ScanVerdict.Clean.INSTANCE);
         }
@@ -402,12 +427,9 @@ class IcapScannerTest {
         var identity = TestCertificates.generate(dir, "localhost", "dns:localhost,ip:127.0.0.1");
         var other = TestCertificates.generate(dir, "other", "dns:localhost");
         try (var tls = FakeIcapServer.startTls(identity.serverContext())) {
-            tls.enqueue(Script.script().replyAndClose(lastChunk(1), NO_CONTENT));
             var scanner = scanner("localhost", tls.port(), IcapScanner.sslContext(TestCertificates.trusting(other.certificate())));
 
-            StepVerifier.create(scanner.scan(content(10), "f.pdf"))
-                    .expectErrorSatisfies(e -> assertThat(chain(e)).contains("unable to find valid certification path"))
-                    .verify(Duration.ofSeconds(5));
+            assertTlsProbeFailure(scanner, "unable to find valid certification path");
         }
     }
 
@@ -416,22 +438,21 @@ class IcapScannerTest {
         // Certificat de confiance, mais émis pour un autre nom que celui du serveur configuré.
         var identity = TestCertificates.generate(dir, "elsewhere", "dns:other.test");
         try (var tls = FakeIcapServer.startTls(identity.serverContext())) {
-            tls.enqueue(Script.script().replyAndClose(lastChunk(1), NO_CONTENT));
             var scanner = scanner("localhost", tls.port(), IcapScanner.sslContext(TestCertificates.trusting(identity.certificate())));
 
-            StepVerifier.create(scanner.scan(content(10), "f.pdf"))
-                    .expectErrorSatisfies(e -> assertThat(chain(e)).contains("No subject alternative DNS name matching localhost"))
-                    .verify(Duration.ofSeconds(5));
+            assertTlsProbeFailure(scanner, "No subject alternative DNS name matching localhost");
         }
     }
 
-    /** Messages de toute la chaîne des causes, pour vérifier la raison d'un échec TLS. */
-    private static String chain(Throwable e) {
-        var sb = new StringBuilder();
-        for (var t = e; t != null; t = t.getCause()) {
-            sb.append(t.getClass().getSimpleName()).append(": ").append(t.getMessage()).append(" | ");
-        }
-        return sb.toString();
+    /**
+     * Échec TLS : le probe est en échec et journalise la raison, et le serveur
+     * reste non vérifié, donc aucun scan ne part.
+     */
+    private void assertTlsProbeFailure(IcapScanner scanner, String reason) {
+        assertThat(scanner.probe().block(Duration.ofSeconds(5))).isEqualTo(ProbeResult.DOWN);
+        assertThat(lines(Level.WARN)).anySatisfy(l -> assertThat(l)
+                .startsWith("Antivirus unreachable host=localhost").contains(reason));
+        assertThat(scanner.verified()).isFalse();
     }
 
     // --- ACC-012 : une connexion neuve par requête.
@@ -477,15 +498,16 @@ class IcapScannerTest {
                 "ICAP server Options-TTL=10s is shorter than app.antivirus.probe-interval=PT30S");
     }
 
-    // --- ACC-019 : preview seulement après un probe réussi.
+    // --- REQ-017 et ACC-019 : aucun scan avant un canari infecté, puis le Preview annoncé.
 
     @Test
-    void beforeTheFirstProbe_noPreview_butAllow204_thenTheAnnouncedPreview() {
+    void beforeTheFirstInfectedCanary_scansAreRefusedWithoutAConnection_thenTheAnnouncedPreview() {
         var scanner = scanner();
-        server.enqueue(Script.script().replyAndClose(lastChunk(1), NO_CONTENT));
-        scan(scanner, content(100));
-        var before = server.connections().getLast().receivedText();
-        assertThat(before).contains("Allow: 204\r\n").doesNotContain("Preview:");
+        StepVerifier.create(scanner.scan(content(100), "f.pdf"))
+                .expectErrorSatisfies(e -> assertThat(e).isInstanceOf(IcapProtocolException.class)
+                        .hasMessage("the ICAP server is not verified yet (no infected EICAR canary since startup)"))
+                .verify(Duration.ofSeconds(5));
+        assertThat(server.connections()).isEmpty();
 
         var options = new String(OPTIONS, StandardCharsets.ISO_8859_1).replace("Preview: 1024", "Preview: 10");
         enqueueProbe(ascii(options));

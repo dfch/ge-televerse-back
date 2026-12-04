@@ -15,7 +15,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -39,7 +39,7 @@ import java.util.function.Predicate;
 public final class FakeIcapServer implements AutoCloseable {
 
     private final DisposableServer server;
-    private final ConcurrentLinkedQueue<Script> scripts = new ConcurrentLinkedQueue<>();
+    private final ConcurrentLinkedDeque<Script> scripts = new ConcurrentLinkedDeque<>();
     private final List<Connection> connections = new CopyOnWriteArrayList<>();
 
     private FakeIcapServer(SslContext sslContext) {
@@ -65,6 +65,12 @@ public final class FakeIcapServer implements AutoCloseable {
     /** Ajoute le script de la prochaine connexion. */
     public FakeIcapServer enqueue(Script script) {
         scripts.add(script);
+        return this;
+    }
+
+    /** Place le script en tête de file : servi avant ceux déjà en file. */
+    public FakeIcapServer enqueueFirst(Script script) {
+        scripts.addFirst(script);
         return this;
     }
 

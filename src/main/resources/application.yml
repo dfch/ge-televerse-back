@@ -288,7 +288,9 @@ app:
     # Une infection avérée reste bloquée indépendamment du fail-mode.
     fail-mode: closed
     # Période du re-probe entre deux uploads. Alimente la gauge
-    # televerse.av.available — alerte si =0 pendant > 1 min.
+    # televerse.av.available — alerte si =0 pendant > 1 min. Moteur icap : c'est
+    # aussi la durée maximale pendant laquelle un c-icap redémarré sans moteur
+    # rend des verdicts propres avant que la sonde canari ne le voie.
     probe-interval: PT30S
   rate-limit:
     session-create:

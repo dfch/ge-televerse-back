@@ -44,10 +44,14 @@ import java.util.concurrent.atomic.AtomicReference;
  *   <li><b>Sonde canari</b> (REQ-017) : après un {@code OPTIONS} réussi, le probe
  *       scanne la chaîne EICAR et n'est réussi que si le verdict est infecté. Un
  *       {@code OPTIONS} ne prouve que le service répond : un c-icap démarré sans
- *       moteur répond, et laisse tout passer en {@code 204}. Sur un verdict propre,
- *       les scans d'upload deviennent des pannes techniques (le fail-mode décide)
- *       jusqu'au prochain canari infecté. Le canari ne passe pas par
- *       {@code AntivirusService} : ni métrique de scan, ni log de malware.</li>
+ *       moteur répond, et laisse tout passer en {@code 204}. Tant qu'aucun canari
+ *       n'est revenu infecté depuis le démarrage, et après un canari propre, les
+ *       scans d'upload sont des pannes techniques (le fail-mode décide) : un
+ *       serveur jamais vérifié ne rend pas de verdict propre. Limite : un c-icap
+ *       qui redémarre sans moteur entre deux probes rend des verdicts propres
+ *       jusqu'au probe suivant, au plus {@code app.antivirus.probe-interval}. Le
+ *       canari ne passe pas par {@code AntivirusService} : ni métrique de scan,
+ *       ni log de malware.</li>
  * </ul>
  * <p>Tout reste non bloquant : aucun appel de cette classe n'attend sur la
  * boucle d'événements.</p>
@@ -62,8 +66,17 @@ public final class IcapScanner implements MalwareScanner {
     private final TcpClient client;
     private final Limits limits;
     private final AtomicReference<IcapOptions> options = new AtomicReference<>();
-    /** Dernier canari propre : le serveur laisse passer sans scanner. */
-    private volatile boolean notScanning;
+    private volatile CanaryState canaryState = CanaryState.UNVERIFIED;
+
+    /** Ce que la sonde canari sait du serveur (REQ-017). */
+    private enum CanaryState {
+        /** Aucun canari infecté depuis le démarrage : rien ne prouve que le serveur scanne. */
+        UNVERIFIED,
+        /** Dernier canari infecté : le serveur scanne. */
+        SCANNING,
+        /** Dernier canari propre : le serveur laisse passer sans scanner. */
+        NOT_SCANNING
+    }
 
     /**
      * Valeurs de l'application auxquelles les en-têtes {@code OPTIONS} sont comparés.
@@ -120,10 +133,13 @@ public final class IcapScanner implements MalwareScanner {
     @Override
     public Mono<ScanVerdict> scan(byte[] bytes, String filename) {
         // État du canari lu à l'abonnement, pas à l'assemblage du Mono.
-        return Mono.defer(() -> notScanning
-                ? Mono.error(new IcapProtocolException(
-                        "the ICAP server lets files through without scanning (EICAR canary found clean)"))
-                : respmod(bytes, filename));
+        return Mono.defer(() -> switch (canaryState) {
+            case SCANNING -> respmod(bytes, filename);
+            case UNVERIFIED -> Mono.<ScanVerdict>error(new IcapProtocolException(
+                    "the ICAP server is not verified yet (no infected EICAR canary since startup)"));
+            case NOT_SCANNING -> Mono.<ScanVerdict>error(new IcapProtocolException(
+                    "the ICAP server lets files through without scanning (EICAR canary found clean)"));
+        });
     }
 
     /**
@@ -206,21 +222,21 @@ public final class IcapScanner implements MalwareScanner {
      * Scanne EICAR, borné par {@code app.antivirus.timeout}. Infecté : le serveur
      * scanne. Propre : il laisse passer sans scanner, et les uploads sont refusés
      * comme une panne jusqu'au prochain canari infecté. Panne technique : probe
-     * en échec, sans changer cet état.
+     * en échec, sans changer cet état (un serveur jamais vérifié le reste).
      */
     private Mono<ProbeResult> canary() {
         return respmod(EicarCanary.bytes(), "eicar-canary")
                 .timeout(antivirus.timeout())
                 .map(verdict -> {
                     if (verdict instanceof ScanVerdict.Infected) {
-                        if (notScanning) {
+                        if (canaryState == CanaryState.NOT_SCANNING) {
                             log.info("Antivirus canary detected again host={} port={} — uploads are scanned again",
                                     icap.host(), icap.port());
                         }
-                        notScanning = false;
+                        canaryState = CanaryState.SCANNING;
                         return ProbeResult.UP;
                     }
-                    notScanning = true;
+                    canaryState = CanaryState.NOT_SCANNING;
                     log.error("Antivirus canary found clean host={} port={} — the ICAP server lets files through "
                             + "without scanning (engine missing?); uploads are refused as unavailable", icap.host(), icap.port());
                     return ProbeResult.DOWN;
@@ -266,7 +282,12 @@ public final class IcapScanner implements MalwareScanner {
 
     /** {@code true} si le dernier canari a été vu propre. */
     public boolean notScanning() {
-        return notScanning;
+        return canaryState == CanaryState.NOT_SCANNING;
+    }
+
+    /** {@code true} si le dernier canari est revenu infecté : les scans d'upload partent. */
+    public boolean verified() {
+        return canaryState == CanaryState.SCANNING;
     }
 
     /**

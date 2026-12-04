@@ -2,6 +2,7 @@ package ch.ge.ael.geteleverse.config;
 
 import ch.ge.ael.geteleverse.service.ClamdScanner;
 import ch.ge.ael.geteleverse.service.MalwareScanner;
+import ch.ge.ael.geteleverse.service.ProbeResult;
 import ch.ge.ael.geteleverse.service.ScanVerdict;
 import ch.ge.ael.geteleverse.service.icap.IcapScanner;
 import ch.ge.ael.geteleverse.testutil.FakeIcapServer;
@@ -108,6 +109,8 @@ class AntivirusConfigurationTest {
         var bundles = new DefaultSslBundleRegistry();
         bundles.registerBundle("icap-trust", TestCertificates.trusting(identity.certificate()));
         try (var tls = FakeIcapServer.startTls(identity.serverContext())) {
+            tls.enqueue(Script.options(recorded("options").get(0)));
+            tls.enqueue(Script.script().replyAndClose(lastChunk(1), recorded("infected-ieof").get(1)));
             tls.enqueue(Script.script().replyAndClose(lastChunk(1), recorded("clean-ieof").get(1)));
             runner.withBean(SslBundles.class, () -> bundles)
                     .withPropertyValues("app.antivirus.enabled=true", "app.antivirus.engine=icap",
@@ -115,9 +118,11 @@ class AntivirusConfigurationTest {
                             "app.antivirus.icap.tls=true", "app.antivirus.icap.ssl-bundle=icap-trust")
                     .run(ctx -> {
                         assertThat(ctx).hasNotFailed();
-                        // Le scan passe en TLS : le certificat n'est connu que du bundle nommé.
-                        assertThat(ctx.getBean(MalwareScanner.class).scan("x".getBytes(), "f.pdf")
-                                .block(Duration.ofSeconds(5))).isEqualTo(ScanVerdict.Clean.INSTANCE);
+                        // Probe et scan passent en TLS : le certificat n'est connu que du bundle nommé.
+                        var scanner = ctx.getBean(MalwareScanner.class);
+                        assertThat(scanner.probe().block(Duration.ofSeconds(5))).isEqualTo(ProbeResult.UP);
+                        assertThat(scanner.scan("x".getBytes(), "f.pdf").block(Duration.ofSeconds(5)))
+                                .isEqualTo(ScanVerdict.Clean.INSTANCE);
                     });
         }
     }

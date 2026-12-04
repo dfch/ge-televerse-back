@@ -24,7 +24,8 @@ d'intégration et n'est jamais commitée dans le POM.
   `ANTIVIRUS_ICAP_SERVICE`, `ANTIVIRUS_ICAP_TLS`. Client non bloquant, sans
   dépendance ajoutée, TLS en option. Chaque probe scanne aussi la chaîne EICAR :
   un serveur ICAP qui laisse passer sans scanner (c-icap démarré sans moteur) rend
-  l'antivirus indisponible au lieu de valider chaque upload. Mêmes codes d'erreur, même API, mêmes métriques.
+  l'antivirus indisponible au lieu de valider chaque upload, et aucun upload n'est
+  scanné avant un premier canari infecté. Mêmes codes d'erreur, même API, mêmes métriques.
   Le serveur ICAP doit respecter un contrat de configuration (README, section
   Antivirus) ; une pile de test c-icap + ClamAV le décrit dans
   `src/test/docker/icap/`.

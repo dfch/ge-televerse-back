@@ -186,7 +186,10 @@ un rapport et à éviter les doublons sur des comportements volontaires.
   (INSTREAM) ou par un serveur ICAP selon `app.antivirus.engine`. En production le
   `fail-mode` est `closed` : un antivirus injoignable, ou un serveur ICAP dont la
   sonde canari montre qu'il ne scanne pas, fait échouer le téléversement plutôt que
-  de stocker un fichier non scanné.
+  de stocker un fichier non scanné. Limite connue : un serveur ICAP qui redémarre
+  sans moteur n'est vu qu'au probe suivant, au plus `app.antivirus.probe-interval`
+  (30 s par défaut) plus tard ; le contrat de démarrage du serveur évite ce cas
+  (README, section Antivirus).
 - **Contrôle du type de fichier.** Le routage PDF/image se fait sur les *magic bytes*
   du contenu, pas sur le `Content-Type` déclaré par le client, et une liste blanche
   de formats est appliquée.

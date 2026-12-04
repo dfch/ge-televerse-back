@@ -27,7 +27,8 @@ integration chain and is never committed in the POM.
   `ANTIVIRUS_ICAP_SERVICE`, `ANTIVIRUS_ICAP_TLS`. Non-blocking client, no added
   dependency, optional TLS. Each probe also scans the EICAR string: an ICAP server
   that lets files through without scanning (c-icap started without engine) makes
-  the antivirus unavailable instead of passing every upload. Same error codes, same API, same metrics. The
+  the antivirus unavailable instead of passing every upload, and no upload is
+  scanned before a first infected canary. Same error codes, same API, same metrics. The
   ICAP server must follow a configuration contract (README, Antivirus section); a
   c-icap + ClamAV test stack describes it in `src/test/docker/icap/`.
 - Error logged at startup when `app.antivirus.max-stream-size` is below
