@@ -4,7 +4,7 @@ created: '2026-12-03T14:24:22.242+01:00'
 id: feat-2-docs-en
 status: planning
 type: feat
-updated: '2026-12-04T08:03:44.000+01:00'
+updated: '2026-12-04T08:18:42.000+01:00'
 version: 1.4.0
 ---
 
@@ -34,7 +34,7 @@ GitHub issue: dfch/ge-televerse-back#2. For now, the translations live in the fo
 ### Acceptance Criteria
 
 - [ ] ACC-001: Every file in Scope has its `.en.md` counterpart, starting with the source comment, H1 and language line of REQ-004, and `git merge-base --is-ancestor <sha> upstream/opensource` succeeds for each source comment.
-- [ ] ACC-002: `lychee --offline --include-fragments` over the English files reports no broken link or anchor, and `grep` finds no link from an English file to a French file in Scope (REQ-005).
+- [ ] ACC-002: `lychee --offline --include-fragments` over the English files reports no broken link or anchor other than the `https://…` of the quoted log message (README.md:600 in French), which lychee cannot parse, and `grep` finds no link from an English file to a French file in Scope (REQ-005).
 - [ ] ACC-003: The Mermaid diagram of `README.en.md` renders on GitHub with the same flow numbers as the French one, and the text cites the same step for each number.
 - [ ] ACC-004: A side-by-side review of each pair finds the same headings, tables and code blocks, and the same inline code values (REQ-002, REQ-003).
 - [ ] ACC-005: `charte_open_source.en.md` has the notice of REQ-006.
@@ -115,9 +115,9 @@ In each case the heading `README.md:125`, its anchor `#antivirus-clamav` (linked
 
 #### Phase 100: Preparation
 
-- [ ] Task 100.110: Start the glossary, with the list of anchors used in links (grep over the files in Scope).
-- [ ] Task 100.140: Install lychee and mermaid-cli. Check once that lychee builds heading fragments like GitHub for accents, a double dash and `&` (`#où-vit-la-chaîne-de-build`, `#analyse-de-sécurité--sast-sca-sbom`, `## Contact & Support`); where it does not, check those anchors on GitHub by hand.
-- [ ] Task 100.160: Open the defects issue on dfch/ge-televerse-back with the known defects (Design Notes); defects found later are added to it as comments.
+- [x] Task 100.110: Start the glossary, with the list of anchors used in links (grep over the files in Scope).
+- [x] Task 100.140: Install lychee and mermaid-cli. Check once that lychee builds heading fragments like GitHub for accents, a double dash and `&` (`#où-vit-la-chaîne-de-build`, `#analyse-de-sécurité--sast-sca-sbom`, `## Contact & Support`); where it does not, check those anchors on GitHub by hand.
+- [x] Task 100.160: Open the defects issue (dfch/ge-televerse-back#11) on dfch/ge-televerse-back with the known defects (Design Notes); defects found later are added to it as comments.
 
 #### Phase 110: Translation
 
@@ -146,7 +146,7 @@ In each case the heading `README.md:125`, its anchor `#antivirus-clamav` (linked
 
 ### Current Status
 
-**As of 2026-12-04**: Plan simplified after three refinement passes; drift found from git history against `upstream/opensource`. Fork-only for now; GitHub issue dfch/ge-televerse-back#2. No translation started.
+**As of 2026-12-04**: Phase 100 done: glossary, tools installed and checked, defects issue dfch/ge-televerse-back#11 opened. Next: Phase 110, starting with `SECURITY.md`. Fork-only; GitHub issue dfch/ge-televerse-back#2.
 
 ### Blockers
 
@@ -155,6 +155,10 @@ In each case the heading `README.md:125`, its anchor `#antivirus-clamav` (linked
 ### Updates
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-04 07:18:42.000Z - Phase 100 done
+
+Glossary written at `.specmgr/feat/feat-2-docs-en/glossary.md`, with the English heading and anchor for each of the 14 French anchors used in links. Tools: lychee 0.24.2 (release binary in `~/.local/bin`) and mermaid-cli 12.2.0 (npm global). lychee builds fragments like GitHub for accents, ` : ` (double dash), `&` and parentheses: a test file with one good and one broken link for each gave 5 OK and 5 errors. On the French sources lychee reports only the known `#contacts` links and the `https://…` in a quoted log message (README.md:600), which it cannot parse and `--exclude` does not skip; ACC-002 now names that exception. mermaid-cli needs Chromium's `--no-sandbox` on this host (AppArmor blocks unprivileged user namespaces): `mmdc -p puppeteer.json` with `{"args":["--no-sandbox"]}`, used only for our own diagrams. The rendering showed a new defect: ① labels two flows, ③ is unused, and ④ is cited in the text but not drawn. Defects issue dfch/ge-televerse-back#11 opened with the known defects and that one; content drift against the code stays in dfch/ge-televerse-back#4.
 
 #### 2026-12-04 07:03:44.000Z - Plan simplified
 
