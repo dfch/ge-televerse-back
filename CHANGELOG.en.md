@@ -8,7 +8,7 @@ All notable changes to GE-Televerse-Back are recorded in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 versioning follows [SemVer](https://semver.org/). Versions correspond to the
 `vX.Y.Z` tags of the repository; the version is computed from these tags by the
-integration pipeline and is never committed in the POM.
+integration chain and is never committed in the POM.
 
 ## [Unreleased]
 
@@ -31,7 +31,7 @@ integration pipeline and is never committed in the POM.
 - Cleanup of internal URLs in the sources and missing explicit casts in a
   unit test.
 - **Repository split in preparation for publication.** The sources, their documentation
-  and the Maven build now live in this public repository; the integration pipeline,
+  and the Maven build now live in this public repository; the integration chain,
   the production Dockerfile and the Sonar properties stay in an internal repository
   that references this one as a submodule. No change in behavior.
 - `app.cors.allowed-origins` now declares only the production origin.
