@@ -5,7 +5,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.context.properties.bind.BindException;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
+import org.springframework.boot.env.YamlPropertySourceLoader;
+import org.springframework.core.env.MapPropertySource;
+import org.springframework.core.env.StandardEnvironment;
+import org.springframework.core.io.ClassPathResource;
 
+import java.io.IOException;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -45,6 +50,42 @@ class IcapPropertiesTest {
         assertThat(p.service()).isEqualTo("virus_scan?allow204=on");
         assertThat(p.tls()).isTrue();
         assertThat(p.profile()).isEqualTo(Profile.C_ICAP_CLAMAV);
+    }
+
+    /**
+     * Lie {@code app.antivirus.icap} depuis le premier document d'{@code application.yml}
+     * (profil par défaut), avec {@code overrides} en tête comme des variables
+     * d'environnement : une faute dans le nom d'un placeholder ferait échouer ces tests.
+     */
+    private static IcapProperties bindApplicationYml(Map<String, Object> overrides) throws IOException {
+        var docs = new YamlPropertySourceLoader().load("application.yml", new ClassPathResource("application.yml"));
+        var env = new StandardEnvironment();
+        env.getPropertySources().addFirst(docs.getFirst());
+        env.getPropertySources().addFirst(new MapPropertySource("overrides", overrides));
+        return Binder.get(env).bind("app.antivirus.icap", IcapProperties.class).get();
+    }
+
+    @Test
+    void applicationYml_defaults() throws IOException {
+        var p = bindApplicationYml(Map.of());
+
+        assertThat(p.host()).isNullOrEmpty();
+        assertThat(p.port()).isEqualTo(1344);
+        assertThat(p.service()).isEqualTo("avscan");
+        assertThat(p.tls()).isFalse();
+        assertThat(p.sslBundle()).isEqualTo("trustStore");
+        assertThat(p.profile()).isEqualTo(Profile.C_ICAP_CLAMAV);
+    }
+
+    @Test
+    void applicationYml_environmentVariables() throws IOException {
+        var p = bindApplicationYml(Map.of("ANTIVIRUS_ICAP_HOST", "c-icap.av.svc", "ANTIVIRUS_ICAP_PORT", "11344",
+                "ANTIVIRUS_ICAP_SERVICE", "virus_scan", "ANTIVIRUS_ICAP_TLS", "true"));
+
+        assertThat(p.host()).isEqualTo("c-icap.av.svc");
+        assertThat(p.port()).isEqualTo(11344);
+        assertThat(p.service()).isEqualTo("virus_scan");
+        assertThat(p.tls()).isTrue();
     }
 
     @Test

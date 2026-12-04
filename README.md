@@ -532,7 +532,7 @@ Les propriétés principales sont dans `application.yml` sous le préfixe `app` 
 | `app.antivirus.max-stream-size` | Taille max du flux soumis à clamd. **≥ `app.limits.multipart-ceiling`**, et à aligner avec `StreamMaxLength` de `clamd.conf`. Moteur `clamd` seulement. | `60MB` |
 | `app.antivirus.icap.host` / `.port` | Serveur ICAP (env `ANTIVIRUS_ICAP_HOST` / `ANTIVIRUS_ICAP_PORT`). Hôte obligatoire avec `engine=icap`. | — / `1344` |
 | `app.antivirus.icap.service` | Chemin du service ICAP (env `ANTIVIRUS_ICAP_SERVICE`). Sur c-icap, alias de `virus_scan?allow204=on&sizelimit=off&mode=simple`. | `avscan` |
-| `app.antivirus.icap.tls` / `.ssl-bundle` | ICAP sur TLS, autorités de confiance du bundle SSL nommé | `false` / `trustStore` |
+| `app.antivirus.icap.tls` / `.ssl-bundle` | ICAP sur TLS (env `ANTIVIRUS_ICAP_TLS`), autorités de confiance du bundle SSL nommé | `false` / `trustStore` |
 | `app.antivirus.icap.profile` | Profil fournisseur qui lit les en-têtes d'infection | `c-icap-clamav` |
 | `app.antivirus.probe-interval` | Période du re-probe (alimente `televerse.av.available`) | `PT30S` |
 | `app.ghostscript.binary-name` | Binaire résolu via le `PATH` (`gswin64c` sur le profil dev) | `gs` |
@@ -785,6 +785,7 @@ Variables d'environnement requises :
 - `ANTIVIRUS_ENGINE` — moteur antivirus, `clamd` (défaut) ou `icap`
 - `ANTIVIRUS_HOST` / `ANTIVIRUS_PORT` — service clamd, si différent de `clamav-svc:3310`
 - `ANTIVIRUS_ICAP_HOST` / `ANTIVIRUS_ICAP_PORT` / `ANTIVIRUS_ICAP_SERVICE` — serveur ICAP, avec `ANTIVIRUS_ENGINE=icap`
+- `ANTIVIRUS_ICAP_TLS` — `true` pour parler ICAP sur TLS (défaut `false`)
 - `APP_CORS_ALLOWED_ORIGINS` — origines CORS (CSV). **Requis hors production** : le
   fichier versionné ne déclare que l'origine de production, et cette variable
   remplace la liste au lieu de la compléter (y remettre l'origine de production si

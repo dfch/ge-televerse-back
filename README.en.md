@@ -535,7 +535,7 @@ The main properties are in `application.yml` under the `app` prefix:
 | `app.antivirus.max-stream-size` | Max size of the stream sent to clamd. **≥ `app.limits.multipart-ceiling`**, and to be aligned with `StreamMaxLength` in `clamd.conf`. `clamd` engine only. | `60MB` |
 | `app.antivirus.icap.host` / `.port` | ICAP server (env `ANTIVIRUS_ICAP_HOST` / `ANTIVIRUS_ICAP_PORT`). Host required with `engine=icap`. | — / `1344` |
 | `app.antivirus.icap.service` | ICAP service path (env `ANTIVIRUS_ICAP_SERVICE`). On c-icap, alias of `virus_scan?allow204=on&sizelimit=off&mode=simple`. | `avscan` |
-| `app.antivirus.icap.tls` / `.ssl-bundle` | ICAP over TLS, trust anchors of the named SSL bundle | `false` / `trustStore` |
+| `app.antivirus.icap.tls` / `.ssl-bundle` | ICAP over TLS (env `ANTIVIRUS_ICAP_TLS`), trust anchors of the named SSL bundle | `false` / `trustStore` |
 | `app.antivirus.icap.profile` | Vendor profile that reads the infection headers | `c-icap-clamav` |
 | `app.antivirus.probe-interval` | Period of the re-probe (feeds `televerse.av.available`) | `PT30S` |
 | `app.ghostscript.binary-name` | Binary resolved via the `PATH` (`gswin64c` on the dev profile) | `gs` |
@@ -788,6 +788,7 @@ Required environment variables:
 - `ANTIVIRUS_ENGINE`: antivirus engine, `clamd` (default) or `icap`
 - `ANTIVIRUS_HOST` / `ANTIVIRUS_PORT`: clamd service, if different from `clamav-svc:3310`
 - `ANTIVIRUS_ICAP_HOST` / `ANTIVIRUS_ICAP_PORT` / `ANTIVIRUS_ICAP_SERVICE`: ICAP server, with `ANTIVIRUS_ENGINE=icap`
+- `ANTIVIRUS_ICAP_TLS`: `true` to speak ICAP over TLS (default `false`)
 - `APP_CORS_ALLOWED_ORIGINS`: CORS origins (CSV). **Required outside production**: the
   versioned file declares only the production origin, and this variable
   replaces the list instead of adding to it (put the production origin back in it if

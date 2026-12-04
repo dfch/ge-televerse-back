@@ -255,7 +255,7 @@ app:
       port: ${ANTIVIRUS_ICAP_PORT:1344}
       # Sur c-icap : alias de virus_scan?allow204=on&sizelimit=off&mode=simple.
       service: ${ANTIVIRUS_ICAP_SERVICE:avscan}
-      tls: false
+      tls: ${ANTIVIRUS_ICAP_TLS:false}
       ssl-bundle: trustStore
       profile: c-icap-clamav
     # DNS courte du service clamd dans le même namespace que l'app.

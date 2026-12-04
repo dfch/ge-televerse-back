@@ -86,6 +86,11 @@ class AntivirusPropertiesTest {
     }
 
     @Test
+    void engine_environmentVariableSelectsIcap() throws IOException {
+        assertThat(bind(Map.of("ANTIVIRUS_ENGINE", "icap")).engine()).isEqualTo(Engine.ICAP);
+    }
+
+    @Test
     void engine_unknownValue_failsBinding() {
         // Pas de repli silencieux sur clamd : une faute de frappe doit arrêter le démarrage.
         assertThatThrownBy(() -> bind(Map.of("ANTIVIRUS_ENGINE", "clamdd")))
