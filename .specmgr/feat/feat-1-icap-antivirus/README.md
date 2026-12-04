@@ -4,8 +4,8 @@ created: '2026-12-03T14:23:35.129+01:00'
 id: feat-1-icap-antivirus
 status: planning
 type: feat
-updated: '2026-12-04T12:42:48.000+01:00'
-version: 1.5.1
+updated: '2026-12-04T12:47:13.000+01:00'
+version: 1.6.0
 ---
 
 # Feature: ICAP (RFC 3507) support for the antivirus scan
@@ -35,7 +35,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
   - `200 OK` whose chunked body ends without the terminating chunk, any other ICAP status, a timeout, a connection failure or a protocol error: technical failure.
 - REQ-005: An infected verdict raises `InfectedFileException` carrying the signature names parsed from the infection headers of the vendor profile. The parser handles folded (multi-line) headers and the `X-Infection-Found` structure (`Type=…; Resolution=…; Threat=<name>;`). When the header is present but cannot be parsed, the verdict is still infected, with the signature `UNKNOWN`. This holds regardless of `fail-mode`.
 - REQ-006: A technical failure follows the existing `app.antivirus.fail-mode` (`closed` gives `503 ANTIVIRUS_UNAVAILABLE`, `open` lets the upload through with a WARN).
-- REQ-007: The startup probe and the periodic re-probe send ICAP `OPTIONS`, are bounded by `app.antivirus.timeout`, and update the `televerse.av.available` gauge. The client opens a new connection for each request (no connection pool), so the host name is resolved again within the DNS TTL. An `OPTIONS` answer proves that c-icap runs, not that its engine scans; the canary scan of REQ-017 checks the engine.
+- REQ-007: The startup probe and the periodic re-probe send ICAP `OPTIONS`, are bounded by `app.antivirus.timeout`, and update the `televerse.av.available` gauge. The bound is a real one (finding R8 of FEAT feat-1-code-review): the connect timeout is set on the channel (`CONNECT_TIMEOUT_MILLIS`) from `app.antivirus.timeout`, a timeout closes the connection, and no thread waits for a hung server. The client opens a new connection for each request (no connection pool), so the host name is resolved again once the DNS record TTL has expired (Reactor Netty's default resolver honours the TTL, see Design Notes "Facts checked in the source"). An `OPTIONS` answer proves that c-icap runs, not that its engine scans; the canary scan of REQ-017 checks the engine.
 - REQ-008: The client keeps the `Preview`, `ISTag`, `Options-TTL` and `Max-Connections` values of the last successful `OPTIONS` response and uses them for the following scans. If no probe has succeeded yet, the client sends no preview and still sends `Allow: 204`. `Options-TTL` does not schedule probes, `app.antivirus.probe-interval` does; if `Options-TTL` is shorter than `probe-interval`, the probe logs a WARN naming both values.
 - REQ-009: The server-side configuration that prevents unscanned pass-through is a documented contract, committed as the configuration files of the test stack (Task 115.100) and checked by the integration test:
   - c-icap starts only after clamd answers `PING`, and is restarted when clamd was not reachable at its start. Otherwise `virus_scan` answers every request with `204` (clean) for the life of the process, whatever `PassOnError` says.
@@ -52,6 +52,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 - REQ-015: With TLS on, the client checks the server certificate against the configured SSL bundle and checks the host name.
 - REQ-016: Each infected verdict log line includes the `ISTag` of the response, so the signature version is known. If `Max-Connections` from `OPTIONS` is below `app.admission.upload.max-concurrent`, the application logs a WARN.
 - REQ-017: With `engine=icap`, each pod's startup probe and each periodic re-probe, after a successful `OPTIONS`, also scans the EICAR string (built at runtime, never stored as a literal in the source) with a `RESPMOD` request bounded by `app.antivirus.timeout`. The probe succeeds only if the verdict is infected. A clean verdict means that the ICAP server lets files through without scanning: the application logs an ERROR, sets `televerse.av.available` to 0, and treats every upload scan as a technical failure (REQ-006, `fail-mode`) until a later probe gets an infected canary verdict. A technical failure of the canary counts as a failed probe. The canary scan is not recorded in the `televerse.av.scan.*` and `televerse.av.infections.total` meters and is not logged as a detected malware. The clamd engine has no canary: its `PING` goes to the scanning engine itself.
+- REQ-018: With `engine=clamd`, if `app.antivirus.max-stream-size` is below `app.limits.multipart-ceiling`, the application logs an ERROR at startup naming both values (finding CFG-1 of FEAT feat-1-code-review: the property is read nowhere and its invariant is not enforced). The application still starts, so existing clamd deployments behave as before (ACC-001). The value is not sent to clamd; it documents the `StreamMaxLength` of `clamd.conf`.
 
 ### Acceptance Criteria
 
@@ -69,12 +70,14 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 - [ ] ACC-012: A test shows that a new connection is opened for each scan and each probe.
 - [ ] ACC-013: After Phase 130, the `televerse.av.*` meter names and labels are unchanged (no new tag).
 - [ ] ACC-014: All clamd-specific text listed in Task 150.100 is updated in French, and the `.en.md` counterparts of FEAT feat-2-docs-en are updated in the same commits, with their source comments unchanged, so the feat-2-docs-en drift check reports nothing.
-- [ ] ACC-015: `AntivirusService` policy tests use a Mockito mock of `MalwareScanner` (no network): with a `Clean` verdict, an `Infected` verdict, and a technical failure, for both `fail-mode` values, they assert the result, the exception, the meters and the `televerse.av.available` gauge. The same test cases apply to both engines, since the policy does not depend on the protocol.
+- [ ] ACC-015: `AntivirusService` policy tests use a Mockito mock of `MalwareScanner` (no network): with a `Clean` verdict, an `Infected` verdict, a technical failure, and a scan that exceeds `app.antivirus.scan-timeout` (finding TEST-5 of FEAT feat-1-code-review), for both `fail-mode` values, they assert the result, the exception, the meters and the `televerse.av.available` gauge. The same test cases apply to both engines, since the policy does not depend on the protocol.
 - [ ] ACC-016: The ICAP exchanges for clean, infected, Preview with `100 Continue` and Preview with `0; ieof` are recorded from the real stack and committed as test fixtures in `src/test/resources/fixtures/icap/`, with a README in French that names the c-icap, c-icap-modules and ClamAV versions and the recording commands. The fake server replays these fixtures.
 - [ ] ACC-017: With `-Dicap.it.required=true`, the integration test fails instead of skipping when `ICAP_TEST_ENDPOINT` is not set or not reachable. The README "Lancer les tests" section gives the full command: start the stack, wait until it is healthy, run the test.
 - [ ] ACC-018: A test shows that the infected log line contains the `ISTag` of the response, and that a `Max-Connections` below `app.admission.upload.max-concurrent` or an `Options-TTL` below `probe-interval` gives a WARN.
 - [ ] ACC-019: A test shows that before the first successful probe a scan sends no preview and sends `Allow: 204`, and that after a probe it uses the announced `Preview` size.
 - [ ] ACC-020: Tests against the fake server show for the canary of REQ-017: an infected canary verdict keeps the gauge at 1 and uploads are scanned; a clean canary verdict gives an ERROR, the gauge at 0, and `503 ANTIVIRUS_UNAVAILABLE` for uploads with `fail-mode=closed` (accepted with a WARN with `fail-mode=open`) until a later probe gets an infected verdict; the canary changes no `televerse.av.scan.*` or `televerse.av.infections.total` value. Against the real stack (Task 115.120), with clamd stopped before c-icap starts, the probe reports the service as unavailable.
+- [ ] ACC-021: `UploadControllerTest` shows, for each engine-independent refusal (`InfectedFileException`, and `AntivirusUnavailableException` with `fail-mode=closed`), that the upload gets its error code and that `StorageService` and the image/PDF processing are never called (finding TEST-3 of FEAT feat-1-code-review). The comment of `UploadControllerTest.java:92-94`, which refers to these tests, is then true.
+- [ ] ACC-022: A configuration test shows the startup ERROR of REQ-018, and that the application still starts.
 
 ### Scope
 
@@ -94,7 +97,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 - Vendor profiles for commercial ICAP engines (Trend Micro, Symantec, Trellix, Kaspersky, ESET, Fortinet). The profile interface is documented as the extension point.
 - squidclamav as a target module.
 - Connection pooling.
-- Removing the clamd INSTREAM path or the `clamav-client` dependency.
+- Removing the clamd INSTREAM path or the `clamav-client` dependency, and fixing finding R8 for the clamd probe (its library has no socket timeouts).
 - Changes to the API contract or error codes. Only the wording of the `INFECTED_FILE` line in `docs/api.md` changes.
 - Changes to the production image or deployment manifests (they live in the State's private repository).
 - A CI job for the integration test (see Design Notes "Upstream `dockerfile` branch").
@@ -117,17 +120,19 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 
 **Configuration records.** `engine` is added to `AntivirusProperties`; this changes the record's canonical constructor, so `AntivirusServiceTest.props()` changes (ACC-001 allows this). `app.antivirus.icap.*` is a separate nested record. No timeout is added: the existing `timeout` and `scan-timeout` cover both engines, which keeps one meaning per property.
 
-**Why Reactor Netty and not a library.** There is no maintained Java ICAP client library, and upstream CONTRIBUTING.md asks reviewers to look closely at any added dependency. ICAP is a small text protocol close to HTTP/1.1. The client uses `TcpClient.newConnection()` (no pool). The file is wrapped with `Unpooled.wrappedBuffer` and sent in fixed-size chunks, so the 50 MB upload is not copied. Parsing the ICAP status line and headers with Netty's HTTP/1.1 decoder is to be tried (it must accept `ICAP/1.0`); otherwise a small hand-written decoder with the size limits of REQ-012.
+**Why Reactor Netty and not a library.** There is no maintained Java ICAP client library, and upstream CONTRIBUTING.md asks reviewers to look closely at any added dependency. ICAP is a small text protocol close to HTTP/1.1. The client uses `TcpClient.newConnection()` (no pool). The file is wrapped with `Unpooled.wrappedBuffer` and sent in fixed-size chunks, so the 50 MB upload is not copied. The response decoder is hand-written, with the size limits of REQ-012: Netty's `HttpResponseDecoder` rejects `ICAP/1.0` (it parses the version in strict mode, which accepts only `HTTP/x.y`), and even with that check overridden it frames the body from `Transfer-Encoding` or `Content-Length`, while an ICAP response frames it with the `Encapsulated` offsets (see Design Notes "Facts checked in the source").
 
 **Why the verdict ignores the body.** Comparing the returned body with the sent one would need the whole 50 MB response in memory. The encapsulated HTTP status and the infection headers are enough for c-icap `virus_scan`. A `200` whose chunked body is cut off is the sign of c-icap aborting a "send percent data" response after finding a virus, so it must never count as clean.
 
-**Facts checked in the source** (c-icap 0.5.10, c-icap-modules 0.5.7, ClamAV 1.5.5, during the refinement of 2026-12-04):
+**Facts checked in the source** (c-icap 0.5.10, c-icap-modules 0.5.7, ClamAV 1.5.5, Netty 4.2.18, Reactor Netty 1.3.7, on 2026-12-04):
 - `virus_scan` defaults: `MaxObjectSize` 5M; `SendPercentData` 0 in the code but 5 in the shipped sample configuration; `PassOnError` off. Infection headers: `X-Infection-Found: Type=0; Resolution=…; Threat=…;` and `X-Violations-Found`. Block answer: encapsulated `HTTP/1.1 403 Forbidden`. `OPTIONS` announces `Preview: 1024` and `Transfer-Preview: *`.
 - The stock `virus_scan.conf` defines `avscan` as the alias `virus_scan?allow204=on&sizelimit=off&mode=simple`. With plain `virus_scan` and the size limit on, a `Content-Length` above `MaxObjectSize` is let through without a scan.
 - `ScanFileTypes` types a file from its first bytes only (`c-icap.magic`): `PDF` (group DOCUMENT), `JPEG`, `PNG`, `TIFF` (group GRAPHICS, no BigTIFF). Other files fall into the generic groups.
 - `clamd_mod` never uses INSTREAM: over TCP it sends `zSCAN <path of the c-icap temporary file>`, over a Unix socket `zFILDES` with the file descriptor. `StreamMaxLength` therefore has no effect on the ICAP path.
 - `clamd_mod` registers its engine only if clamd answers `PING` when c-icap starts, and c-icap ignores that failure: it starts, answers `OPTIONS`, and `virus_scan` answers every request with `204` ("Antivirus engine is not available, allow 204").
 - clamd opens its sockets only after its signature database is loaded, so a `PING` answer proves the database is ready.
+- Netty 4.2.18 (`netty.version` in the POM): `HttpResponseDecoder.createMessage` calls `HttpVersion.valueOf(initialLine[0], true)`; strict mode accepts only `HTTP/` with one-digit versions, so `ICAP/1.0` is an invalid message. The public non-strict `HttpVersion.valueOf(String)` accepts `ICAP/1.0` and can parse the status line.
+- Reactor Netty 1.3.7 (Reactor BOM 2025.0.7, from Spring Boot 4.1.1): `TcpClient` uses by default Netty's asynchronous DNS resolver (`TcpResources.getOrCreateDefaultResolver`, `NameResolverProvider`), with a cache TTL between 0 and `Integer.MAX_VALUE` seconds, so the record TTL is honoured, and no negative cache. It does not use the JVM resolver or `networkaddress.cache.ttl`.
 - ClamAV matches EICAR only at offset 0 (followed only by whitespace) or as an extracted member (ZIP entry, PDF stream, compressed or not); EICAR after other bytes, as in a JPEG trailer, is not detected. A custom `.ndb` signature in the database directory is loaded, and its name gets the suffix `.UNOFFICIAL`.
 
 **Pass-through is the real risk.** c-icap `virus_scan` passes a file through without scanning it when the file is larger than `MaxObjectSize` (with the size limit on), when its type is not in `ScanFileTypes`, on an engine error with `PassOnError` on, or when it has no engine at all. The response then looks clean. This is the ICAP equivalent of the `StreamMaxLength` contract documented for clamd. RFC 3507 has no `OPTIONS` header for the maximum size, so the client cannot check it in general; the protection is the configuration contract of REQ-009 plus the integration test of ACC-007 (EICAR file, custom marker in every format and at the end of a file near the ceiling).
@@ -166,9 +171,9 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 
 - [x] Task 100.100: Open an issue on the upstream repository announcing the ICAP feature (EN, with an automatic FR translation): republique-et-canton-de-geneve/ge-televerse-back#1.
 - [x] Task 100.110: Confirm the PR target branch (`develop` per CONTRIBUTING.md, or `opensource`). Decided by the user on 2026-12-04: `opensource`.
-- [ ] Task 100.120: Pick up relevant findings from FEAT feat-1-code-review (dfch/ge-televerse-back#10): R8 the probe timeout does not interrupt a hung ping and clamav-client sets no socket timeouts (the ICAP probe must set connect and read timeouts and really abort); CFG-1 `max-stream-size` is dead code and the ceiling invariant is unenforced (REQ-009 adds the real check); TEST-3 no test proves an infected/unscanned file never reaches storage; TEST-5 the scan-timeout fail-mode branch is untested (cover both for the ICAP engine).
+- [x] Task 100.120: Pick up relevant findings from FEAT feat-1-code-review (dfch/ge-televerse-back#10): R8 the probe timeout does not interrupt a hung ping and clamav-client sets no socket timeouts (the ICAP probe must set connect and read timeouts and really abort); CFG-1 `max-stream-size` is dead code and the ceiling invariant is unenforced (REQ-009 adds the real check); TEST-3 no test proves an infected/unscanned file never reaches storage; TEST-5 the scan-timeout fail-mode branch is untested (cover both for the ICAP engine). Done: R8 in REQ-007, CFG-1 in REQ-018 and ACC-022, TEST-3 in ACC-021, TEST-5 in ACC-015. R8 stays open for the clamd probe, whose library has no socket timeouts; this FEAT does not change the clamd path.
 - [x] Task 100.130: Check against the c-icap and c-icap-modules documentation and source of the target version: the `virus_scan` defaults of `MaxObjectSize`, `ScanFileTypes`, `SendPercentData` and `PassOnError`; the infection headers sent (`X-Infection-Found`, `X-Violations-Found`, `X-Virus-ID`); the ICAP and encapsulated statuses used to block. Update REQ-004, REQ-005 and REQ-009 if they differ. Done in the source during the refinement of 2026-12-04 (Design Notes "Facts checked in the source"); the behaviour is confirmed on the running stack in Task 115.120.
-- [ ] Task 100.140: Check whether Reactor Netty's DNS resolver honours the record TTL by default, and whether Netty's HTTP decoder accepts `ICAP/1.0`.
+- [x] Task 100.140: Check whether Reactor Netty's DNS resolver honours the record TTL by default, and whether Netty's HTTP decoder accepts `ICAP/1.0`. Done in the source: the TTL is honoured; the decoder rejects `ICAP/1.0`, so the decoder is hand-written (Design Notes).
 - [x] Task 100.150: Decide whether the re-probe also scans EICAR as a canary (Design Notes "c-icap without engine"). Decided yes by the user on 2026-12-04: REQ-017 and ACC-020; upstream is told through the PR impact list.
 
 #### Phase 105: Safety net for the refactor
@@ -193,7 +198,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 
 - [ ] Task 120.100: Add the `app.antivirus.icap.*` record with defaults.
 - [ ] Task 120.110: Implement the request encoder: request line, `Host`, `Allow: 204`, `Preview`, synthetic encapsulated headers, `Encapsulated` offsets, chunked body from a wrapped buffer.
-- [ ] Task 120.120: Implement the response decoder with folded headers, the size limits and body discarding of REQ-012, and detection of a missing terminating chunk.
+- [ ] Task 120.120: Implement the hand-written response decoder (status line through `HttpVersion.valueOf(String)` or own parsing) with folded headers, the size limits and body discarding of REQ-012, and detection of a missing terminating chunk.
 - [ ] Task 120.130: Implement `OPTIONS` and keep its values for the following scans (REQ-008).
 - [ ] Task 120.140: Implement `RESPMOD` with Preview, `0; ieof`, `100 Continue`, `204`, and early final responses.
 - [ ] Task 120.150: Implement the vendor profile interface and the `c-icap-clamav` profile, with the verdict rules of REQ-004 and the header parsing of REQ-005.
@@ -206,6 +211,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 - [ ] Task 130.110: Add the best-effort `Max-Size` check, the `Max-Connections` WARN and the `Options-TTL` WARN.
 - [ ] Task 130.120: Clean server header values before logging (REQ-011) and log `ISTag` with infected verdicts.
 - [ ] Task 130.130: Log the engine in use at startup.
+- [ ] Task 130.135: Add the startup ERROR of REQ-018 for `max-stream-size` below the ceiling with `engine=clamd`.
 - [ ] Task 130.140: Add the canary scan of REQ-017 to the ICAP probe, the "not scanning" state in `AntivirusService` that turns upload scans into technical failures, and keep the canary out of the scan meters and the malware log.
 
 #### Phase 140: Tests
@@ -213,7 +219,8 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 - [ ] Task 140.100: `testutil/FakeIcapServer` on Reactor Netty `TcpServer` (scripted responses and delays, replay of the fixtures of Task 115.110, record of received bytes, connection count, TLS with key material generated by `keytool` at test time) and unit tests for every case in ACC-003, plus ACC-005, ACC-006, ACC-011, ACC-012, ACC-018 and ACC-019.
 - [ ] Task 140.105: `AntivirusService` policy tests with a mocked `MalwareScanner` (ACC-015).
 - [ ] Task 140.110: Thread-name test for the event loop (ACC-008).
-- [ ] Task 140.120: Configuration tests (ACC-010) and meter check (ACC-013).
+- [ ] Task 140.120: Configuration tests (ACC-010, ACC-022) and meter check (ACC-013).
+- [ ] Task 140.125: Controller tests of ACC-021 (no storage and no processing after a refusal).
 - [ ] Task 140.140: Integration test of ACC-007.
 - [ ] Task 140.145: Add the `icap.it.required` switch (ACC-017) and run the integration test with it against the stack; check in the Surefire report that it ran.
 - [ ] Task 140.150: Endpoint test of ACC-004 with `engine=icap` and an unreachable ICAP server, for both `fail-mode` values.
@@ -232,7 +239,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 
 ### Current Status
 
-**As of 2026-12-04**: Planned and refined twice on 2026-12-04 (test strategy, then findings checked against the c-icap, c-icap-modules and ClamAV source and a real ClamAV scan); canary probe decided (REQ-017). Announced upstream in republique-et-canton-de-geneve/ge-televerse-back#1; fork tracking in dfch/ge-televerse-back#3. No code written.
+**As of 2026-12-04**: Phase 100 done except the upstream answers on issue #1. Planned and refined twice on 2026-12-04 (test strategy, then findings checked against the c-icap, c-icap-modules and ClamAV source and a real ClamAV scan); canary probe decided (REQ-017). Announced upstream in republique-et-canton-de-geneve/ge-televerse-back#1; fork tracking in dfch/ge-televerse-back#3. No code written.
 
 ### Blockers
 
@@ -241,6 +248,10 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 ### Updates
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-04 11:47:13.000Z - Phase 100 tasks done
+
+Task 100.120: findings R8, CFG-1, TEST-3 and TEST-5 of FEAT feat-1-code-review are in REQ-007, REQ-018, ACC-015, ACC-021 and ACC-022, with Tasks 130.135 and 140.125. Task 100.140, checked in the Netty 4.2.18 and Reactor Netty 1.3.7 source: the default resolver of `TcpClient` honours the DNS record TTL; Netty's `HttpResponseDecoder` rejects `ICAP/1.0`, so the ICAP response decoder is hand-written. Maven is not installed in this environment, so the checks were made in the source of the versions in the POM, not by running them.
 
 #### 2026-12-04 11:42:48.000Z - Own branch, PR target decided
 
