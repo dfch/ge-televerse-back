@@ -300,11 +300,47 @@ class IcapScannerTest {
     }
 
     @Test
+    void optionsNotOk_isDown_withoutCanary() {
+        server.enqueue(Script.options(SERVER_ERROR));
+
+        assertThat(scanner().probe().block(Duration.ofSeconds(5))).isEqualTo(ProbeResult.DOWN);
+        assertThat(server.connections()).hasSize(1);
+        assertThat(lines(Level.WARN)).contains(
+                "Antivirus unreachable host=127.0.0.1 port=%d error=ICAP status 500".formatted(server.port()));
+    }
+
+    @Test
+    void serviceWithoutRespmod_isDown_withoutCanary() {
+        var options = new String(OPTIONS, StandardCharsets.ISO_8859_1)
+                .replace("Methods: RESPMOD, REQMOD\r\n", "Methods: REQMOD\r\n");
+        server.enqueue(Script.options(ascii(options)));
+
+        assertThat(scanner().probe().block(Duration.ofSeconds(5))).isEqualTo(ProbeResult.DOWN);
+        assertThat(server.connections()).hasSize(1);
+        assertThat(lines(Level.WARN)).contains("Antivirus unreachable host=127.0.0.1 port=%d "
+                .formatted(server.port()) + "error=service does not support RESPMOD: REQMOD");
+    }
+
+    @Test
     void probeTimeout_isDown_andClosesTheConnection() throws InterruptedException {
         server.enqueue(Script.script());
         assertThat(scanner().probe().block(Duration.ofSeconds(5))).isEqualTo(ProbeResult.DOWN);
         assertThat(server.connections().getFirst().awaitClosed(Duration.ofSeconds(5))).isTrue();
         assertThat(lines(Level.WARN)).anySatisfy(l -> assertThat(l).startsWith("Antivirus probe timeout host=127.0.0.1"));
+    }
+
+    // --- Un second abonnement envoie une requête complète : les tampons sont construits à l'abonnement.
+
+    @Test
+    void scan_subscribedTwice_sendsTheSameRequestTwice() {
+        server.enqueue(Script.script().replyAndClose(lastChunk(1), NO_CONTENT));
+        server.enqueue(Script.script().replyAndClose(lastChunk(1), NO_CONTENT));
+        var scan = scanner().scan(content(100), "f.pdf");
+
+        assertThat(scan.block(Duration.ofSeconds(5))).isEqualTo(ScanVerdict.Clean.INSTANCE);
+        assertThat(scan.block(Duration.ofSeconds(5))).isEqualTo(ScanVerdict.Clean.INSTANCE);
+        assertThat(server.connections()).hasSize(2);
+        assertThat(server.connections().get(1).received()).isEqualTo(server.connections().get(0).received());
     }
 
     // --- ACC-005 : le nom de fichier n'atteint pas le serveur.

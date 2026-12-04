@@ -2,7 +2,11 @@ package ch.ge.ael.geteleverse.config;
 
 import ch.ge.ael.geteleverse.service.ClamdScanner;
 import ch.ge.ael.geteleverse.service.MalwareScanner;
+import ch.ge.ael.geteleverse.service.ScanVerdict;
 import ch.ge.ael.geteleverse.service.icap.IcapScanner;
+import ch.ge.ael.geteleverse.testutil.FakeIcapServer;
+import ch.ge.ael.geteleverse.testutil.FakeIcapServer.Script;
+import ch.ge.ael.geteleverse.testutil.TestCertificates;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -10,13 +14,20 @@ import ch.qos.logback.core.read.ListAppender;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.ssl.DefaultSslBundleRegistry;
+import org.springframework.boot.ssl.SslBundles;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Configuration;
 
+import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 
+import static ch.ge.ael.geteleverse.testutil.FakeIcapServer.Trigger.lastChunk;
+import static ch.ge.ael.geteleverse.testutil.FakeIcapServer.recorded;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -89,6 +100,36 @@ class AntivirusConfigurationTest {
     void engineIcap_withoutHost_startsWhenAntivirusIsDisabled() {
         runner.withPropertyValues("app.antivirus.enabled=false", "app.antivirus.engine=icap")
                 .run(ctx -> assertThat(ctx).hasNotFailed());
+    }
+
+    @Test
+    void engineIcap_tls_trustsTheNamedSslBundle(@TempDir Path dir) {
+        var identity = TestCertificates.generate(dir, "localhost", "dns:localhost,ip:127.0.0.1");
+        var bundles = new DefaultSslBundleRegistry();
+        bundles.registerBundle("icap-trust", TestCertificates.trusting(identity.certificate()));
+        try (var tls = FakeIcapServer.startTls(identity.serverContext())) {
+            tls.enqueue(Script.script().replyAndClose(lastChunk(1), recorded("clean-ieof").get(1)));
+            runner.withBean(SslBundles.class, () -> bundles)
+                    .withPropertyValues("app.antivirus.enabled=true", "app.antivirus.engine=icap",
+                            "app.antivirus.icap.host=localhost", "app.antivirus.icap.port=" + tls.port(),
+                            "app.antivirus.icap.tls=true", "app.antivirus.icap.ssl-bundle=icap-trust")
+                    .run(ctx -> {
+                        assertThat(ctx).hasNotFailed();
+                        // Le scan passe en TLS : le certificat n'est connu que du bundle nommé.
+                        assertThat(ctx.getBean(MalwareScanner.class).scan("x".getBytes(), "f.pdf")
+                                .block(Duration.ofSeconds(5))).isEqualTo(ScanVerdict.Clean.INSTANCE);
+                    });
+        }
+    }
+
+    @Test
+    void engineIcap_tls_unknownSslBundle_failsStartup() {
+        runner.withBean(SslBundles.class, DefaultSslBundleRegistry::new)
+                .withPropertyValues("app.antivirus.enabled=true", "app.antivirus.engine=icap",
+                        "app.antivirus.icap.host=icap.test", "app.antivirus.icap.tls=true",
+                        "app.antivirus.icap.ssl-bundle=icap-missing")
+                .run(ctx -> assertThat(ctx).hasFailed().getFailure()
+                        .rootCause().hasMessageContaining("icap-missing"));
     }
 
     @Test

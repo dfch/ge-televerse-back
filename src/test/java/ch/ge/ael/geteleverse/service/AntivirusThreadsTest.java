@@ -78,6 +78,28 @@ class AntivirusThreadsTest {
     }
 
     @Test
+    void icap_probe_withCanary_completesFromANonBlockingThread_onNonBlockingThreadsOnly() {
+        try (var server = FakeIcapServer.start()) {
+            server.enqueue(Script.options(recorded("options").get(0)));
+            server.enqueue(Script.script().replyAndClose(lastChunk(1), recorded("infected-ieof").get(1)));
+            var scanner = new IcapScanner(props(), new IcapProperties("127.0.0.1", server.port(), null, false, null, null),
+                    new CIcapClamavProfile(), null, new IcapScanner.Limits(null, 8, Duration.ofSeconds(30)));
+            Set<String> threads = ConcurrentHashMap.newKeySet();
+
+            // OPTIONS, contrôles et canari s'enchaînent sur ces threads : un block() caché y lèverait.
+            StepVerifier.create(scanner.probe()
+                            .doOnEach(signal -> threads.add(Thread.currentThread().getName()))
+                            .subscribeOn(Schedulers.parallel()))
+                    .expectNext(ProbeResult.UP)
+                    .verifyComplete();
+
+            assertThat(server.connections()).hasSize(2);
+            assertThat(threads).isNotEmpty().allSatisfy(name ->
+                    assertThat(name).matches("(reactor-tcp-.*|parallel-.*)"));
+        }
+    }
+
+    @Test
     void serviceProbe_isSynchronous_andRefusedOnANonBlockingThread() {
         // Le probe d'AntivirusService attend son résultat : il tourne au démarrage et sur le
         // thread du re-probe planifié. Lancé par erreur sur une boucle d'événements, il échoue
