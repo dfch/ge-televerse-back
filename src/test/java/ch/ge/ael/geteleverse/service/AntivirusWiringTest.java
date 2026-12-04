@@ -1,5 +1,6 @@
 package ch.ge.ael.geteleverse.service;
 
+import ch.ge.ael.geteleverse.config.AntivirusConfiguration;
 import ch.ge.ael.geteleverse.config.AntivirusProperties;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,11 +36,12 @@ class AntivirusWiringTest {
     @SpringBootApplication(scanBasePackages = "ch.ge.ael.geteleverse.fake-package")
     @EnableScheduling
     @EnableConfigurationProperties(AntivirusProperties.class)
-    @Import(AntivirusService.class)
+    @Import({AntivirusConfiguration.class, AntivirusService.class})
     static class App {}
 
     @Autowired AntivirusService service;
     @Autowired AntivirusProperties properties;
+    @Autowired MalwareScanner scanner;
     @Autowired ScheduledTaskHolder scheduledTasks;
 
     @Test
@@ -47,6 +49,9 @@ class AntivirusWiringTest {
         assertThat(properties.enabled()).isTrue();
         assertThat(properties.host()).isEqualTo("127.0.0.1");
         assertThat(properties.port()).isEqualTo(1);
+        // Moteur par défaut : clamd (Task 110.120).
+        assertThat(scanner).isInstanceOf(ClamdScanner.class);
+        assertThat(scanner.describe()).isEqualTo("host=127.0.0.1 port=1");
         // Le probe de démarrage a tourné contre un port fermé.
         assertThat(service.isAvailable()).isFalse();
     }

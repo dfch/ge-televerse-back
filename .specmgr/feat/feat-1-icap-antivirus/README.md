@@ -4,8 +4,8 @@ created: '2026-12-03T14:23:35.129+01:00'
 id: feat-1-icap-antivirus
 status: progress
 type: feat
-updated: '2026-12-04T13:49:15.000+01:00'
-version: 1.8.0
+updated: '2026-12-04T15:29:44.000+01:00'
+version: 1.9.0
 ---
 
 # Feature: ICAP (RFC 3507) support for the antivirus scan
@@ -56,7 +56,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 
 ### Acceptance Criteria
 
-- [ ] ACC-001: With no `app.antivirus.engine` set, every existing test case of `AntivirusServiceTest` keeps its assertions, in `AntivirusServiceTest` or, for the cases that test the clamd protocol, in the new `ClamdScannerTest`; only test setup helpers (for example `props()` and the constructors) change. The clamd path behaves as before.
+- [x] ACC-001: With no `app.antivirus.engine` set, every existing test case of `AntivirusServiceTest` keeps its assertions, in `AntivirusServiceTest` or, for the cases that test the clamd protocol, in the new `ClamdScannerTest`; only test setup helpers (for example `props()` and the constructors) change. The clamd path behaves as before.
 - [ ] ACC-002: Before the refactor, new tests cover the clamd startup probe, the periodic re-probe, and the client rebuild after a failed probe; they pass before and after Phase 110, and again after Phase 130.
 - [ ] ACC-003: Unit tests of `IcapScanner` against the in-process fake ICAP server (`testutil/FakeIcapServer`) cover: clean (204); clean (200, encapsulated 200, complete body); infected (200 + `X-Infection-Found`, signature name asserted); infected (200 + folded `X-Violations-Found`, signature names asserted); infected (encapsulated 403); infected with an unparsable header (`UNKNOWN`); 200 with truncated chunked body (technical failure); Preview with `100 Continue`; Preview with `0; ieof`; early final response during upload; server without preview; 5xx; malformed status line; oversized headers; connection refused; timeout. The clean, infected, `100 Continue` and `0; ieof` cases replay the responses recorded from the real stack (ACC-016), not responses written by hand.
 - [ ] ACC-004: Through the upload endpoint, with `engine=icap` and `fail-mode=closed`, an unreachable ICAP server returns `503 ANTIVIRUS_UNAVAILABLE`; with `fail-mode=open`, the upload is accepted and a WARN is logged.
@@ -189,11 +189,11 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 
 #### Phase 110: Scanner abstraction (no behaviour change)
 
-- [ ] Task 110.100: Introduce `MalwareScanner`, `ScanVerdict` and `ProbeResult`.
-- [ ] Task 110.110: Move the clamd protocol code into `ClamdScanner`; `AntivirusService` keeps policy, metrics and scheduling.
-- [ ] Task 110.120: Add `app.antivirus.engine` (default `clamd`, unknown value fails startup) and select the scanner bean from it.
-- [ ] Task 110.125: Change the package-private test constructor of `AntivirusService` to take a `MalwareScanner` instead of a `ClamavClient`; move the test cases of the clamd protocol to a `ClamdScannerTest` that keeps the `ClamavClient` mock.
-- [ ] Task 110.130: Adapt the setup helpers of `AntivirusServiceTest` and run the full suite; same test cases, same assertions, across `AntivirusServiceTest` and `ClamdScannerTest` (ACC-001).
+- [x] Task 110.100: Introduce `MalwareScanner`, `ScanVerdict` and `ProbeResult`.
+- [x] Task 110.110: Move the clamd protocol code into `ClamdScanner`; `AntivirusService` keeps policy, metrics and scheduling.
+- [x] Task 110.120: Add `app.antivirus.engine` (default `clamd`, unknown value fails startup) and select the scanner bean from it.
+- [x] Task 110.125: Change the package-private test constructor of `AntivirusService` to take a `MalwareScanner` instead of a `ClamavClient`; move the test cases of the clamd protocol to a `ClamdScannerTest` that keeps the `ClamavClient` mock. Done differently: the existing `AntivirusServiceTest` cases now build the service with a `ClamdScanner` around the `ClamavClient` mock, so they keep testing policy and protocol together with unchanged assertions; the new `ClamdScannerTest` tests the protocol alone.
+- [x] Task 110.130: Adapt the setup helpers of `AntivirusServiceTest` and run the full suite; same test cases, same assertions, across `AntivirusServiceTest` and `ClamdScannerTest` (ACC-001).
 
 #### Phase 115: Test stack and recorded exchanges
 
@@ -214,7 +214,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 
 #### Phase 130: Integration in the service
 
-- [ ] Task 130.100: Wire `IcapScanner` into `AntivirusService`: fail-mode, metrics, gauge, re-probe.
+- [ ] Task 130.100: Wire `IcapScanner` into `AntivirusService`: fail-mode, metrics, gauge, re-probe. Add the value `ICAP` to `AntivirusProperties.Engine` and its case to `AntivirusConfiguration` (Phase 110 added only `CLAMD`, so `icap` still fails startup).
 - [ ] Task 130.110: Add the best-effort `Max-Size` check, the `Max-Connections` WARN and the `Options-TTL` WARN.
 - [ ] Task 130.120: Clean server header values before logging (REQ-011) and log `ISTag` with infected verdicts.
 - [ ] Task 130.130: Log the engine in use at startup.
@@ -246,7 +246,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 
 ### Current Status
 
-**As of 2026-12-04**: In progress. Phases 100 and 105 done; next is Phase 110 (scanner abstraction). Baseline before the refactor, with the pin-down tests: 490 tests, 0 failures, 0 skipped. Planned and refined twice on 2026-12-04 (test strategy, then findings checked against the c-icap, c-icap-modules and ClamAV source and a real ClamAV scan); canary probe decided (REQ-017). Announced upstream in republique-et-canton-de-geneve/ge-televerse-back#1; fork tracking in dfch/ge-televerse-back#3.
+**As of 2026-12-04**: In progress. Phases 100, 105 and 110 done; next is Phase 115 (test stack and recorded exchanges). After Phase 110: 503 tests, 0 failures, 0 skipped. Planned and refined twice on 2026-12-04 (test strategy, then findings checked against the c-icap, c-icap-modules and ClamAV source and a real ClamAV scan); canary probe decided (REQ-017). Announced upstream in republique-et-canton-de-geneve/ge-televerse-back#1; fork tracking in dfch/ge-televerse-back#3.
 
 ### Blockers
 
@@ -255,6 +255,14 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 ### Updates
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-04 14:29:44.000Z - Phase 110 done: scanner abstraction
+
+New `MalwareScanner` (`scan`, `probe`, `refreshAfterFailedProbe`, `describe`), `ScanVerdict` (sealed: `Clean`, `Infected`) and `ProbeResult`. `ClamdScanner` holds the clamd code: `ClamavClient`, the PING bounded by `timeout`, the client rebuild, the clamd log lines with the same text. `AntivirusService` keeps the policy: enabled flag, `scan-timeout`, fail-mode, meters, gauge, scheduling; its only constructor takes a `MalwareScanner`. `app.antivirus.engine` (`ANTIVIRUS_ENGINE`, default `clamd`) is an enum with the single value `CLAMD` for now; `AntivirusConfiguration` selects the scanner with an exhaustive `switch`, and an unknown value fails the binding at startup. `ICAP` is added in Task 130.100, together with its scanner.
+
+Behaviour: unchanged, as the pin-down tests show (ACC-001, ACC-002 and ACC-023 pass after Phase 110). Two internal differences, both invisible from outside: `InfectedFileException` now carries an immutable list instead of a set (same names, same order, same log text); and an unexpected `ScanResult` type, which the sealed library type cannot produce, is now recorded once as an error instead of twice.
+
+Tests: `AntivirusServiceTest` changes only in its setup (constructor helpers, the new `engine` argument). New `ClamdScannerTest` (10 tests: verdict mapping, failure as an error, scan off the calling thread, PING up, down and bounded, rebuild, description). `AntivirusPropertiesTest`: default engine, `ANTIVIRUS_ENGINE`, unknown value rejected. `AntivirusWiringTest`: the scanner bean is a `ClamdScanner`. Full suite: 503 tests, 0 failures, 0 skipped.
 
 #### 2026-12-04 12:49:15.000Z - Pin-down tests before the refactor (Tasks 105.110 to 105.140)
 

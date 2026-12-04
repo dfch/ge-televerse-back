@@ -1,7 +1,9 @@
 package ch.ge.ael.geteleverse.config;
 
+import ch.ge.ael.geteleverse.config.AntivirusProperties.Engine;
 import ch.ge.ael.geteleverse.config.AntivirusProperties.FailMode;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.context.properties.bind.BindException;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.core.env.MapPropertySource;
@@ -15,19 +17,22 @@ import java.time.Duration;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Valeurs de {@code app.antivirus.*} figées avant l'ajout de {@code engine}
  * (feat-1-icap-antivirus Task 105.130) : défauts du record, valeurs de
- * {@code application.yml} et surcharge par variables d'environnement.
+ * {@code application.yml} et surcharge par variables d'environnement ; puis
+ * le choix du moteur (Task 110.120).
  */
 class AntivirusPropertiesTest {
 
     @Test
     void recordDefaults_whenNothingIsSet() {
-        var p = new AntivirusProperties(false, null, 0, null, null, null, null, null);
+        var p = new AntivirusProperties(false, null, null, 0, null, null, null, null, null);
 
         assertThat(p.enabled()).isFalse();
+        assertThat(p.engine()).isEqualTo(Engine.CLAMD);
         assertThat(p.host()).isEqualTo("clamav-svc");
         assertThat(p.port()).isEqualTo(3310);
         assertThat(p.timeout()).isEqualTo(Duration.ofSeconds(5));
@@ -39,7 +44,7 @@ class AntivirusPropertiesTest {
 
     @Test
     void blankHost_fallsBackToDefault() {
-        assertThat(new AntivirusProperties(true, "  ", 0, null, null, null, null, null).host())
+        assertThat(new AntivirusProperties(true, null, "  ", 0, null, null, null, null, null).host())
                 .isEqualTo("clamav-svc");
     }
 
@@ -68,6 +73,24 @@ class AntivirusPropertiesTest {
     @Test
     void applicationYml_failModeOpen_bindsCaseInsensitively() throws IOException {
         assertThat(bind(Map.of("app.antivirus.fail-mode", "open")).failMode()).isEqualTo(FailMode.OPEN);
+    }
+
+    @Test
+    void engine_defaultsToClamd_inApplicationYml() throws IOException {
+        assertThat(bind(Map.of()).engine()).isEqualTo(Engine.CLAMD);
+    }
+
+    @Test
+    void engine_environmentVariableSelectsClamd() throws IOException {
+        assertThat(bind(Map.of("ANTIVIRUS_ENGINE", "clamd")).engine()).isEqualTo(Engine.CLAMD);
+    }
+
+    @Test
+    void engine_unknownValue_failsBinding() {
+        // Pas de repli silencieux sur clamd : une faute de frappe doit arrêter le démarrage.
+        assertThatThrownBy(() -> bind(Map.of("ANTIVIRUS_ENGINE", "clamdd")))
+                .isInstanceOf(BindException.class)
+                .rootCause().hasMessageContaining("clamdd");
     }
 
     /**

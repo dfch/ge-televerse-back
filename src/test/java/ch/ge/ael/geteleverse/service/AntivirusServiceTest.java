@@ -29,6 +29,7 @@ import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -54,9 +55,7 @@ class AntivirusServiceTest {
     private static final String FILENAME = "facture.pdf";
 
     private static AntivirusProperties props(boolean enabled, FailMode failMode) {
-        return new AntivirusProperties(
-                enabled,
-                "localhost",
+        return new AntivirusProperties(enabled, null, "localhost",
                 3310,
                 Duration.ofSeconds(2),
                 Duration.ofSeconds(2),
@@ -64,6 +63,21 @@ class AntivirusServiceTest {
                 failMode,
                 Duration.ofSeconds(30)
         );
+    }
+
+    /**
+     * Service complet avec le scanner clamd : les cas de ce test couvrent la
+     * chaîne politique + protocole, comme avant l'extraction de ClamdScanner.
+     */
+    private static AntivirusService newService(AntivirusProperties props, MeterRegistry registry,
+                                               ClamavClient client) {
+        return new AntivirusService(props, registry, new ClamdScanner(props, () -> client));
+    }
+
+    /** Variante à factory : rend la reconstruction du client observable. */
+    private static AntivirusService newService(AntivirusProperties props, MeterRegistry registry,
+                                               Supplier<ClamavClient> clients) {
+        return new AntivirusService(props, registry, new ClamdScanner(props, clients));
     }
 
     private MeterRegistry registry() {
@@ -74,7 +88,7 @@ class AntivirusServiceTest {
     void scan_returnsEmpty_whenClean() {
         var client = mock(ClamavClient.class);
         when(client.scan(any(InputStream.class))).thenReturn(ScanResult.OK.INSTANCE);
-        var service = new AntivirusService(props(true, FailMode.CLOSED), registry(), client);
+        var service = newService(props(true, FailMode.CLOSED), registry(), client);
 
         StepVerifier.create(service.scan(PAYLOAD, FILENAME))
                 .verifyComplete();
@@ -86,7 +100,7 @@ class AntivirusServiceTest {
         var client = mock(ClamavClient.class);
         var virus = new ScanResult.VirusFound(Map.of("stream", List.of("Eicar-Test-Signature")));
         when(client.scan(any(InputStream.class))).thenReturn(virus);
-        var service = new AntivirusService(props(true, FailMode.CLOSED), registry(), client);
+        var service = newService(props(true, FailMode.CLOSED), registry(), client);
 
         StepVerifier.create(service.scan(PAYLOAD, FILENAME))
                 .expectErrorSatisfies(err -> {
@@ -105,7 +119,7 @@ class AntivirusServiceTest {
         // wrappée derrière `client.ping` ET `client.scan`. Ici on cible le scan.
         doThrow(new CommunicationException(new SocketException("Connection refused")))
                 .when(client).scan(any(InputStream.class));
-        var service = new AntivirusService(props(true, FailMode.CLOSED), registry(), client);
+        var service = newService(props(true, FailMode.CLOSED), registry(), client);
 
         StepVerifier.create(service.scan(PAYLOAD, FILENAME))
                 .expectError(AntivirusUnavailableException.class)
@@ -118,7 +132,7 @@ class AntivirusServiceTest {
         var client = mock(ClamavClient.class);
         doThrow(new CommunicationException(new SocketException("Connection refused")))
                 .when(client).scan(any(InputStream.class));
-        var service = new AntivirusService(props(true, FailMode.OPEN), registry(), client);
+        var service = newService(props(true, FailMode.OPEN), registry(), client);
 
         StepVerifier.create(service.scan(PAYLOAD, FILENAME))
                 .verifyComplete();
@@ -127,7 +141,7 @@ class AntivirusServiceTest {
     @Test
     void scan_isNoOp_whenDisabled() {
         var client = mock(ClamavClient.class);
-        var service = new AntivirusService(props(false, FailMode.CLOSED), registry(), client);
+        var service = newService(props(false, FailMode.CLOSED), registry(), client);
 
         StepVerifier.create(service.scan(PAYLOAD, FILENAME))
                 .verifyComplete();
@@ -141,7 +155,7 @@ class AntivirusServiceTest {
     // avant l'extraction de ClamdScanner, feat-1-icap-antivirus ACC-002).
 
     private static AntivirusProperties props(Duration timeout) {
-        return new AntivirusProperties(true, "localhost", 3310, timeout, Duration.ofSeconds(2),
+        return new AntivirusProperties(true, null, "localhost", 3310, timeout, Duration.ofSeconds(2),
                 DataSize.ofMegabytes(60), FailMode.CLOSED, Duration.ofSeconds(30));
     }
 
@@ -157,7 +171,7 @@ class AntivirusServiceTest {
     void startupProbe_marksAvailable_whenPingSucceeds() {
         var client = mock(ClamavClient.class);
         var registry = registry();
-        var service = new AntivirusService(props(true, FailMode.CLOSED), registry, client);
+        var service = newService(props(true, FailMode.CLOSED), registry, client);
 
         verify(client, times(1)).ping();
         assertThat(service.isAvailable()).isTrue();
@@ -169,7 +183,7 @@ class AntivirusServiceTest {
         var client = mock(ClamavClient.class);
         doThrow(refused()).when(client).ping();
         var registry = registry();
-        var service = new AntivirusService(props(true, FailMode.CLOSED), registry, client);
+        var service = newService(props(true, FailMode.CLOSED), registry, client);
 
         assertThat(service.isAvailable()).isFalse();
         assertThat(availableGauge(registry)).isEqualTo(0.0);
@@ -184,7 +198,7 @@ class AntivirusServiceTest {
         doAnswer(inv -> release.await(10, TimeUnit.SECONDS)).when(client).ping();
         try {
             long start = System.nanoTime();
-            var service = new AntivirusService(props(Duration.ofMillis(200)), registry(), client);
+            var service = newService(props(Duration.ofMillis(200)), registry(), client);
             long elapsedMs = Duration.ofNanos(System.nanoTime() - start).toMillis();
 
             assertThat(service.isAvailable()).isFalse();
@@ -201,7 +215,7 @@ class AntivirusServiceTest {
         var calls = new AtomicInteger();
         var client = mock(ClamavClient.class);
         doThrow(refused()).when(client).ping();
-        new AntivirusService(props(true, FailMode.CLOSED), registry(),
+        newService(props(true, FailMode.CLOSED), registry(),
                 () -> { calls.incrementAndGet(); return client; });
 
         // Seul le re-probe reconstruit le client ; le démarrage le crée une fois.
@@ -212,7 +226,7 @@ class AntivirusServiceTest {
     void reprobe_updatesAvailability_inBothDirections() {
         var client = mock(ClamavClient.class);
         var registry = registry();
-        var service = new AntivirusService(props(true, FailMode.CLOSED), registry, client);
+        var service = newService(props(true, FailMode.CLOSED), registry, client);
         assertThat(service.isAvailable()).isTrue();
 
         doThrow(refused()).when(client).ping();
@@ -232,7 +246,7 @@ class AntivirusServiceTest {
         var fresh = mock(ClamavClient.class);
         when(fresh.scan(any(InputStream.class))).thenReturn(ScanResult.OK.INSTANCE);
         var clients = new ArrayDeque<>(List.of(stale, fresh));
-        var service = new AntivirusService(props(true, FailMode.CLOSED), registry(), clients::poll);
+        var service = newService(props(true, FailMode.CLOSED), registry(), clients::poll);
 
         // Le client figé sur une IP périmée ne répond plus.
         doThrow(refused()).when(stale).ping();
@@ -252,7 +266,7 @@ class AntivirusServiceTest {
     void reprobe_keepsClient_whenPingSucceeds() {
         var calls = new AtomicInteger();
         var client = mock(ClamavClient.class);
-        var service = new AntivirusService(props(true, FailMode.CLOSED), registry(),
+        var service = newService(props(true, FailMode.CLOSED), registry(),
                 () -> { calls.incrementAndGet(); return client; });
 
         service.reprobeAvailability();
@@ -282,14 +296,14 @@ class AntivirusServiceTest {
     }
 
     private static AntivirusProperties propsWithScanTimeout(FailMode failMode, Duration scanTimeout) {
-        return new AntivirusProperties(true, "localhost", 3310, Duration.ofSeconds(2), scanTimeout,
+        return new AntivirusProperties(true, null, "localhost", 3310, Duration.ofSeconds(2), scanTimeout,
                 DataSize.ofMegabytes(60), failMode, Duration.ofSeconds(30));
     }
 
     @Test
     void meters_registeredWithTheirNamesAndTags_atConstruction() {
         var registry = registry();
-        new AntivirusService(props(false, FailMode.CLOSED), registry, mock(ClamavClient.class));
+        newService(props(false, FailMode.CLOSED), registry, mock(ClamavClient.class));
 
         assertThat(registry.getMeters().stream().map(m -> m.getId().getName()).distinct().sorted())
                 .containsExactly("televerse.av.available", "televerse.av.infections.total",
@@ -307,7 +321,7 @@ class AntivirusServiceTest {
         var client = mock(ClamavClient.class);
         when(client.scan(any(InputStream.class))).thenReturn(ScanResult.OK.INSTANCE);
         var registry = registry();
-        var service = new AntivirusService(props(true, FailMode.CLOSED), registry, client);
+        var service = newService(props(true, FailMode.CLOSED), registry, client);
 
         StepVerifier.create(service.scan(PAYLOAD, FILENAME)).verifyComplete();
 
@@ -320,7 +334,7 @@ class AntivirusServiceTest {
         when(client.scan(any(InputStream.class)))
                 .thenReturn(new ScanResult.VirusFound(Map.of("stream", List.of("Eicar-Test-Signature"))));
         var registry = registry();
-        var service = new AntivirusService(props(true, FailMode.CLOSED), registry, client);
+        var service = newService(props(true, FailMode.CLOSED), registry, client);
 
         StepVerifier.create(service.scan(PAYLOAD, FILENAME)).expectError(InfectedFileException.class).verify();
 
@@ -334,7 +348,7 @@ class AntivirusServiceTest {
             var client = mock(ClamavClient.class);
             doThrow(refused()).when(client).scan(any(InputStream.class));
             var registry = registry();
-            var service = new AntivirusService(props(true, failMode), registry, client);
+            var service = newService(props(true, failMode), registry, client);
 
             StepVerifier.create(service.scan(PAYLOAD, FILENAME).onErrorComplete()).verifyComplete();
 
@@ -345,7 +359,7 @@ class AntivirusServiceTest {
     @Test
     void meters_untouched_whenDisabled() {
         var registry = registry();
-        var service = new AntivirusService(props(false, FailMode.CLOSED), registry, mock(ClamavClient.class));
+        var service = newService(props(false, FailMode.CLOSED), registry, mock(ClamavClient.class));
 
         StepVerifier.create(service.scan(PAYLOAD, FILENAME)).verifyComplete();
 
@@ -358,7 +372,7 @@ class AntivirusServiceTest {
         var client = mock(ClamavClient.class);
         when(client.scan(any(InputStream.class)))
                 .thenReturn(new ScanResult.VirusFound(Map.of("stream", List.of("Eicar-Test-Signature"))));
-        var service = new AntivirusService(props(true, FailMode.OPEN), registry(), client);
+        var service = newService(props(true, FailMode.OPEN), registry(), client);
 
         StepVerifier.create(service.scan(PAYLOAD, FILENAME)).expectError(InfectedFileException.class).verify();
     }
@@ -370,7 +384,7 @@ class AntivirusServiceTest {
         doAnswer(inv -> { release.await(10, TimeUnit.SECONDS); return ScanResult.OK.INSTANCE; })
                 .when(client).scan(any(InputStream.class));
         var registry = registry();
-        var service = new AntivirusService(propsWithScanTimeout(FailMode.CLOSED, Duration.ofMillis(200)),
+        var service = newService(propsWithScanTimeout(FailMode.CLOSED, Duration.ofMillis(200)),
                 registry, client);
         try {
             StepVerifier.create(service.scan(PAYLOAD, FILENAME))
@@ -392,7 +406,7 @@ class AntivirusServiceTest {
         var client = mock(ClamavClient.class);
         doAnswer(inv -> { release.await(10, TimeUnit.SECONDS); return ScanResult.OK.INSTANCE; })
                 .when(client).scan(any(InputStream.class));
-        var service = new AntivirusService(propsWithScanTimeout(FailMode.OPEN, Duration.ofMillis(200)),
+        var service = newService(propsWithScanTimeout(FailMode.OPEN, Duration.ofMillis(200)),
                 registry(), client);
         try {
             StepVerifier.create(service.scan(PAYLOAD, FILENAME)).expectComplete().verify(Duration.ofSeconds(5));
@@ -408,7 +422,7 @@ class AntivirusServiceTest {
         doThrow(refused()).when(client).ping();
         when(client.scan(any(InputStream.class)))
                 .thenReturn(new ScanResult.VirusFound(Map.of("stream", List.of("Eicar-Test-Signature"))));
-        var service = new AntivirusService(props(true, FailMode.CLOSED), registry(), client);
+        var service = newService(props(true, FailMode.CLOSED), registry(), client);
         assertThat(service.isAvailable()).isFalse();
 
         StepVerifier.create(service.scan(PAYLOAD, FILENAME)).expectError(InfectedFileException.class).verify();
@@ -421,7 +435,7 @@ class AntivirusServiceTest {
     void scan_failure_marksUnavailable_withFailModeOpen() {
         var client = mock(ClamavClient.class);
         doThrow(refused()).when(client).scan(any(InputStream.class));
-        var service = new AntivirusService(props(true, FailMode.OPEN), registry(), client);
+        var service = newService(props(true, FailMode.OPEN), registry(), client);
         assertThat(service.isAvailable()).isTrue();
 
         StepVerifier.create(service.scan(PAYLOAD, FILENAME)).verifyComplete();
@@ -439,7 +453,7 @@ class AntivirusServiceTest {
             received.set(inv.<InputStream>getArgument(0).readAllBytes());
             return ScanResult.OK.INSTANCE;
         });
-        var service = new AntivirusService(props(true, FailMode.CLOSED), registry(), client);
+        var service = newService(props(true, FailMode.CLOSED), registry(), client);
 
         StepVerifier.create(service.scan(payload, FILENAME)).verifyComplete();
 
@@ -453,7 +467,7 @@ class AntivirusServiceTest {
         found.put("other", List.of("Sig.B", "Sig.C"));
         var client = mock(ClamavClient.class);
         when(client.scan(any(InputStream.class))).thenReturn(new ScanResult.VirusFound(found));
-        var service = new AntivirusService(props(true, FailMode.CLOSED), registry(), client);
+        var service = newService(props(true, FailMode.CLOSED), registry(), client);
 
         StepVerifier.create(service.scan(PAYLOAD, FILENAME))
                 .expectErrorSatisfies(err -> assertThat(((InfectedFileException) err).signatures())
@@ -489,7 +503,7 @@ class AntivirusServiceTest {
         var client = mock(ClamavClient.class);
         when(client.scan(any(InputStream.class)))
                 .thenReturn(new ScanResult.VirusFound(Map.of("stream", List.of("Eicar-Test-Signature"))));
-        var service = new AntivirusService(props(true, FailMode.CLOSED), registry(), client);
+        var service = newService(props(true, FailMode.CLOSED), registry(), client);
 
         StepVerifier.create(service.scan(PAYLOAD, FILENAME)).expectError(InfectedFileException.class).verify();
 
@@ -502,7 +516,7 @@ class AntivirusServiceTest {
     void log_scanFailed() {
         var client = mock(ClamavClient.class);
         doThrow(refused()).when(client).scan(any(InputStream.class));
-        var service = new AntivirusService(props(true, FailMode.OPEN), registry(), client);
+        var service = newService(props(true, FailMode.OPEN), registry(), client);
 
         StepVerifier.create(service.scan(PAYLOAD, FILENAME)).verifyComplete();
 
@@ -514,7 +528,7 @@ class AntivirusServiceTest {
     void log_unreachable_andClientRebuilt() {
         var client = mock(ClamavClient.class);
         doThrow(refused()).when(client).ping();
-        var service = new AntivirusService(props(true, FailMode.CLOSED), registry(), client);
+        var service = newService(props(true, FailMode.CLOSED), registry(), client);
         service.reprobeAvailability();
 
         assertThat(logLines(Level.WARN)).hasSize(2)
@@ -529,7 +543,7 @@ class AntivirusServiceTest {
         var client = mock(ClamavClient.class);
         doAnswer(inv -> release.await(10, TimeUnit.SECONDS)).when(client).ping();
         try {
-            new AntivirusService(props(Duration.ofMillis(200)), registry(), client);
+            newService(props(Duration.ofMillis(200)), registry(), client);
             assertThat(logLines(Level.WARN))
                     .containsExactly("Antivirus probe timeout host=localhost port=3310 timeout=PT0.2S");
         } finally {
@@ -539,7 +553,7 @@ class AntivirusServiceTest {
 
     @Test
     void log_disabled() {
-        new AntivirusService(props(false, FailMode.CLOSED), registry(), mock(ClamavClient.class));
+        newService(props(false, FailMode.CLOSED), registry(), mock(ClamavClient.class));
 
         assertThat(logLines(Level.INFO)).containsExactly(
                 "Antivirus disabled (app.antivirus.enabled=false) — uploads will proceed without AV scan");
@@ -548,7 +562,7 @@ class AntivirusServiceTest {
     @Test
     void reprobe_isNoOp_whenDisabled() {
         var client = mock(ClamavClient.class);
-        var service = new AntivirusService(props(false, FailMode.CLOSED), registry(), client);
+        var service = newService(props(false, FailMode.CLOSED), registry(), client);
 
         service.reprobeAvailability();
 

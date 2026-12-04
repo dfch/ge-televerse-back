@@ -241,6 +241,9 @@ app:
     # de chaque upload. Quand `enabled=false`, le service log « disabled »
     # au démarrage et `scan(...)` est un no-op — utile en dev local.
     enabled: true
+    # Moteur de scan. `clamd` (défaut) : protocole INSTREAM natif vers clamd.
+    # Une valeur inconnue fait échouer le démarrage.
+    engine: ${ANTIVIRUS_ENGINE:clamd}
     # DNS courte du service clamd dans le même namespace que l'app.
     # Surchargeable via env var pour pointer un autre namespace si besoin.
     host: ${ANTIVIRUS_HOST:clamav-svc}

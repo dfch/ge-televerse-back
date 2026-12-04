@@ -6,7 +6,8 @@ import org.springframework.util.unit.DataSize;
 import java.time.Duration;
 
 /**
- * Configuration du scan antivirus des uploads via clamd (protocole TCP natif 3310).
+ * Configuration du scan antivirus des uploads. Le moteur est choisi par
+ * {@code engine} ; seul {@code clamd} (protocole TCP natif 3310) existe pour l'instant.
  *
  * <p>Quand {@code enabled=true}, chaque upload passe par un PING au démarrage puis
  * un scan INSTREAM avant la branche image/PDF. Quand {@code enabled=false}, le
@@ -15,6 +16,9 @@ import java.time.Duration;
  *
  * @param enabled        active la création du client, le probe au démarrage et le scan
  *                       par upload. {@code false} = aucun appel réseau. Profil dev par défaut.
+ * @param engine         moteur de scan. {@code CLAMD} par défaut, pour que les déploiements
+ *                       existants gardent leur comportement sans changer leur configuration.
+ *                       Une valeur inconnue fait échouer le démarrage (liaison de l'enum).
  * @param host           nom DNS du service clamd. En prod : {@code clamav-svc} (même namespace,
  *                       résolution courte). Surchargeable via env var pour pointer un namespace
  *                       tiers ou un host externe.
@@ -41,6 +45,7 @@ import java.time.Duration;
 @ConfigurationProperties(prefix = "app.antivirus")
 public record AntivirusProperties(
         boolean enabled,
+        Engine engine,
         String host,
         int port,
         Duration timeout,
@@ -51,6 +56,7 @@ public record AntivirusProperties(
 ) {
 
     public AntivirusProperties {
+        if (engine == null) engine = Engine.CLAMD;
         if (host == null || host.isBlank()) host = "clamav-svc";
         if (port <= 0) port = 3310;
         if (timeout == null) timeout = Duration.ofSeconds(5);
@@ -58,6 +64,14 @@ public record AntivirusProperties(
         if (maxStreamSize == null) maxStreamSize = DataSize.ofMegabytes(60);
         if (failMode == null) failMode = FailMode.CLOSED;
         if (probeInterval == null) probeInterval = Duration.ofSeconds(30);
+    }
+
+    /**
+     * Moteur de scan antivirus ({@code app.antivirus.engine}).
+     */
+    public enum Engine {
+        /** Démon clamd, protocole INSTREAM TCP natif. */
+        CLAMD
     }
 
     /**
