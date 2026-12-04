@@ -299,7 +299,7 @@ Plan drafted from the analysis of `AntivirusService`, `AntivirusProperties`, `Up
 
 #### 2026-12-04 12:05:02.000Z - Test stack goes into the upstream PR
 
-The user decided that everything goes into the upstream PR for now, including `src/test/docker/icap/`; it is removed later if upstream asks. Supersedes the open question of 2026-12-04 ("whether it goes into the upstream PR"). Nothing is posted upstream without the user's explicit request.
+The user decided that everything this FEAT's tasks produce goes into the upstream PR for now: code, tests, `src/test/docker/icap/`, the fixtures, the French documentation and this FEAT folder; anything is removed later if upstream asks. "Everything" means only the output of this FEAT's tasks: the fork-only files (`AGENTS.md`, the `.en.md` files, the other FEATs) stay out of the PR, as Task 150.130 says. Supersedes the open question of 2026-12-04 ("whether it goes into the upstream PR"). Nothing is posted upstream without the user's explicit request.
 
 #### 2026-12-04 11:42:48.000Z - Upstream PR targets opensource
 
