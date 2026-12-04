@@ -12,9 +12,6 @@ import java.util.List;
  */
 public interface IcapVendorProfile {
 
-    /** Nom du profil, tel qu'en configuration ({@code app.antivirus.icap.profile}). */
-    String name();
-
     /** En-têtes dont la seule présence signale une infection. */
     List<String> infectionHeaders();
 

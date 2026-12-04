@@ -74,25 +74,22 @@ public final class IcapResponseParser {
      * Fin de la connexion. Une réponse dont le corps était en cours de lecture
      * est passée à {@code out} avec {@code bodyComplete=false}.
      *
-     * @return {@code true} si une réponse était commencée au moment de la fermeture
      * @throws IcapProtocolException si la connexion s'est fermée au milieu des en-têtes
      */
-    public boolean end(Consumer<IcapResponse> out) {
-        return switch (state) {
+    public void end(Consumer<IcapResponse> out) {
+        switch (state) {
             case HEAD -> {
                 if (headBytes > 0 || line.size() > 0) {
                     throw new IcapProtocolException("connection closed in the middle of the ICAP headers");
                 }
-                yield false;
             }
             case ENCAPSULATED_HEADERS ->
                     throw new IcapProtocolException("connection closed in the middle of the encapsulated headers");
             default -> {
                 out.accept(new IcapResponse(status, headers, httpStatus, false));
                 reset();
-                yield true;
             }
-        };
+        }
     }
 
     // --- En-têtes ICAP : ligne de statut et en-têtes jusqu'à la ligne vide.

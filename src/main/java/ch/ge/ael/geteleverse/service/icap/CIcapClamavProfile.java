@@ -27,11 +27,6 @@ public final class CIcapClamavProfile implements IcapVendorProfile {
     private static final Pattern THREAT = Pattern.compile("(?:^|;)\\s*Threat=([^;]*)");
 
     @Override
-    public String name() {
-        return "c-icap-clamav";
-    }
-
-    @Override
     public List<String> infectionHeaders() {
         return List.of("X-Infection-Found", "X-Violations-Found", "X-Virus-ID");
     }

@@ -85,16 +85,6 @@ final class AntivirusUploadSupport {
         }
     }
 
-    /** Propriétés communes : sécurité coupée, antivirus actif. */
-    static final String[] PROPERTIES = {
-            "app.security.enabled=false",
-            "spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.hazelcast.HazelcastAutoConfiguration",
-            "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=https://test.invalid/jwks",
-            "app.antivirus.enabled=true",
-            "app.antivirus.timeout=PT3S",
-            "app.antivirus.scan-timeout=PT60S"
-    };
-
     /**
      * Simule une session XL vide et un traitement qui réussit : un fichier que
      * l'antivirus laisse passer reçoit un {@code 200}.

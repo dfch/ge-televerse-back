@@ -119,14 +119,23 @@ public final class IcapScanner implements MalwareScanner {
 
     @Override
     public Mono<ScanVerdict> scan(byte[] bytes, String filename) {
-        if (notScanning) {
-            return Mono.error(new IcapProtocolException(
-                    "the ICAP server lets files through without scanning (EICAR canary found clean)"));
-        }
-        return respmod(bytes, filename);
+        // État du canari lu à l'abonnement, pas à l'assemblage du Mono.
+        return Mono.defer(() -> notScanning
+                ? Mono.error(new IcapProtocolException(
+                        "the ICAP server lets files through without scanning (EICAR canary found clean)"))
+                : respmod(bytes, filename));
     }
 
+    /**
+     * Les tampons de la requête sont construits à chaque abonnement : l'envoi les
+     * libère, et un second abonnement (un {@code retry}) enverrait sinon des
+     * tampons déjà libérés.
+     */
     private Mono<ScanVerdict> respmod(byte[] bytes, String filename) {
+        return Mono.defer(() -> respmodNow(bytes, filename));
+    }
+
+    private Mono<ScanVerdict> respmodNow(byte[] bytes, String filename) {
         var opts = options.get();
         Integer preview = opts == null ? null : opts.preview();
         int length = bytes.length;
@@ -165,7 +174,7 @@ public final class IcapScanner implements MalwareScanner {
         var host = icap.host();
         var port = icap.port();
         var timeout = antivirus.timeout();
-        return exchange(List.of(encoder.options()), List.of(), false)
+        return Mono.defer(() -> exchange(List.of(encoder.options()), List.of(), false))
                 .timeout(timeout)
                 .flatMap(r -> {
                     if (r.status() != 200) {
@@ -320,8 +329,12 @@ public final class IcapScanner implements MalwareScanner {
                         : Mono.empty())
                 // Une réponse finale peut arriver avant la fin de l'envoi, et le serveur
                 // fermer la connexion : l'erreur d'écriture qui suit n'est pas une panne,
-                // la réponse (ou son absence) décide.
-                .onErrorResume(e -> Mono.never());
+                // la réponse (ou son absence) décide. Une vraie panne d'écriture ne se
+                // voit sinon qu'au timeout du scan.
+                .onErrorResume(e -> {
+                    log.debug("ICAP request write ended early error={}", message(e));
+                    return Mono.never();
+                });
 
         return Flux.merge(send.then(Mono.<IcapResponse>empty()), finalResponse).next();
     }

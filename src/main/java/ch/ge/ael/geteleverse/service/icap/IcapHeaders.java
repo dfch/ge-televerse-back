@@ -39,9 +39,4 @@ public final class IcapHeaders {
     public boolean contains(String name) {
         return values.containsKey(name.toLowerCase(Locale.ROOT));
     }
-
-    @Override
-    public String toString() {
-        return values.keySet().toString();
-    }
 }
