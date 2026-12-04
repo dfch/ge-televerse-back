@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Spring Boot 4.1 / WebFlux backend (Java 21, Maven) for GE-Televerse: mobile document scan upload, converted to PDF. Single Maven module, base package `ch.ge.ael.geteleverse` (`config/`, `controller/`, `service/`, `model/`). No `mvnw` in the repo, so use system `mvn` (3.9+).
+Spring Boot 4.1 / WebFlux backend (Java 21, Maven) for GE-Televerse: mobile document scan upload, converted to PDF. Single Maven module, base package `ch.ge.ael.geteleverse` (`config/`, `controller/`, `service/`, `model/`). No `mvnw` in the repo, so use system `mvn` (3.9+) on Java 21, the POM's level (`mvn -v`; on a machine whose default Java is newer, set `JAVA_HOME` in `~/.mavenrc`, see `.specmgr/feat/feat-1-icap-antivirus/bin/100-160-*`).
 
 ## Commands
 - Run locally (no external services needed): `mvn spring-boot:run -Dspring-boot.run.profiles=dev`
@@ -33,17 +33,20 @@ Spring Boot 4.1 / WebFlux backend (Java 21, Maven) for GE-Televerse: mobile docu
 - Surefire needs the Mockito `-javaagent` and `@{argLine}` for JaCoCo, both already set in the POM. Do not replace `argLine` with a literal value, because that silently drops coverage.
 
 ## Tests
-- Mostly pure Mockito unit tests. Exceptions that load a Spring context: `DocumentControllerTest`, `MultipartLimitsTest`, `SchedulingPoolTest` and `AntivirusWiringTest`.
+- Mostly pure Mockito unit tests. Exceptions that load a Spring context: `DocumentControllerTest`, `MultipartLimitsTest`, `SchedulingPoolTest`, `AntivirusWiringTest` and the `AntivirusUploadIcap*Test` classes.
+- ICAP engine: unit tests use the in-process `testutil/FakeIcapServer`, which replays exchanges recorded on c-icap (`src/test/resources/fixtures/icap/`, re-record with `src/test/docker/icap/record-fixtures.sh`). `IcapScannerLiveTest`, `IcapNoEngineLiveTest` and `AntivirusUploadIcapTest` need the real stack of `src/test/docker/icap/` and the variables `ICAP_TEST_ENDPOINT` / `ICAP_TEST_NO_ENGINE_ENDPOINT`; without them they are skipped. Run them with `-Dicap.it.required=true`, which fails instead of skipping, and check the Surefire report: a skipped run proves nothing about the ICAP path.
+- Never commit an EICAR file or an EICAR literal (javac folds split literals into one constant): use `EicarCanary.bytes()` or the test signature `Televerse.Test.IcapMarker`.
 - OpenCV, ONNX and Ghostscript tests skip themselves when the native library or `gs` is missing (see `testutil/NativeProbes`). A green run without them proves nothing about those paths, so check that they actually ran.
 - Never validate PDF splitting without a real `gs` on PATH. The PDFBox fallback corrupts subset fonts. `PdfServiceTest` does real PDFBox conversions.
 - Validate Ghostscript changes by rendering, not by output size. The presets flatten transparency, so the service forces `-dColorConversionStrategy=/LeaveColorUnchanged`. See `src/test/resources/fixtures/README.md`.
 
 ## Runtime and config
 - `dev` profile: embedded Hazelcast, S3 faked on disk (`~/.ge-televerse/s3-dev/`), antivirus off, originator lock off, permissive CORS.
-- `app.antivirus.max-stream-size` must be >= `app.limits.multipart-ceiling` (and match clamd `StreamMaxLength`), or clamd silently truncates the stream.
+- `app.antivirus.engine` is `clamd` (default) or `icap`. `app.antivirus.host`, `.port` and `.max-stream-size` apply to clamd only. `app.antivirus.max-stream-size` must be >= `app.limits.multipart-ceiling` (and match clamd `StreamMaxLength`), or clamd silently truncates the stream; a lower value is logged as an ERROR at startup.
+- With `engine=icap`, the ICAP server must follow the contract in `src/test/docker/icap/README.md` (c-icap started after clamd, shared socket, `avscan` path, `ScanFileTypes`, `AlertExceedsMax yes`), or files pass unscanned. Each probe also scans EICAR (canary): a clean answer makes uploads fail as unavailable. Do not remove the canary.
 - `APP_CORS_ALLOWED_ORIGINS` and the indexed `APP_SESSIONCREATE_PROFILES_N_SUFFIX/PROFILE` variables replace the YAML list. Indexes must start at 0 with no gaps, or the app fails to start.
 - Actuator runs on a separate port, 9000.
-- The production image and CI pipeline live in a separate private repo. The `Dockerfile` here is dev-only.
+- The production image and CI pipeline live in a separate private repo. The `Dockerfile` here is dev-only. `src/test/docker/icap/` is test-only Docker material (c-icap + ClamAV); its README explains the workaround for the host's clamd AppArmor profile under rootless Docker.
 
 ## English translations (fork only)
 - The French docs are the reference. Seven have an English translation next to them, `<name>.en.md`: `README.md`, `docs/api.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md`, `charte_open_source.md`, `src/test/resources/fixtures/README.md`. Plan and glossary: `.specmgr/feat/feat-2-docs-en/`.
