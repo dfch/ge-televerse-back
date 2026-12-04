@@ -12,7 +12,7 @@ Spring Boot 4.1 / WebFlux backend (Java 21, Maven) for GE-Televerse: mobile docu
 ## Language and workflow
 - Commit messages, code comments and docs in the repo are written in French. Code identifiers are in English. (This file and the `.en.md` translations are in English; see "English translations".)
 - Commits use Conventional Commits with an optional scope, e.g. `fix(pdf): ...`.
-- Branch from `develop` and target PRs at `develop`, never `main`.
+- Fork branches start from `fork/main` and their PRs target `fork/main`. Upstream PRs (republique-et-canton-de-geneve/ge-televerse-back) target `opensource`, from a branch based on `upstream/opensource`; CONTRIBUTING.md still names `develop`, which the public repository does not have. Never target `main`.
 - User-visible changes go in `CHANGELOG.md` under `[Non publié]` (Ajouté / Modifié / Corrigé / Sécurité).
 - API changes (endpoints, error codes) also update `docs/api.md`, `docs/api.en.md` and the OpenAPI spec.
 - Match the comment style of the file you edit: comments explain *why*, not *what*.
