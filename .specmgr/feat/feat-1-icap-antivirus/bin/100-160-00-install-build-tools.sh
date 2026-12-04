@@ -20,7 +20,8 @@ case "${1:-}" in --dry-run) DRY=1;; "") ;; *) echo "usage: $0 [--dry-run]"; exit
 [ "$(id -u)" -ne 0 ] || { echo "FAIL: run as your user, not as root; the script calls sudo itself"; exit 1; }
 command -v apt-get >/dev/null || { echo "FAIL: apt-get not found (Ubuntu/Debian only)"; exit 1; }
 
-JDK_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+# Chemin du paquet Debian/Ubuntu, suffixé par l'architecture (amd64, arm64, ...).
+JDK_HOME="/usr/lib/jvm/java-21-openjdk-$(dpkg --print-architecture)"
 PKGS=(maven openjdk-21-jdk-headless)
 MARK='# feat-1-icap-antivirus Task 100.160: Maven sur le JDK 21'
 
@@ -46,6 +47,10 @@ fi
 
 rc="${HOME}/.mavenrc"
 line="export JAVA_HOME=${JDK_HOME}"
+# Un JAVA_HOME qui ne pointe sur rien casserait mvn sans message clair.
+if [ "${DRY}" = 0 ] && [ ! -x "${JDK_HOME}/bin/java" ]; then
+  echo "FAIL ${JDK_HOME}/bin/java not found; is openjdk-21-jdk-headless installed for $(dpkg --print-architecture)?"; exit 1
+fi
 if [ -f "${rc}" ] && grep -qxF "${line}" "${rc}"; then
   echo "OK ${rc} already sets JAVA_HOME=${JDK_HOME}"
 elif [ -f "${rc}" ] && grep -q 'JAVA_HOME' "${rc}"; then
