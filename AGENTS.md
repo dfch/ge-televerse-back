@@ -14,6 +14,7 @@ Spring Boot 4.1 / WebFlux backend (Java 21, Maven) for GE-Televerse: mobile docu
 - Commits use Conventional Commits with an optional scope, e.g. `fix(pdf): ...`.
 - Fork branches start from `fork/main` and their PRs target `fork/main`. Upstream PRs (republique-et-canton-de-geneve/ge-televerse-back) target `opensource`, from a branch based on `upstream/opensource`; CONTRIBUTING.md still names `develop`, which the public repository does not have. Never target `main`.
 - User-visible changes go in `CHANGELOG.md` under `[Non publié]` (Ajouté / Modifié / Corrigé / Sécurité).
+- In `.specmgr` documents, the `version` attribute of the frontmatter is the version of the specmgr schema, not of the document. Never change it; update only `updated`.
 - API changes (endpoints, error codes) also update `docs/api.md`, `docs/api.en.md` and the OpenAPI spec.
 - Match the comment style of the file you edit: comments explain *why*, not *what*.
 
