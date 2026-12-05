@@ -12,8 +12,7 @@ import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
 
@@ -25,7 +24,8 @@ import java.util.function.Supplier;
  *       {@code clamav-client} n'expose pas de connect-timeout dans ses
  *       constructeurs : un firewall qui blackhole les SYN (pas de RST) figerait
  *       le thread jusqu'au timeout TCP système (~75 s). Le PING est donc
- *       enveloppé dans un {@link CompletableFuture} borné.</li>
+ *       enveloppé dans un {@link CompletableFuture} borné, sans bloquer le
+ *       thread qui souscrit au probe.</li>
  *   <li><b>Reconstruction du client</b> : la lib gèle l'IP résolue dans un
  *       {@link java.net.InetSocketAddress} à la construction et ne ré-interroge
  *       jamais le DNS. Un pod clamd qui revient sur une nouvelle endpoint (ou un
@@ -80,35 +80,29 @@ public class ClamdScanner implements MalwareScanner {
     }
 
     /**
-     * PING borné par {@code app.antivirus.timeout}, exécuté sur le thread qui
-     * souscrit (le démarrage ou le re-probe planifié, jamais la boucle
-     * d'événements). Journalise l'échec avec l'hôte et le port.
+     * PING borné par {@code app.antivirus.timeout}. Le thread qui souscrit n'est
+     * pas bloqué : le PING tourne dans le {@link CompletableFuture}, comme avant,
+     * et le timeout l'abandonne sans attendre sa fin (une erreur qui arrive
+     * après est ignorée). Journalise l'échec avec l'hôte et le port.
+     * L'interruption du thread qui attend le résultat est traitée par
+     * {@link AntivirusService}, qui est celui qui attend.
      */
     @Override
     public Mono<ProbeResult> probe() {
-        return Mono.fromCallable(this::ping);
-    }
-
-    private ProbeResult ping() {
         var host = properties.host();
         var port = properties.port();
         var timeout = properties.timeout();
-        var future = CompletableFuture.runAsync(client::ping);
-        try {
-            future.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
-            return ProbeResult.UP;
-        } catch (TimeoutException e) {
-            future.cancel(true);
-            log.warn("Antivirus probe timeout host={} port={} timeout={}", host, port, timeout);
-            return ProbeResult.DOWN;
-        } catch (ExecutionException e) {
-            log.warn("Antivirus unreachable host={} port={} error={}", host, port, rootMessage(e));
-            return ProbeResult.DOWN;
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            log.warn("Antivirus probe interrupted host={} port={}", host, port);
-            return ProbeResult.DOWN;
-        }
+        return Mono.fromFuture(() -> CompletableFuture.runAsync(client::ping))
+                .thenReturn(ProbeResult.UP)
+                .onErrorResume(e -> {
+                    log.warn("Antivirus unreachable host={} port={} error={}", host, port, message(e));
+                    return Mono.just(ProbeResult.DOWN);
+                })
+                .timeout(timeout)
+                .onErrorResume(TimeoutException.class, e -> {
+                    log.warn("Antivirus probe timeout host={} port={} timeout={}", host, port, timeout);
+                    return Mono.just(ProbeResult.DOWN);
+                });
     }
 
     @Override
@@ -136,8 +130,9 @@ public class ClamdScanner implements MalwareScanner {
         return out;
     }
 
-    private static String rootMessage(Throwable t) {
-        var cause = t.getCause() != null ? t.getCause() : t;
+    /** Message de l'erreur du PING, sans l'enveloppe que le {@link CompletableFuture} peut lui ajouter. */
+    private static String message(Throwable t) {
+        var cause = t instanceof CompletionException && t.getCause() != null ? t.getCause() : t;
         var msg = cause.getMessage();
         return msg != null ? msg : cause.getClass().getSimpleName();
     }

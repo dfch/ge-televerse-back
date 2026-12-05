@@ -12,6 +12,7 @@ import io.micrometer.core.instrument.Timer;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import reactor.core.Exceptions;
 import reactor.core.publisher.Mono;
 
 import java.util.concurrent.TimeUnit;
@@ -188,10 +189,22 @@ public class AntivirusService {
      * Probe synchrone : tourne au démarrage et sur le thread du re-probe
      * planifié, jamais sur la boucle d'événements. Le scanner borne l'attente
      * par {@code app.antivirus.timeout} (par étape avec ICAP) et journalise
-     * lui-même l'échec.
+     * lui-même l'échec. Si ce thread est interrompu pendant l'attente (arrêt de
+     * l'application), le moteur est vu indisponible, sans exception, et le
+     * drapeau d'interruption reste posé.
      */
     private boolean probe() {
-        var result = scanner.probe().onErrorReturn(ProbeResult.DOWN).block();
+        ProbeResult result;
+        try {
+            result = scanner.probe().onErrorReturn(ProbeResult.DOWN).block();
+        } catch (RuntimeException e) {
+            if (!(Exceptions.unwrap(e) instanceof InterruptedException)) {
+                throw e;
+            }
+            Thread.currentThread().interrupt();
+            log.warn("Antivirus probe interrupted {}", scanner.describe());
+            result = ProbeResult.DOWN;
+        }
         boolean up = result != null && result.available();
         availableFlag.set(up ? 1 : 0);
         return up;
