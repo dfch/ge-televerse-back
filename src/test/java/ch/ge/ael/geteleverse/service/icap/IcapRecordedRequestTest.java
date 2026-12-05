@@ -124,7 +124,14 @@ class IcapRecordedRequestTest {
             var sentText = new String(sent, StandardCharsets.ISO_8859_1);
             var recordedText = new String(recordedRespmod(name), StandardCharsets.ISO_8859_1);
             assertThat(recordedText).contains("Allow: 204\r\n", "Content-Length: " + file.length + "\r\n");
-            assertThat(sentText).contains("Allow: 204\r\n", "Preview: 1024\r\n", "Content-Length: " + file.length + "\r\n");
+            assertThat(sentText).contains("Allow: 204\r\n", "Content-Length: " + file.length + "\r\n");
+            // Même Preview annoncé que c-icap-client : la taille du fichier s'il tient dans le preview du serveur.
+            var preview = java.util.regex.Pattern.compile("Preview: (\\d+)\r\n");
+            var recordedPreview = preview.matcher(recordedText);
+            var sentPreview = preview.matcher(sentText);
+            assertThat(recordedPreview.find()).isTrue();
+            assertThat(sentPreview.find()).isTrue();
+            assertThat(sentPreview.group(1)).isEqualTo(recordedPreview.group(1)).isEqualTo(String.valueOf(Math.min(1024, file.length)));
         }
     }
 }

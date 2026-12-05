@@ -164,7 +164,9 @@ public final class IcapScanner implements MalwareScanner {
         int length = bytes.length;
         var head = new ArrayList<ByteBuf>();
         var rest = new ArrayList<ByteBuf>();
-        head.add(encoder.respmodHead(preview, length));
+        // Preview annoncé : ce qui part vraiment en preview, comme c-icap-client. Un fichier
+        // plus petit que le preview du serveur annonce sa propre taille.
+        head.add(encoder.respmodHead(preview == null ? null : Math.min(preview, length), length));
         boolean awaitContinue;
         if (preview == null) {
             head.addAll(IcapRequestEncoder.chunks(bytes, 0, length));
@@ -201,11 +203,11 @@ public final class IcapScanner implements MalwareScanner {
                         if (canaryState != CanaryState.NOT_SCANNING) {
                             canaryState = CanaryState.NOT_SCANNING;
                             log.error("Antivirus answered clean without reading the file host={} port={} — the ICAP "
-                                    + "server lets files through without scanning (engine missing?); uploads are "
-                                    + "refused as unavailable", icap.host(), icap.port());
+                                    + "server lets files through without scanning (engine missing, file type not "
+                                    + "scanned or size limit?); uploads are refused as unavailable", icap.host(), icap.port());
                         }
                         throw new IcapProtocolException("ICAP status " + r.status() + " right after the preview, without "
-                                + "100 Continue: the ICAP server did not read the file (engine missing?)");
+                                + "100 Continue: the ICAP server did not read the file (engine missing, file type not scanned or size limit?)");
                     }
                     return verdict;
                 });
