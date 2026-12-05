@@ -138,7 +138,8 @@ class IcapScannerTest {
         assertThat(scan(scanner, content(500))).isEqualTo(ScanVerdict.Clean.INSTANCE);
 
         var request = server.connections().getLast().receivedText();
-        assertThat(request).contains("Preview: 1024\r\n", "Allow: 204\r\n").endsWith("\r\n0; ieof\r\n\r\n");
+        // Fichier plus petit que le preview du serveur (1024) : le Preview annoncé est sa taille.
+        assertThat(request).contains("Preview: 500\r\n", "Allow: 204\r\n").endsWith("\r\n0; ieof\r\n\r\n");
     }
 
     @Test
@@ -172,7 +173,7 @@ class IcapScannerTest {
         StepVerifier.create(scanner.scan(content(5000), "f.pdf"))
                 .expectErrorSatisfies(e -> assertThat(e).isInstanceOf(IcapProtocolException.class)
                         .hasMessage("ICAP status 204 right after the preview, without 100 Continue: "
-                                + "the ICAP server did not read the file (engine missing?)"))
+                                + "the ICAP server did not read the file (engine missing, file type not scanned or size limit?)"))
                 .verify(Duration.ofSeconds(5));
 
         // Seul le preview est parti : le serveur n'a jamais vu la suite du fichier.
@@ -182,8 +183,8 @@ class IcapScannerTest {
         // Même effet qu'un canari propre : l'upload suivant, même petit, est refusé sans connexion.
         assertThat(scanner.notScanning()).isTrue();
         assertThat(logs.lines(Level.ERROR)).contains(("Antivirus answered clean without reading the file host=127.0.0.1 "
-                + "port=%d — the ICAP server lets files through without scanning (engine missing?); uploads are "
-                + "refused as unavailable").formatted(server.port()));
+                + "port=%d — the ICAP server lets files through without scanning (engine missing, file type "
+                + "not scanned or size limit?); uploads are refused as unavailable").formatted(server.port()));
         int before = server.connections().size();
         StepVerifier.create(scanner.scan(content(100), "f.pdf"))
                 .expectError(IcapProtocolException.class).verify(Duration.ofSeconds(5));

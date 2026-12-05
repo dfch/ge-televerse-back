@@ -55,7 +55,8 @@ public final class IcapRequestEncoder {
      * En-têtes ICAP d'un {@code RESPMOD} suivis des en-têtes HTTP encapsulés,
      * jusqu'au début du corps chunké.
      *
-     * @param preview       taille du preview annoncé par le serveur, ou {@code null} sans preview
+     * @param preview       taille du preview envoyé (au plus celle annoncée par le serveur, et au
+     *                      plus celle du fichier), ou {@code null} sans preview
      * @param contentLength taille du fichier
      */
     public ByteBuf respmodHead(Integer preview, long contentLength) {
