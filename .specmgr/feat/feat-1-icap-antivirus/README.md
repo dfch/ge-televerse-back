@@ -4,8 +4,8 @@ created: '2026-12-03T14:23:35.129+01:00'
 id: feat-1-icap-antivirus
 status: progress
 type: feat
-updated: '2026-12-04T22:16:15.000+01:00'
-version: 1.17.0
+updated: '2026-12-05T04:25:07.000+01:00'
+version: 1.18.0
 ---
 
 # Feature: ICAP (RFC 3507) support for the antivirus scan
@@ -249,11 +249,21 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 - [ ] Task 150.130: Open the upstream PR against `opensource`, from a branch based on `upstream/opensource`, including `.specmgr/feat/feat-1-icap-antivirus/` without its `bin/` folder (Decisions Made, 2026-12-04 21:01) so upstream can see the plan (remove it later if upstream asks) and `src/test/docker/icap/` (both removed later if upstream asks), and without `AGENTS.md`, the `.en.md` files and the other FEATs, which stay in the fork. The PR description lists the impact items of the Design Notes.
 - [x] Task 150.140: Update AGENTS.md (fork only, English, not in the upstream PR): the integration test in "Tests" with `ICAP_TEST_ENDPOINT` and `-Dicap.it.required`; the `max-stream-size` rule in "Runtime and config" marked as clamd-only; `src/test/docker/icap/` as test-only Docker material next to the dev-only `Dockerfile`.
 
+#### Phase 160: Review follow-ups
+
+- [ ] Task 160.100: Record a no-engine exchange with a file larger than the preview (`no-engine-infected-continue`, review item I2): extend `record-fixtures.sh` and the fixtures README, keep the other recordings unchanged. State what c-icap without engine answers: `204` right after the preview, or `100 Continue` first.
+- [ ] Task 160.110: If Task 160.100 shows a `204` with no `100 Continue` before it, and the real stack with its engine never answers so for a scanned file larger than the preview (every allowed format and an unrecognised type), make that answer a technical failure for the `c-icap-clamav` profile, with fake-server tests on the recording and a live test. If the recording does not show it, change no code and record the result here.
+- [ ] Task 160.120: Check the request encoder against the recorded `c-icap-client` requests (review item I4): same framing of the preview, the chunks, `0; ieof` and the final chunk for the same input. Split the recorded responses in `FakeIcapServer` without the application's parser.
+- [ ] Task 160.130: Tests for the untested rejection branches of `IcapResponseParser` and `CIcapClamavProfile` (review item G6); each must give a technical failure or `UNKNOWN`, never a clean verdict.
+- [ ] Task 160.140: Remove the duplicated test helpers (review item S4) and the full-buffer copy in `IcapResponseParser.readHead` (review item S5).
+- [ ] Task 160.150: `ClamdScanner.probe()` no longer blocks its subscriber's thread (review item S7); the pinned clamd tests and log lines stay unchanged (ACC-001, ACC-002, ACC-023).
+- [ ] Task 160.160: Full suite with the stack and `-Dicap.it.required=true`, then stop the stack.
+
 ## Progress
 
 ### Current Status
 
-**As of 2026-12-04**: In progress. Phases 100 to 140 and the documentation of Phase 150 done; all acceptance criteria met. Review findings fixed (updates of 2026-12-04 21:03 and 21:16). Known limit, documented: after c-icap restarts without its engine, uploads pass unscanned until each pod's next canary probe (up to `probe-interval`); a client-side check of the `ISTag` of every answer (review item I1) is left for a follow-up feature. Open: Task 150.130 (pull requests; the upstream one only on the user's request). Full suite with the stack and `-Dicap.it.required=true`: 636 tests, 0 failures, 0 skipped. Planned and refined twice on 2026-12-04 (test strategy, then findings checked against the c-icap, c-icap-modules and ClamAV source and a real ClamAV scan); canary probe decided (REQ-017). Announced upstream in republique-et-canton-de-geneve/ge-televerse-back#1; fork tracking in dfch/ge-televerse-back#3.
+**As of 2026-12-04**: In progress. Phases 100 to 140 and the documentation of Phase 150 done; all acceptance criteria met. Review findings fixed (updates of 2026-12-04 21:03 and 21:16). Known limit, documented: after c-icap restarts without its engine, uploads pass unscanned until each pod's next canary probe (up to `probe-interval`); a client-side check of the `ISTag` of every answer (review item I1) is left for a separate feature (the user's decision). Phase 160 handles the remaining review items. Open: Task 150.130 (pull requests; the upstream one only on the user's request). Full suite with the stack and `-Dicap.it.required=true`: 636 tests, 0 failures, 0 skipped. Planned and refined twice on 2026-12-04 (test strategy, then findings checked against the c-icap, c-icap-modules and ClamAV source and a real ClamAV scan); canary probe decided (REQ-017). Announced upstream in republique-et-canton-de-geneve/ge-televerse-back#1; fork tracking in dfch/ge-televerse-back#3.
 
 ### Blockers
 
