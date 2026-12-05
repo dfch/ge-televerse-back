@@ -48,7 +48,8 @@ seulement pour cette pile.
   entre-temps, au plus `app.antivirus.probe-interval` (30 s par défaut), les
   fichiers qui tiennent dans le preview (1024 octets) passent sans être scannés.
   Les plus grands sont refusés : ce c-icap répond `204` dès le preview, alors
-  qu'avec son moteur il répond d'abord `100 Continue`. Cet ordre de démarrage est donc la vraie
+  qu'avec son moteur il répond d'abord `100 Continue`. Après ce premier refus,
+  l'application refuse tous les uploads du pod jusqu'au prochain canari infecté. Cet ordre de démarrage est donc la vraie
   protection, pas le canari. Si clamd tombe *après* le démarrage de c-icap, c-icap répond
   `500 Server error` et reprend seul quand clamd revient.
 - **Socket partagé.** `clamd_mod` n'utilise jamais INSTREAM : il passe à clamd

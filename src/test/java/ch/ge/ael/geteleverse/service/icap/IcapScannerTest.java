@@ -179,8 +179,21 @@ class IcapScannerTest {
         var request = server.connections().getLast().receivedText();
         assertThat(request).contains("Preview: 1024\r\n").endsWith(
                 new String(content(5000), 0, 1024, StandardCharsets.ISO_8859_1) + "\r\n0\r\n\r\n");
-        // L'état du canari ne change pas : c'est le probe suivant qui le décide.
-        assertThat(scanner.verified()).isTrue();
+        // Même effet qu'un canari propre : l'upload suivant, même petit, est refusé sans connexion.
+        assertThat(scanner.notScanning()).isTrue();
+        assertThat(logs.lines(Level.ERROR)).contains(("Antivirus answered clean without reading the file host=127.0.0.1 "
+                + "port=%d — the ICAP server lets files through without scanning (engine missing?); uploads are "
+                + "refused as unavailable").formatted(server.port()));
+        int before = server.connections().size();
+        StepVerifier.create(scanner.scan(content(100), "f.pdf"))
+                .expectError(IcapProtocolException.class).verify(Duration.ofSeconds(5));
+        assertThat(server.connections()).hasSize(before);
+
+        // Un canari infecté rouvre.
+        enqueueProbe(OPTIONS);
+        assertThat(scanner.probe().block(Duration.ofSeconds(5))).isEqualTo(ProbeResult.UP);
+        server.enqueue(Script.script().replyAndClose(lastChunk(1), NO_CONTENT));
+        assertThat(scan(scanner, content(100))).isEqualTo(ScanVerdict.Clean.INSTANCE);
     }
 
     @Test

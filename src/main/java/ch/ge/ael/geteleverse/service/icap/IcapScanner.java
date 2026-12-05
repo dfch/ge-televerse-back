@@ -55,7 +55,8 @@ import java.util.concurrent.atomic.AtomicReference;
  *       qui redémarre sans moteur entre deux probes rend des verdicts propres
  *       jusqu'au probe suivant, au plus {@code app.antivirus.probe-interval}, pour
  *       les fichiers qui tiennent dans le preview ; les plus grands sont refusés
- *       comme une panne (point « Scan »). Le
+ *       comme une panne (point « Scan »), et le premier d'entre eux met le
+ *       scanner dans l'état « ne scanne pas », qui refuse aussi les petits. Le
  *       canari ne passe pas par {@code AntivirusService} : ni métrique de scan,
  *       ni log de malware.</li>
  * </ul>
@@ -194,6 +195,15 @@ public final class IcapScanner implements MalwareScanner {
                     // profil dont le moteur lit toujours tout le fichier, ce verdict propre vient
                     // d'un serveur qui n'a pas scanné.
                     if (awaitContinue && !a.continued() && profile.readsWholeFileBeforeClean()) {
+                        // Même constat qu'un canari propre : le serveur ne scanne pas. Les uploads
+                        // suivants, petits fichiers compris, sont refusés sans attendre le prochain
+                        // probe ; un canari infecté rouvre.
+                        if (canaryState != CanaryState.NOT_SCANNING) {
+                            canaryState = CanaryState.NOT_SCANNING;
+                            log.error("Antivirus answered clean without reading the file host={} port={} — the ICAP "
+                                    + "server lets files through without scanning (engine missing?); uploads are "
+                                    + "refused as unavailable", icap.host(), icap.port());
+                        }
                         throw new IcapProtocolException("ICAP status " + r.status() + " right after the preview, without "
                                 + "100 Continue: the ICAP server did not read the file (engine missing?)");
                     }
