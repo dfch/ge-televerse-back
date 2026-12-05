@@ -4,8 +4,8 @@ created: '2026-12-03T14:23:35.129+01:00'
 id: feat-1-icap-antivirus
 status: progress
 type: feat
-updated: '2026-12-05T15:37:07.814+01:00'
-version: 1.19.0
+updated: '2026-12-05T15:47:47.000+01:00'
+version: 1.19.1
 ---
 
 # Feature: ICAP (RFC 3507) support for the antivirus scan
@@ -434,6 +434,10 @@ Plan drafted from the analysis of `AntivirusService`, `AntivirusProperties`, `Up
 ### Decisions Made
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-05 14:47:47.000Z - Rule scope of Task 160.110 confirmed
+
+The user confirmed the first choice of the entry below: the rule applies to any clean verdict given without `100 Continue` for a file larger than the preview, not only to a `204`. The other two choices (canary state, interrupted probe) are still open. FEAT feat-13-icap-istag-check is deferred (its plan gives the reason).
 
 #### 2026-12-05 14:35:47.000Z - Phase 160: rule on any clean verdict, interruption handled in the service
 
