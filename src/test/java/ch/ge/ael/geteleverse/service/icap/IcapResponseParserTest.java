@@ -178,6 +178,32 @@ class IcapResponseParserTest {
         });
     }
 
+    @ParameterizedTest
+    @EnumSource(Split.class)
+    void endOfHeaders_isFoundAfterAStrayCarriageReturn(Split split) {
+        // « \r\r\n\r\n » : le premier CR n'entame pas la fin des en-têtes, le second oui.
+        var r = parse(ascii("ICAP/1.0 204 Unmodified\r\nISTag: \"x\"\r\r\n\r\nICAP/1.0 204 Unmodified\r\n\r\n"), split);
+
+        assertThat(statuses(r)).containsExactly(204, 204);
+        assertThat(r.getFirst().headers().first("ISTag")).isEqualTo("\"x\"");
+    }
+
+    @Test
+    void manyHeaderLines_upToTheLimit_areAllRead() {
+        // 16 Ko d'en-têtes en lignes courtes : le cas où le lecteur voit le plus de fins de ligne.
+        var sb = new StringBuilder("ICAP/1.0 204 Unmodified\r\n");
+        int lines = 0;
+        while (sb.length() + 8 <= IcapResponseParser.MAX_HEADER_BYTES - 2) {
+            sb.append("X-A: b\r\n");
+            lines++;
+        }
+        int expected = lines;
+        var r = parse(ascii(sb + "\r\n"), Split.WHOLE);
+
+        assertThat(expected).isGreaterThan(2000);
+        assertThat(r).singleElement().satisfies(x -> assertThat(x.headers().all("X-A")).hasSize(expected));
+    }
+
     @Test
     void closedBeforeAnyByte_isNoResponse() {
         assertThat(parse(new byte[0], Split.WHOLE)).isEmpty();

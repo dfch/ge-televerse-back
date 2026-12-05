@@ -40,6 +40,8 @@ public final class IcapResponseParser {
     private final ByteArrayOutputStream line = new ByteArrayOutputStream();
     private final ByteArrayOutputStream head = new ByteArrayOutputStream();
     private int headBytes;
+    /** Nombre d'octets de « \r\n\r\n » reçus à la suite, de 0 à 4. */
+    private int headEnd;
 
     // Réponse en cours de lecture.
     private int status;
@@ -101,13 +103,12 @@ public final class IcapResponseParser {
                 throw new IcapProtocolException("ICAP headers larger than " + MAX_HEADER_BYTES + " bytes");
             }
             head.write(b);
-            int n = head.size();
-            byte[] h = null;
-            if (n >= 4 && b == '\n') {
-                h = head.toByteArray();
-            }
-            if (h != null && h[n - 2] == '\r' && h[n - 3] == '\n' && h[n - 4] == '\r') {
-                onHead(new String(h, 0, n - 4, StandardCharsets.ISO_8859_1), out);
+            // Fin des en-têtes « \r\n\r\n » suivie octet par octet : le tampon n'est
+            // copié qu'une fois, à la fin, et non à chaque fin de ligne.
+            headEnd = b == (headEnd % 2 == 0 ? '\r' : '\n') ? headEnd + 1 : (b == '\r' ? 1 : 0);
+            if (headEnd == 4) {
+                var text = head.toString(StandardCharsets.ISO_8859_1);
+                onHead(text.substring(0, text.length() - 4), out);
                 return;
             }
         }
@@ -118,6 +119,7 @@ public final class IcapResponseParser {
         status = parseStatusLine(lines[0]);
         headers = parseHeaders(lines, 1);
         head.reset();
+        headEnd = 0;
 
         if (status == 100 || status == 204) {
             // Ni l'un ni l'autre n'a de corps, quel que soit l'en-tête Encapsulated.
@@ -317,6 +319,7 @@ public final class IcapResponseParser {
         state = State.HEAD;
         head.reset();
         headBytes = 0;
+        headEnd = 0;
         line.reset();
         encapsulated = null;
         encapsulatedHeaders.reset();
