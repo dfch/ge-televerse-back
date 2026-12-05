@@ -190,8 +190,9 @@ frame a report and to avoid duplicate reports about intended behavior.
   shows that the ICAP server does not scan, the upload fails rather than storing an
   unscanned file. Known limit: an ICAP server that restarts without engine is seen
   only at the next probe, at most `app.antivirus.probe-interval` (30 s by default)
-  later; the start contract of the server prevents this case (README, Antivirus
-  section).
+  later; until then, only the files that fit in the ICAP preview (1024 bytes for
+  c-icap) pass without being scanned, and larger files are refused. The start
+  contract of the server prevents this case (README, Antivirus section).
 - **File type check.** PDF/image routing is based on the *magic bytes* of the
   content, not on the `Content-Type` declared by the client, and an allowlist of
   formats is applied.

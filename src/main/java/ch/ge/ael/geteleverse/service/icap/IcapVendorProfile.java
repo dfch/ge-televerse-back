@@ -21,4 +21,18 @@ public interface IcapVendorProfile {
      * encore nettoyées.
      */
     List<String> signatures(IcapHeaders headers);
+
+    /**
+     * {@code true} si le serveur, quand il scanne, demande toujours la suite d'un
+     * fichier plus grand que le preview par un {@code 100 Continue} avant de
+     * rendre un verdict propre. Un verdict propre rendu dès le preview d'un tel
+     * fichier est alors une panne technique et non un verdict : le serveur n'a
+     * pas lu le fichier.
+     *
+     * <p>{@code false} par défaut : la RFC 3507 permet à un serveur de répondre
+     * {@code 204} d'après le preview seul, ce n'est pas une règle générale.</p>
+     */
+    default boolean readsWholeFileBeforeClean() {
+        return false;
+    }
 }

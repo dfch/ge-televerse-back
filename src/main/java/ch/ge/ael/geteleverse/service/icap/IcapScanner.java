@@ -21,6 +21,7 @@ import javax.net.ssl.SSLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -38,7 +39,10 @@ import java.util.concurrent.atomic.AtomicReference;
  *       dernier {@code OPTIONS} en a annoncé un ; sinon le fichier entier. La
  *       réponse est lue pendant l'envoi : une réponse finale reçue avant la fin
  *       de l'envoi est retenue, et l'erreur d'écriture qui suit est ignorée
- *       (REQ-003).</li>
+ *       (REQ-003). Avec le profil c-icap, un verdict propre rendu dès le preview
+ *       d'un fichier plus grand que lui, sans {@code 100 Continue}, est une panne
+ *       technique : le serveur n'a pas lu le fichier
+ *       ({@link IcapVendorProfile#readsWholeFileBeforeClean()}).</li>
  *   <li><b>Fin</b> : la connexion est fermée dans tous les cas, annulation et
  *       timeout compris (le timeout du scan est posé par {@code AntivirusService}).</li>
  *   <li><b>Sonde canari</b> (REQ-017) : après un {@code OPTIONS} réussi, le probe
@@ -49,7 +53,9 @@ import java.util.concurrent.atomic.AtomicReference;
  *       scans d'upload sont des pannes techniques (le fail-mode décide) : un
  *       serveur jamais vérifié ne rend pas de verdict propre. Limite : un c-icap
  *       qui redémarre sans moteur entre deux probes rend des verdicts propres
- *       jusqu'au probe suivant, au plus {@code app.antivirus.probe-interval}. Le
+ *       jusqu'au probe suivant, au plus {@code app.antivirus.probe-interval}, pour
+ *       les fichiers qui tiennent dans le preview ; les plus grands sont refusés
+ *       comme une panne (point « Scan »). Le
  *       canari ne passe pas par {@code AntivirusService} : ni métrique de scan,
  *       ni log de malware.</li>
  * </ul>
@@ -175,13 +181,23 @@ public final class IcapScanner implements MalwareScanner {
             awaitContinue = true;
         }
         return exchange(head, rest, awaitContinue)
-                .doOnNext(r -> log.debug("ICAP scan response filename={} status={} httpStatus={} complete={}",
-                        filename, r.status(), r.httpStatus(), r.bodyComplete()))
-                .map(r -> {
+                .doOnNext(a -> log.debug("ICAP scan response filename={} status={} httpStatus={} complete={} continued={}",
+                        filename, a.response().status(), a.response().httpStatus(), a.response().bodyComplete(),
+                        a.continued()))
+                .map(a -> {
+                    var r = a.response();
                     var verdict = IcapVerdicts.of(r, profile);
-                    return verdict instanceof ScanVerdict.Infected infected
-                            ? infected.withIstag(IcapText.clean(r.headers().first("ISTag")))
-                            : verdict;
+                    if (verdict instanceof ScanVerdict.Infected infected) {
+                        return infected.withIstag(IcapText.clean(r.headers().first("ISTag")));
+                    }
+                    // Seul le preview est parti et le serveur n'a pas demandé la suite : pour un
+                    // profil dont le moteur lit toujours tout le fichier, ce verdict propre vient
+                    // d'un serveur qui n'a pas scanné.
+                    if (awaitContinue && !a.continued() && profile.readsWholeFileBeforeClean()) {
+                        throw new IcapProtocolException("ICAP status " + r.status() + " right after the preview, without "
+                                + "100 Continue: the ICAP server did not read the file (engine missing?)");
+                    }
+                    return verdict;
                 });
     }
 
@@ -191,6 +207,7 @@ public final class IcapScanner implements MalwareScanner {
         var port = icap.port();
         var timeout = antivirus.timeout();
         return Mono.defer(() -> exchange(List.of(encoder.options()), List.of(), false))
+                .map(Answer::response)
                 .timeout(timeout)
                 .flatMap(r -> {
                     if (r.status() != 200) {
@@ -303,11 +320,19 @@ public final class IcapScanner implements MalwareScanner {
     }
 
     /**
+     * Réponse finale d'un échange.
+     *
+     * @param continued {@code true} si un {@code 100 Continue} l'a précédée
+     */
+    private record Answer(IcapResponse response, boolean continued) {
+    }
+
+    /**
      * Une requête sur une connexion neuve, jusqu'à la première réponse finale
      * (un {@code 100 Continue} déclenche l'envoi de {@code rest}). La connexion
      * est fermée à la fin, sur erreur et sur annulation.
      */
-    private Mono<IcapResponse> exchange(List<ByteBuf> head, List<ByteBuf> rest, boolean awaitContinue) {
+    private Mono<Answer> exchange(List<ByteBuf> head, List<ByteBuf> rest, boolean awaitContinue) {
         return Mono.usingWhen(
                 client.connect(),
                 conn -> exchange(conn, head, rest, awaitContinue),
@@ -316,13 +341,14 @@ public final class IcapScanner implements MalwareScanner {
                 IcapScanner::close);
     }
 
-    private static Mono<IcapResponse> exchange(Connection conn, List<ByteBuf> head, List<ByteBuf> rest,
-                                               boolean awaitContinue) {
+    private static Mono<Answer> exchange(Connection conn, List<ByteBuf> head, List<ByteBuf> rest,
+                                         boolean awaitContinue) {
         var parser = new IcapResponseParser();
         Sinks.Empty<Void> continued = Sinks.empty();
+        var sawContinue = new AtomicBoolean();
 
         // map est appelé dans onNext, avant que Reactor Netty ne libère le tampon reçu.
-        Mono<IcapResponse> finalResponse = conn.inbound().receive()
+        Mono<Answer> finalResponse = conn.inbound().receive()
                 .map(buf -> {
                     var out = new ArrayList<IcapResponse>();
                     parser.feed(buf, out::add);
@@ -336,12 +362,14 @@ public final class IcapScanner implements MalwareScanner {
                 .concatMapIterable(list -> list)
                 .filter(r -> {
                     if (r.status() == 100) {
+                        sawContinue.set(true);
                         continued.tryEmitEmpty();
                         return false;
                     }
                     return true;
                 })
                 .next()
+                .map(r -> new Answer(r, sawContinue.get()))
                 .switchIfEmpty(Mono.error(() -> new IcapProtocolException("connection closed without an ICAP response")));
 
         Mono<Void> send = conn.outbound().send(Flux.fromIterable(head)).then()
@@ -357,7 +385,7 @@ public final class IcapScanner implements MalwareScanner {
                     return Mono.never();
                 });
 
-        return Flux.merge(send.then(Mono.<IcapResponse>empty()), finalResponse).next();
+        return Flux.merge(send.then(Mono.<Answer>empty()), finalResponse).next();
     }
 
     private static Mono<Void> close(Connection conn) {

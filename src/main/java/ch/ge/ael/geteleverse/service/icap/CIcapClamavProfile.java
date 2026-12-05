@@ -49,6 +49,21 @@ public final class CIcapClamavProfile implements IcapVendorProfile {
         return new ArrayList<>(out);
     }
 
+    /**
+     * Avec le chemin {@code avscan} du contrat ({@code mode=simple}, tous les
+     * groupes de types scannés), {@code virus_scan} ne décide rien d'après le
+     * preview : il répond {@code 100 Continue}, lit tout le fichier, puis le
+     * passe au moteur. Vérifié sur la pile de test pour PDF, JPEG, PNG, TIFF et
+     * des types non reconnus, propres et infectés. Démarré sans moteur, il
+     * répond {@code 204} dès le preview (« Antivirus engine is not available,
+     * allow 204 », échange enregistré {@code no-engine-infected-continue}) : le
+     * fichier n'a pas été scanné.
+     */
+    @Override
+    public boolean readsWholeFileBeforeClean() {
+        return true;
+    }
+
     /** Menaces d'un {@code X-Violations-Found} : la 2e ligne de chaque groupe de quatre. */
     private static List<String> violations(List<String> lines) {
         var out = new ArrayList<String>();

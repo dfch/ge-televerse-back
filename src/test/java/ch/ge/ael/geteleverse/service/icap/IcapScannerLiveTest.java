@@ -97,6 +97,29 @@ class IcapScannerLiveTest {
     }
 
     @Test
+    void everyAllowedFormat_andAnUnknownType_largerThanThePreview_getAVerdict() {
+        // Le profil c-icap refuse un verdict propre rendu dès le preview, sans 100 Continue :
+        // le vrai moteur ne répond jamais ainsi, quel que soit le type du fichier.
+        scanner.probe().block(Duration.ofSeconds(10));
+        var heads = java.util.Map.of(
+                "PDF", "%PDF-1.4\n".getBytes(StandardCharsets.US_ASCII),
+                "JPEG", new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0},
+                "PNG", new byte[] {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'},
+                "TIFF", new byte[] {'I', 'I', '*', 0},
+                "unknown", new byte[] {1, 2, 3, 4});
+        heads.forEach((name, head) -> {
+            for (int size : new int[] {1025, 200_000}) {
+                var bytes = clean(size);
+                System.arraycopy(head, 0, bytes, 0, head.length);
+                assertThat(scan(bytes)).as("%s %d clean", name, size).isEqualTo(ScanVerdict.Clean.INSTANCE);
+                assertThat(scan(withMarkerAtTheEnd(bytes))).as("%s %d infected", name, size)
+                        .isInstanceOfSatisfying(ScanVerdict.Infected.class,
+                                v -> assertThat(v.signatures()).containsExactly(MARKER_SIGNATURE));
+            }
+        });
+    }
+
+    @Test
     void markerAtTheEndOfALargeFile() {
         scanner.probe().block(Duration.ofSeconds(10));
         assertInfected(scan(withMarkerAtTheEnd(clean(20 * 1024 * 1024))), MARKER_SIGNATURE);

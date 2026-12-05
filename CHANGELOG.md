@@ -25,7 +25,9 @@ d'intégration et n'est jamais commitée dans le POM.
   dépendance ajoutée, TLS en option. Chaque probe scanne aussi la chaîne EICAR :
   un serveur ICAP qui laisse passer sans scanner (c-icap démarré sans moteur) rend
   l'antivirus indisponible au lieu de valider chaque upload, et aucun upload n'est
-  scanné avant un premier canari infecté. Mêmes codes d'erreur, même API, mêmes métriques.
+  scanné avant un premier canari infecté. Avec c-icap, un `204` rendu dès le
+  preview d'un fichier plus grand que lui, sans `100 Continue`, est une panne et
+  non un verdict propre : c'est la réponse d'un c-icap sans moteur. Mêmes codes d'erreur, même API, mêmes métriques.
   Le serveur ICAP doit respecter un contrat de configuration (README, section
   Antivirus) ; une pile de test c-icap + ClamAV le décrit dans
   `src/test/docker/icap/`.

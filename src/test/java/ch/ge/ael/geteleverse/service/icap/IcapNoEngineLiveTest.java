@@ -6,13 +6,21 @@ import ch.ge.ael.geteleverse.config.IcapProperties;
 import ch.ge.ael.geteleverse.controller.AntivirusUnavailableException;
 import ch.ge.ael.geteleverse.service.AntivirusService;
 import ch.ge.ael.geteleverse.service.ProbeResult;
+import ch.ge.ael.geteleverse.service.ScanVerdict;
 import ch.ge.ael.geteleverse.testutil.IcapTestEndpoint;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
 import org.springframework.util.unit.DataSize;
 import reactor.test.StepVerifier;
 
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Arrays;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -45,5 +53,106 @@ class IcapNoEngineLiveTest {
         StepVerifier.create(service.scan(EicarCanary.bytes(), "f.txt"))
                 .expectError(AntivirusUnavailableException.class)
                 .verify(Duration.ofSeconds(10));
+    }
+
+    /**
+     * c-icap redémarré sans moteur entre deux probes (constat I2 de la revue) : le
+     * scanner, vérifié contre le vrai moteur, parle ensuite au c-icap sans moteur à
+     * la même adresse. Un relais TCP local tient lieu de cette adresse.
+     */
+    @Test
+    void afterARestartWithoutEngine_aFileLargerThanThePreviewIsRefused_beforeTheNextProbe() throws IOException {
+        var engine = IcapTestEndpoint.require();
+        var noEngine = IcapTestEndpoint.require("ICAP_TEST_NO_ENGINE_ENDPOINT");
+        var antivirus = new AntivirusProperties(true, null, null, 0, Duration.ofSeconds(5), Duration.ofSeconds(30),
+                DataSize.ofMegabytes(60), FailMode.CLOSED, null);
+        try (var relay = new Relay(engine)) {
+            var scanner = new IcapScanner(antivirus, new IcapProperties("127.0.0.1", relay.port(), null, false, null, null),
+                    new CIcapClamavProfile(), null, new IcapScanner.Limits(null, 8, Duration.ofSeconds(30)));
+            var large = withMarkerAtTheEnd(5000);
+            var small = withMarkerAtTheEnd(500);
+
+            // Avec le moteur : canari infecté, 100 Continue puis verdict pour le grand fichier.
+            assertThat(scanner.probe().block(Duration.ofSeconds(10))).isEqualTo(ProbeResult.UP);
+            assertThat(scanner.options().preview()).isEqualTo(1024);
+            assertThat(scanner.scan(large, "f.pdf").block(Duration.ofSeconds(10))).isInstanceOf(ScanVerdict.Infected.class);
+            assertThat(scanner.scan(small, "f.pdf").block(Duration.ofSeconds(10))).isInstanceOf(ScanVerdict.Infected.class);
+
+            relay.target(noEngine);
+
+            // Sans moteur, avant le probe suivant : 204 dès le preview, sans 100 Continue.
+            StepVerifier.create(scanner.scan(large, "f.pdf"))
+                    .expectErrorSatisfies(e -> assertThat(e).isInstanceOf(IcapProtocolException.class)
+                            .hasMessageStartingWith("ICAP status 204 right after the preview, without 100 Continue"))
+                    .verify(Duration.ofSeconds(10));
+            // Limite qui reste : un fichier qui tient dans le preview passe comme propre.
+            assertThat(scanner.scan(small, "f.pdf").block(Duration.ofSeconds(10))).isEqualTo(ScanVerdict.Clean.INSTANCE);
+
+            // Le probe suivant voit le canari propre et ferme la fenêtre.
+            assertThat(scanner.probe().block(Duration.ofSeconds(10))).isEqualTo(ProbeResult.DOWN);
+            assertThat(scanner.notScanning()).isTrue();
+            StepVerifier.create(scanner.scan(small, "f.pdf"))
+                    .expectError(IcapProtocolException.class).verify(Duration.ofSeconds(10));
+        }
+    }
+
+    private static byte[] withMarkerAtTheEnd(int size) {
+        var marker = "GE-TELEVERSE-ICAP-TEST-MARKER-7f3c9a2e5b1d4068".getBytes(StandardCharsets.US_ASCII);
+        var out = new byte[size];
+        Arrays.fill(out, (byte) 'a');
+        System.arraycopy("%PDF-1.4\n".getBytes(StandardCharsets.US_ASCII), 0, out, 0, 9);
+        System.arraycopy(marker, 0, out, size - marker.length, marker.length);
+        return out;
+    }
+
+    /** Relais TCP : chaque connexion acceptée est reliée à la cible du moment. */
+    private static final class Relay implements AutoCloseable {
+        private final ServerSocket listener = new ServerSocket(0, 50, InetAddress.getLoopbackAddress());
+        private final AtomicReference<IcapTestEndpoint.Endpoint> target = new AtomicReference<>();
+
+        Relay(IcapTestEndpoint.Endpoint first) throws IOException {
+            target.set(first);
+            daemon(() -> {
+                while (!listener.isClosed()) {
+                    try {
+                        var client = listener.accept();
+                        var to = target.get();
+                        var server = new Socket(to.host(), to.port());
+                        daemon(() -> pump(client, server));
+                        daemon(() -> pump(server, client));
+                    } catch (IOException e) {
+                        return;
+                    }
+                }
+            });
+        }
+
+        int port() {
+            return listener.getLocalPort();
+        }
+
+        void target(IcapTestEndpoint.Endpoint next) {
+            target.set(next);
+        }
+
+        @Override
+        public void close() throws IOException {
+            listener.close();
+        }
+
+        private static void daemon(Runnable r) {
+            var t = new Thread(r, "icap-test-relay");
+            t.setDaemon(true);
+            t.start();
+        }
+
+        /** Copie un sens jusqu'à sa fin, puis ferme les deux sockets : l'échange ICAP est terminé. */
+        private static void pump(Socket from, Socket to) {
+            try (from; to) {
+                from.getInputStream().transferTo(to.getOutputStream());
+            } catch (IOException e) {
+                // Fermeture par l'autre sens : rien à relayer de plus.
+            }
+        }
     }
 }

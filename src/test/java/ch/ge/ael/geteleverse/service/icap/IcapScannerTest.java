@@ -49,6 +49,8 @@ class IcapScannerTest {
     private static final byte[] CONTINUE = recorded("clean-continue").get(1);
     private static final byte[] NO_CONTENT = recorded("clean-ieof").get(1);
     private static final byte[] INFECTED = recorded("infected-ieof").get(1);
+    // c-icap démarré sans clamd, fichier plus grand que le preview : 204 sans 100 Continue.
+    private static final byte[] NO_ENGINE_LARGE = recorded("no-engine-infected-continue").get(1);
     private static final byte[] SERVER_ERROR = recorded("engine-down-ieof").get(1);
     private static final String MARKER_SIGNATURE = "Televerse.Test.IcapMarker.UNOFFICIAL";
     // OPTIONS sans Preview : après le probe de vérification, un scan envoie le fichier entier.
@@ -171,6 +173,101 @@ class IcapScannerTest {
         // Preview de 1024 octets, puis le reste : 3976 = 0xf88.
         assertThat(request).contains("\r\n0\r\n\r\nf88\r\n").endsWith(new String(payload, 1024, 3976, StandardCharsets.ISO_8859_1)
                 + "\r\n0\r\n\r\n");
+    }
+
+    // --- Constat I2 : c-icap sans moteur, fichier plus grand que le preview.
+
+    @Test
+    void clean204_rightAfterThePreview_withoutContinue_isATechnicalFailure_forCIcap() {
+        // Réponse enregistrée d'un c-icap démarré sans clamd : 204 dès le preview. Avec son
+        // moteur, c-icap demande d'abord la suite par un 100 Continue (clean-continue).
+        var scanner = scanner();
+        enqueueProbe(OPTIONS);
+        assertThat(scanner.probe().block(Duration.ofSeconds(5))).isEqualTo(ProbeResult.UP);
+        server.enqueue(Script.script().replyAndClose(lastChunk(1), NO_ENGINE_LARGE));
+
+        StepVerifier.create(scanner.scan(content(5000), "f.pdf"))
+                .expectErrorSatisfies(e -> assertThat(e).isInstanceOf(IcapProtocolException.class)
+                        .hasMessage("ICAP status 204 right after the preview, without 100 Continue: "
+                                + "the ICAP server did not read the file (engine missing?)"))
+                .verify(Duration.ofSeconds(5));
+
+        // Seul le preview est parti : le serveur n'a jamais vu la suite du fichier.
+        var request = server.connections().getLast().receivedText();
+        assertThat(request).contains("Preview: 1024\r\n").endsWith(
+                new String(content(5000), 0, 1024, StandardCharsets.ISO_8859_1) + "\r\n0\r\n\r\n");
+        // L'état du canari ne change pas : c'est le probe suivant qui le décide.
+        assertThat(scanner.verified()).isTrue();
+    }
+
+    @Test
+    void clean204_rightAfterThePreview_refusesTheUpload_orLetsItThroughByFailMode() {
+        for (var failMode : FailMode.values()) {
+            var scanner = new IcapScanner(antivirus(failMode, Duration.ofSeconds(5)),
+                    new IcapProperties("127.0.0.1", server.port(), null, false, null, null), new CIcapClamavProfile(), null,
+                    new IcapScanner.Limits(DataSize.ofMegabytes(50).toBytes(), 8, Duration.ofSeconds(30)));
+            enqueueProbe(OPTIONS);
+            var service = new AntivirusService(antivirus(failMode, Duration.ofSeconds(5)), new SimpleMeterRegistry(), scanner);
+            assertThat(service.isAvailable()).isTrue();
+            server.enqueue(Script.script().replyAndClose(lastChunk(1), NO_ENGINE_LARGE));
+
+            var upload = StepVerifier.create(service.scan(content(5000), "f.pdf"));
+            if (failMode == FailMode.CLOSED) {
+                upload.expectError(AntivirusUnavailableException.class).verify(Duration.ofSeconds(5));
+            } else {
+                upload.expectComplete().verify(Duration.ofSeconds(5));
+            }
+            assertThat(lines(Level.ERROR)).as(failMode.name()).last().asString()
+                    .startsWith("Antivirus scan failed filename=f.pdf error=ICAP status 204 right after the preview");
+        }
+    }
+
+    @Test
+    void clean204_withIeof_fromAServerWithoutEngine_isStillClean_untilTheNextProbe() {
+        // Limite connue : un fichier qui tient dans le preview part en entier, il n'y a pas
+        // de 100 Continue à attendre. Seul le canari du probe suivant voit ce serveur.
+        var scanner = scanner();
+        enqueueProbe(OPTIONS);
+        scanner.probe().block(Duration.ofSeconds(5));
+        server.enqueue(Script.script().replyAndClose(lastChunk(1), recorded("no-engine-infected-ieof").get(1)));
+
+        assertThat(scan(scanner, content(1024))).isEqualTo(ScanVerdict.Clean.INSTANCE);
+    }
+
+    @Test
+    void infected_rightAfterThePreview_withoutContinue_staysInfected() {
+        // La règle ne touche qu'un verdict propre : une infection annoncée dès le preview reste une infection.
+        var scanner = scanner();
+        enqueueProbe(OPTIONS);
+        scanner.probe().block(Duration.ofSeconds(5));
+        server.enqueue(Script.script().replyAndClose(lastChunk(1), INFECTED));
+
+        assertThat(((ScanVerdict.Infected) scan(scanner, content(5000))).signatures()).containsExactly(MARKER_SIGNATURE);
+    }
+
+    @Test
+    void clean204_rightAfterThePreview_isClean_forAProfileThatAllowsIt() {
+        // RFC 3507 : un serveur peut décider d'après le preview seul. La règle est celle du profil c-icap.
+        var lenient = new IcapVendorProfile() {
+            @Override
+            public List<String> infectionHeaders() {
+                return List.of();
+            }
+
+            @Override
+            public List<String> signatures(IcapHeaders headers) {
+                return List.of();
+            }
+        };
+        var scanner = new IcapScanner(antivirus(FailMode.CLOSED, Duration.ofSeconds(5)),
+                new IcapProperties("127.0.0.1", server.port(), null, false, null, null), lenient, null,
+                new IcapScanner.Limits(DataSize.ofMegabytes(50).toBytes(), 8, Duration.ofSeconds(30)));
+        // Le canari revient infecté par le statut HTTP encapsulé 403, sans en-tête de profil.
+        enqueueProbe(OPTIONS);
+        assertThat(scanner.probe().block(Duration.ofSeconds(5))).isEqualTo(ProbeResult.UP);
+        server.enqueue(Script.script().replyAndClose(lastChunk(1), NO_ENGINE_LARGE));
+
+        assertThat(scan(scanner, content(5000))).isEqualTo(ScanVerdict.Clean.INSTANCE);
     }
 
     @Test
