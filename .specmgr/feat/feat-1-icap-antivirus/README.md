@@ -4,7 +4,7 @@ created: '2026-12-03T14:23:35.129+01:00'
 id: feat-1-icap-antivirus
 status: progress
 type: feat
-updated: '2026-12-05T15:56:55.000+01:00'
+updated: '2026-12-05T16:09:15.000+01:00'
 version: 1.0.0
 ---
 
@@ -272,6 +272,16 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 ### Updates
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-05 15:09:15.000Z - Preview size, wider message, checks on the stack
+
+Checked on the stack what c-icap answers when it does not scan a file for another reason than a missing engine: a file type left out of `ScanFileTypes`, and a file above `MaxObjectSize` on a service path with the size limit on. Both give `204` right after the preview, without `100 Continue`, for a file larger than the preview (type case repeated by hand, size case run once). The rule of Task 160.110 therefore also refuses these files, where the server breaks the contract of REQ-009. The ERROR line and the exception now name the three causes (engine missing, file type not scanned, size limit).
+
+The `Preview` header of a `RESPMOD` now announces what is really sent in the preview: the size of the file when it is smaller than the server's preview, as `c-icap-client` does (the recordings show `Preview: 17` for a 17-byte file). `IcapRecordedRequestTest` compares this header with the recordings.
+
+The `version` attribute of the frontmatter is the version of the specmgr schema: restored to 1.0.0 here and in feat-2-docs-en, and AGENTS.md now forbids changing it.
+
+Full suite with the stack and `-Dicap.it.required=true`: 703 tests, 0 failures, 0 skipped.
 
 #### 2026-12-05 14:56:55.000Z - "Not scanning" state set by the rule of Task 160.110
 
