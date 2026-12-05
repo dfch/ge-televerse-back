@@ -20,6 +20,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.slf4j.LoggerFactory;
 import org.springframework.util.unit.DataSize;
 import reactor.test.StepVerifier;
@@ -366,6 +368,16 @@ class IcapScannerTest {
         server.enqueue(Script.script().replyAndClose(lastChunk(1), ascii("HTTP/1.1 204 No Content\r\n\r\n")));
         StepVerifier.create(verifiedScanner().scan(content(10), "f.pdf"))
                 .expectError(IcapProtocolException.class).verify(Duration.ofSeconds(5));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("ch.ge.ael.geteleverse.service.icap.IcapResponseParserTest#malformedResponses")
+    void malformedResponse_isATechnicalFailure_neverAVerdict(String label, String raw, String message) {
+        // Constat G6 : chaque refus du lecteur arrive au scan comme une panne, que le fail-mode décide.
+        server.enqueue(Script.script().replyAndClose(lastChunk(1), ascii(raw)));
+        StepVerifier.create(verifiedScanner().scan(content(10), "f.pdf"))
+                .expectErrorSatisfies(e -> assertThat(e).isInstanceOf(IcapProtocolException.class).hasMessage(message))
+                .verify(Duration.ofSeconds(5));
     }
 
     @Test

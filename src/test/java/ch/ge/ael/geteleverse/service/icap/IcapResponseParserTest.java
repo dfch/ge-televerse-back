@@ -4,7 +4,9 @@ import ch.ge.ael.geteleverse.testutil.FakeIcapServer;
 import io.netty.buffer.Unpooled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
@@ -14,6 +16,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -240,6 +243,67 @@ class IcapResponseParserTest {
                 .isInstanceOf(IcapProtocolException.class);
         assertThatThrownBy(() -> parse(ascii("ICAP/1.0 200 OK\r\nEncapsulated: res-hdr=0\r\n\r\n"), Split.WHOLE))
                 .isInstanceOf(IcapProtocolException.class).hasMessageContaining("body entry");
+    }
+
+    // --- Constat G6 de la revue : chaque refus du lecteur, jamais une réponse rendue.
+
+    private static final String HTTP_200 = "HTTP/1.1 200 OK\r\n\r\n";
+    private static final String WITH_BODY = "ICAP/1.0 200 OK\r\nEncapsulated: res-hdr=0, res-body=19\r\n\r\n" + HTTP_200;
+
+    /** Réponses mal formées et le texte attendu de l'erreur ; aussi rejouées par {@code IcapScannerTest}. */
+    static Stream<Arguments> malformedResponses() {
+        return Stream.of(
+                Arguments.of("closed inside the encapsulated headers",
+                        "ICAP/1.0 200 OK\r\nEncapsulated: res-hdr=0, res-body=19\r\n\r\nHTTP/1.1 200",
+                        "connection closed in the middle of the encapsulated headers"),
+                Arguments.of("continuation line without a header",
+                        "ICAP/1.0 204 Unmodified\r\n\tfolded\r\nISTag: \"x\"\r\n\r\n",
+                        "ICAP header continuation without a header"),
+                Arguments.of("header line without a colon",
+                        "ICAP/1.0 204 Unmodified\r\nISTag \"x\"\r\n\r\n",
+                        "malformed ICAP header line: ISTag \"x\""),
+                Arguments.of("header line without a name",
+                        "ICAP/1.0 204 Unmodified\r\n: x\r\n\r\n",
+                        "malformed ICAP header line: : x"),
+                Arguments.of("Encapsulated offsets out of order",
+                        "ICAP/1.0 200 OK\r\nEncapsulated: res-hdr=19, res-body=0\r\n\r\n" + HTTP_200 + "0\r\n\r\n",
+                        "Encapsulated offsets not in order: res-hdr=19, res-body=0"),
+                Arguments.of("encapsulated status line that is not HTTP",
+                        "ICAP/1.0 200 OK\r\nEncapsulated: res-hdr=0, res-body=19\r\n\r\nICAP/1.0 200 OK\r\n\r\n0\r\n\r\n",
+                        "malformed encapsulated HTTP status line: ICAP/1.0 200 OK"),
+                Arguments.of("encapsulated status line without a status",
+                        "ICAP/1.0 200 OK\r\nEncapsulated: res-hdr=0, res-body=18\r\n\r\nHTTP/1.1 OK fine\r\n\r\n0\r\n\r\n",
+                        "malformed encapsulated HTTP status line: HTTP/1.1 OK fine"),
+                Arguments.of("chunk size that is not hexadecimal",
+                        WITH_BODY + "xyz\r\nabc\r\n0\r\n\r\n", "malformed chunk size line: xyz"),
+                Arguments.of("negative chunk size",
+                        WITH_BODY + "-3\r\nabc\r\n0\r\n\r\n", "malformed chunk size line: -3"),
+                Arguments.of("empty chunk size line",
+                        WITH_BODY + "\r\nabc\r\n0\r\n\r\n", "malformed chunk size line:"),
+                Arguments.of("chunk size of 16 hexadecimal digits",
+                        WITH_BODY + "1000000000000000\r\nabc", "malformed chunk size line: 1000000000000000"),
+                Arguments.of("chunk line over 1024 bytes",
+                        WITH_BODY + "3;" + "x".repeat(1100) + "\r\nabc\r\n0\r\n\r\n", "chunk line longer than 1024 bytes"));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("malformedResponses")
+    void malformedResponse_isAProtocolError_howeverTheBytesArrive(String label, String raw, String message) {
+        for (var split : Split.values()) {
+            var out = new ArrayList<IcapResponse>();
+            assertThatThrownBy(() -> out.addAll(parse(ascii(raw), split))).as(split.name())
+                    .isInstanceOf(IcapProtocolException.class).hasMessage(message);
+        }
+    }
+
+    @Test
+    void chunkLine_of1024BytesWithItsCarriageReturn_isAccepted_oneMoreIsRefused() {
+        // La borne elle-même : le CR de fin de ligne compte dans les 1024 octets.
+        var extension = ";" + "x".repeat(1021);
+        assertThat(parse(ascii(WITH_BODY + "3" + extension + "\r\nabc\r\n0\r\n\r\n"), Split.WHOLE))
+                .singleElement().satisfies(r -> assertThat(r.bodyComplete()).isTrue());
+        assertThatThrownBy(() -> parse(ascii(WITH_BODY + "3" + extension + "x\r\nabc\r\n0\r\n\r\n"), Split.WHOLE))
+                .isInstanceOf(IcapProtocolException.class).hasMessage("chunk line longer than 1024 bytes");
     }
 
     private static byte[] ascii(String s) {

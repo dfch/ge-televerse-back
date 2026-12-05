@@ -3,6 +3,8 @@ package ch.ge.ael.geteleverse.service.icap;
 import ch.ge.ael.geteleverse.service.ScanVerdict;
 import io.netty.buffer.Unpooled;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -105,6 +107,40 @@ class IcapVerdictsTest {
         var r = response(twoHundred("X-Violations-Found: 2\r\n\t-\r\n\tSig.One\r\n\t0\r\n\t0\r\n"
                 + "\t-\r\n\tSig.Two\r\n\t0\r\n\t0\r\n", 403, "0\r\n\r\n"));
         assertThat(verdict(r)).isEqualTo(new ScanVerdict.Infected(List.of("Sig.One", "Sig.Two")));
+    }
+
+    // --- Constat G6 de la revue : nombre de X-Violations-Found illisible ou trop grand.
+
+    private static final String ONE_VIOLATION = "\t-\r\n\tSig.One\r\n\t0\r\n\t0\r\n";
+
+    @ParameterizedTest
+    @ValueSource(strings = {"abc", "", "-1", "1.5", "0x1", "99999", "99999999999", "0"})
+    void violations_withAnUnreadableOrTooLargeCount_isInfected_unknown(String count) {
+        // L'en-tête est là : infecté, même si aucun nom n'en sort. Jamais propre, jamais une exception.
+        for (int httpStatus : new int[] {200, 403}) {
+            var r = response(twoHundred("X-Violations-Found: " + count + "\r\n" + ONE_VIOLATION, httpStatus, "0\r\n\r\n"));
+            assertThat(verdict(r)).as("count=%s http=%d", count, httpStatus)
+                    .isEqualTo(new ScanVerdict.Infected(List.of(IcapVerdicts.UNKNOWN)));
+        }
+    }
+
+    @Test
+    void violations_withAnUnreadableCount_keepsTheNameOfTheOtherHeader() {
+        var r = response(twoHundred("X-Infection-Found: Type=0; Resolution=2; Threat=Win.Test;\r\n"
+                + "X-Violations-Found: abc\r\n" + ONE_VIOLATION, 403, "0\r\n\r\n"));
+        assertThat(verdict(r)).isEqualTo(new ScanVerdict.Infected(List.of("Win.Test")));
+    }
+
+    @Test
+    void violations_withACountLargerThanTheLines_readsTheLinesThatAreThere() {
+        var r = response(twoHundred("X-Violations-Found: 9999\r\n" + ONE_VIOLATION, 403, "0\r\n\r\n"));
+        assertThat(verdict(r)).isEqualTo(new ScanVerdict.Infected(List.of("Sig.One")));
+    }
+
+    @Test
+    void violations_withoutAThreatName_isInfected_unknown() {
+        var r = response(twoHundred("X-Violations-Found: 1\r\n\t-\r\n\t-\r\n\t0\r\n\t0\r\n", 200, "0\r\n\r\n"));
+        assertThat(verdict(r)).isEqualTo(new ScanVerdict.Infected(List.of(IcapVerdicts.UNKNOWN)));
     }
 
     @Test
