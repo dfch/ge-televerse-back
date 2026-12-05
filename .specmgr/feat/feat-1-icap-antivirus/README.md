@@ -4,7 +4,7 @@ created: '2026-12-03T14:23:35.129+01:00'
 id: feat-1-icap-antivirus
 status: progress
 type: feat
-updated: '2026-12-05T16:09:15.000+01:00'
+updated: '2026-12-05T16:15:31.000+01:00'
 version: 1.0.0
 ---
 
@@ -263,7 +263,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 
 ### Current Status
 
-**As of 2026-12-05**: In progress. Phases 100 to 140 and 160 and the documentation of Phase 150 done; all acceptance criteria met. Review findings fixed (updates of 2026-12-04 21:03 and 21:16, and Phase 160 on 2026-12-05). Known limit, documented: after c-icap restarts without its engine, files that fit in the ICAP preview (1 024 bytes) pass unscanned until each pod's next canary probe (up to `probe-interval`), and larger files are refused; a client-side check of the `ISTag` of every answer (review item I1) is left for a separate feature (the user's decision). Open: Task 150.130 (pull requests; the upstream one only on the user's request). Full suite with the stack and `-Dicap.it.required=true`: 703 tests, 0 failures, 0 skipped. Planned and refined twice on 2026-12-04 (test strategy, then findings checked against the c-icap, c-icap-modules and ClamAV source and a real ClamAV scan); canary probe decided (REQ-017). Announced upstream in republique-et-canton-de-geneve/ge-televerse-back#1; fork tracking in dfch/ge-televerse-back#3.
+**As of 2026-12-05**: In progress. Phases 100 to 140 and 160 and the documentation of Phase 150 done; all acceptance criteria met. Review findings fixed (updates of 2026-12-04 21:03 and 21:16, and Phase 160 on 2026-12-05). Known limit, documented: after c-icap restarts without its engine, files that fit in the ICAP preview (1 024 bytes) and arrive before the first larger file pass unscanned until each pod's next canary probe (up to `probe-interval`); the first larger file is refused and puts the pod in the "not scanning" state. A client-side check of the `ISTag` of every answer (review item I1) was dropped (Decisions Made, 2026-12-05 15:15). Open: Task 150.130 (pull requests; the upstream one only on the user's request). Full suite with the stack and `-Dicap.it.required=true`: 703 tests, 0 failures, 0 skipped. Planned and refined twice on 2026-12-04 (test strategy, then findings checked against the c-icap, c-icap-modules and ClamAV source and a real ClamAV scan); canary probe decided (REQ-017). Announced upstream in republique-et-canton-de-geneve/ge-televerse-back#1; fork tracking in dfch/ge-televerse-back#3.
 
 ### Blockers
 
@@ -451,13 +451,17 @@ Plan drafted from the analysis of `AntivirusService`, `AntivirusProperties`, `Up
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
 
+#### 2026-12-05 15:15:31.000Z - `ISTag` check dropped
+
+The user decided to drop the check of the `ISTag` of every answer (review item I1, planned for a while as a separate FEAT with the fork issue dfch/ge-televerse-back#13, now closed as not planned; its plan was never merged). After Phase 160 and the "not scanning" state set by the rule of Task 160.110, the remaining window is limited to files of at most the preview size that arrive before the first larger file, for at most `probe-interval`, on a server that broke the start order of REQ-009. The check would cost a comparison on every scan, a shared on-demand canary and two more decisions for that remainder. The reasoning and the design sketch are in the issue.
+
 #### 2026-12-05 14:56:55.000Z - A clean answer without `100 Continue` sets the "not scanning" state; interrupted probe kept
 
 The user decided the two choices left open by Phase 160. First, when the rule of Task 160.110 fires, the scanner enters the "not scanning" state at once, as after a clean canary: the pod then refuses every upload, small files included, until an infected canary. A misfire of the rule costs at most `probe-interval` of refused uploads on that pod. Second, the handling of an interrupted probe in `AntivirusService` stays as Phase 160 made it, for both engines.
 
 #### 2026-12-05 14:47:47.000Z - Rule scope of Task 160.110 confirmed
 
-The user confirmed the first choice of the entry below: the rule applies to any clean verdict given without `100 Continue` for a file larger than the preview, not only to a `204`. The other two choices (canary state, interrupted probe) are still open. FEAT feat-13-icap-istag-check is deferred (its plan gives the reason).
+The user confirmed the first choice of the entry below: the rule applies to any clean verdict given without `100 Continue` for a file larger than the preview, not only to a `204`. The other two choices (canary state, interrupted probe) are still open. The `ISTag` check (review item I1) was deferred at that time and dropped later, see dfch/ge-televerse-back#13.
 
 #### 2026-12-05 14:35:47.000Z - Phase 160: rule on any clean verdict, interruption handled in the service
 
