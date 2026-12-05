@@ -7,24 +7,20 @@ import ch.ge.ael.geteleverse.controller.AntivirusUnavailableException;
 import ch.ge.ael.geteleverse.service.icap.CIcapClamavProfile;
 import ch.ge.ael.geteleverse.service.icap.EicarCanary;
 import ch.ge.ael.geteleverse.service.icap.IcapScanner;
+import ch.ge.ael.geteleverse.testutil.AntivirusLogCapture;
 import ch.ge.ael.geteleverse.testutil.FakeIcapServer;
 import ch.ge.ael.geteleverse.testutil.FakeIcapServer.Script;
 import ch.qos.logback.classic.Level;
-import ch.qos.logback.classic.Logger;
-import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.read.ListAppender;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.slf4j.LoggerFactory;
 import org.springframework.util.unit.DataSize;
 import reactor.test.StepVerifier;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.List;
 
 import static ch.ge.ael.geteleverse.testutil.FakeIcapServer.Trigger.lastChunk;
 import static ch.ge.ael.geteleverse.testutil.FakeIcapServer.recorded;
@@ -46,26 +42,18 @@ class IcapCanaryTest {
 
     private FakeIcapServer server;
     private IcapScanner scanner;
-    private ListAppender<ILoggingEvent> logs;
-    private Logger logger;
+    private AntivirusLogCapture logs;
 
     @BeforeEach
     void start() {
         server = FakeIcapServer.start();
-        logger = (Logger) LoggerFactory.getLogger("antivirus");
-        logs = new ListAppender<>();
-        logs.start();
-        logger.addAppender(logs);
+        logs = AntivirusLogCapture.start();
     }
 
     @AfterEach
     void stop() {
-        logger.detachAppender(logs);
+        logs.close();
         server.close();
-    }
-
-    private List<String> lines(Level level) {
-        return logs.list.stream().filter(e -> e.getLevel() == level).map(ILoggingEvent::getFormattedMessage).toList();
     }
 
     private void probeWithCanary(byte[] canaryReply) {
@@ -108,7 +96,7 @@ class IcapCanaryTest {
         server.enqueue(Script.script().replyAndClose(lastChunk(1), CLEAN_204));
         StepVerifier.create(service.scan("doc".getBytes(), "f.pdf")).verifyComplete();
         // « detected again » ne sort qu'après un canari propre.
-        assertThat(lines(Level.INFO)).noneMatch(l -> l.startsWith("Antivirus canary"));
+        assertThat(logs.lines(Level.INFO)).noneMatch(l -> l.startsWith("Antivirus canary"));
     }
 
     @Test
@@ -120,7 +108,7 @@ class IcapCanaryTest {
         assertThat(service.isAvailable()).isFalse();
         assertThat(gauge(registry)).isEqualTo(0.0);
         // Ligne figée : l'exploitation peut alerter dessus (ACC-020).
-        assertThat(lines(Level.ERROR)).contains(("Antivirus canary found clean host=127.0.0.1 port=%d — the ICAP "
+        assertThat(logs.lines(Level.ERROR)).contains(("Antivirus canary found clean host=127.0.0.1 port=%d — the ICAP "
                 + "server lets files through without scanning (engine missing?); uploads are refused as unavailable")
                 .formatted(server.port()));
         // Aucune connexion de scan : le refus vient de l'état « ne scanne pas ».
@@ -133,7 +121,7 @@ class IcapCanaryTest {
         probeWithCanary(INFECTED);
         service.reprobeAvailability();
         assertThat(service.isAvailable()).isTrue();
-        assertThat(lines(Level.INFO)).contains(("Antivirus canary detected again host=127.0.0.1 port=%d — uploads "
+        assertThat(logs.lines(Level.INFO)).contains(("Antivirus canary detected again host=127.0.0.1 port=%d — uploads "
                 + "are scanned again").formatted(server.port()));
         server.enqueue(Script.script().replyAndClose(lastChunk(1), CLEAN_204));
         StepVerifier.create(service.scan("doc".getBytes(), "f.pdf")).verifyComplete();
@@ -155,7 +143,7 @@ class IcapCanaryTest {
         StepVerifier.create(service.scan("doc".getBytes(), "f.pdf"))
                 .expectError(AntivirusUnavailableException.class).verify(Duration.ofSeconds(5));
         assertThat(server.connections()).hasSize(before);
-        assertThat(lines(Level.ERROR)).contains("Antivirus scan failed filename=f.pdf error=the ICAP server is not "
+        assertThat(logs.lines(Level.ERROR)).contains("Antivirus scan failed filename=f.pdf error=the ICAP server is not "
                 + "verified yet (no infected EICAR canary since startup)");
 
         probeWithCanary(INFECTED);
@@ -182,7 +170,7 @@ class IcapCanaryTest {
         assertThat(service.isAvailable()).isFalse();
         assertThat(gauge(registry)).isEqualTo(0.0);
         assertThat(scanner.notScanning()).isFalse();
-        assertThat(lines(Level.WARN)).contains(
+        assertThat(logs.lines(Level.WARN)).contains(
                 "Antivirus canary timeout host=127.0.0.1 port=%d timeout=PT0.5S".formatted(server.port()));
         // Un canari sans verdict ne dit pas que le serveur laisse passer : l'upload suivant est scanné.
         server.enqueue(Script.script().replyAndClose(lastChunk(1), CLEAN_204));
@@ -201,7 +189,7 @@ class IcapCanaryTest {
 
         assertThat(service.isAvailable()).isFalse();
         assertThat(scanner.notScanning()).isTrue();
-        assertThat(lines(Level.WARN)).anySatisfy(l -> assertThat(l)
+        assertThat(logs.lines(Level.WARN)).anySatisfy(l -> assertThat(l)
                 .startsWith("Antivirus canary failed host=127.0.0.1 port=" + server.port())
                 .contains("ICAP status 500"));
         int before = server.connections().size();

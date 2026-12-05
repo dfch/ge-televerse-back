@@ -12,7 +12,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-import java.nio.charset.StandardCharsets;
 import java.util.stream.Stream;
 
 import static ch.ge.ael.geteleverse.controller.AntivirusUploadSupport.JPEG;
@@ -20,9 +19,11 @@ import static ch.ge.ael.geteleverse.controller.AntivirusUploadSupport.PDF;
 import static ch.ge.ael.geteleverse.controller.AntivirusUploadSupport.PNG;
 import static ch.ge.ael.geteleverse.controller.AntivirusUploadSupport.TIFF;
 import static ch.ge.ael.geteleverse.controller.AntivirusUploadSupport.UNKNOWN;
-import static ch.ge.ael.geteleverse.controller.AntivirusUploadSupport.concat;
 import static ch.ge.ael.geteleverse.controller.AntivirusUploadSupport.file;
 import static ch.ge.ael.geteleverse.controller.AntivirusUploadSupport.upload;
+import static ch.ge.ael.geteleverse.testutil.IcapFixtures.MARKER;
+import static ch.ge.ael.geteleverse.testutil.IcapFixtures.MARKER_SIGNATURE;
+import static ch.ge.ael.geteleverse.testutil.IcapFixtures.withMarkerAtTheEnd;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
@@ -41,9 +42,6 @@ import static org.mockito.Mockito.verify;
                 "app.antivirus.enabled=true", "app.antivirus.timeout=PT3S", "app.antivirus.scan-timeout=PT60S",
                 "app.antivirus.engine=icap"})
 class AntivirusUploadIcapTest extends AntivirusUploadTestBase {
-
-    private static final byte[] MARKER = "GE-TELEVERSE-ICAP-TEST-MARKER-7f3c9a2e5b1d4068".getBytes(StandardCharsets.US_ASCII);
-    private static final String MARKER_SIGNATURE = "Televerse.Test.IcapMarker.UNOFFICIAL";
 
     /**
      * Par test et non en {@code @BeforeAll} : un abandon de classe n'apparaît pas
@@ -80,7 +78,7 @@ class AntivirusUploadIcapTest extends AntivirusUploadTestBase {
         // Valeur numérique : Spring 7 a deux constantes pour 422 (UNPROCESSABLE_ENTITY, UNPROCESSABLE_CONTENT).
         upload(client, filename, content).expectStatus().value(status -> assertThat(status).isEqualTo(422))
                 .expectBody().jsonPath("$.error").isEqualTo("INFECTED_FILE");
-        assertThat(logLines(Level.WARN)).anySatisfy(l -> assertThat(l)
+        assertThat(logs.lines(Level.WARN)).anySatisfy(l -> assertThat(l)
                 .startsWith("Malware detected filename=" + filename + " signatures=[" + signature + "] istag=\"CI0001-"));
         assertNothingStoredOrProcessed();
     }
@@ -93,14 +91,14 @@ class AntivirusUploadIcapTest extends AntivirusUploadTestBase {
     @ParameterizedTest
     @MethodSource("formats")
     void markerAtTheEnd_ofEachFormat_isRejected(String filename, byte[] magic) throws Exception {
-        assertInfected(filename, concat(file(magic, 20_000), MARKER), MARKER_SIGNATURE);
+        assertInfected(filename, withMarkerAtTheEnd(file(magic, 20_000)), MARKER_SIGNATURE);
     }
 
     @Test
     void markerAtTheEnd_ofAFileJustBelowTheCeiling_isRejected() throws Exception {
         // app.limits.multipart-ceiling = 50 Mo (application.yml) : 64 Ko sous le plafond.
-        int size = 50 * 1024 * 1024 - 64 * 1024 - MARKER.length;
-        assertInfected("big.pdf", concat(file(PDF, size), MARKER), MARKER_SIGNATURE);
+        int size = 50 * 1024 * 1024 - 64 * 1024 - MARKER.length();
+        assertInfected("big.pdf", withMarkerAtTheEnd(file(PDF, size)), MARKER_SIGNATURE);
     }
 
     @ParameterizedTest
@@ -108,6 +106,6 @@ class AntivirusUploadIcapTest extends AntivirusUploadTestBase {
     void cleanFile_ofEachFormat_isAccepted(String filename, byte[] magic) throws Exception {
         upload(client, filename, file(magic, 20_000)).expectStatus().isOk();
         verify(storageService, atLeastOnce()).storePageFromBytes(any(), any(), any(), any());
-        assertThat(logLines(Level.WARN)).noneMatch(l -> l.startsWith("Malware detected"));
+        assertThat(logs.lines(Level.WARN)).noneMatch(l -> l.startsWith("Malware detected"));
     }
 }

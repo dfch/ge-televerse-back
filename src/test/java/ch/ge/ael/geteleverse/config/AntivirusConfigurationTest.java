@@ -5,18 +5,15 @@ import ch.ge.ael.geteleverse.service.MalwareScanner;
 import ch.ge.ael.geteleverse.service.ProbeResult;
 import ch.ge.ael.geteleverse.service.ScanVerdict;
 import ch.ge.ael.geteleverse.service.icap.IcapScanner;
+import ch.ge.ael.geteleverse.testutil.AntivirusLogCapture;
 import ch.ge.ael.geteleverse.testutil.FakeIcapServer;
 import ch.ge.ael.geteleverse.testutil.FakeIcapServer.Script;
 import ch.ge.ael.geteleverse.testutil.TestCertificates;
 import ch.qos.logback.classic.Level;
-import ch.qos.logback.classic.Logger;
-import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.read.ListAppender;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.ssl.DefaultSslBundleRegistry;
 import org.springframework.boot.ssl.SslBundles;
@@ -25,7 +22,6 @@ import org.springframework.context.annotation.Configuration;
 
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.List;
 
 import static ch.ge.ael.geteleverse.testutil.FakeIcapServer.Trigger.lastChunk;
 import static ch.ge.ael.geteleverse.testutil.FakeIcapServer.recorded;
@@ -48,24 +44,16 @@ class AntivirusConfigurationTest {
             .withUserConfiguration(Props.class, AntivirusConfiguration.class)
             .withPropertyValues("app.limits.multipart-ceiling=50MB");
 
-    private ListAppender<ILoggingEvent> logs;
-    private Logger logger;
+    private AntivirusLogCapture logs;
 
     @BeforeEach
     void attach() {
-        logger = (Logger) LoggerFactory.getLogger("antivirus");
-        logs = new ListAppender<>();
-        logs.start();
-        logger.addAppender(logs);
+        logs = AntivirusLogCapture.start();
     }
 
     @AfterEach
     void detach() {
-        logger.detachAppender(logs);
-    }
-
-    private List<String> lines(Level level) {
-        return logs.list.stream().filter(e -> e.getLevel() == level).map(ILoggingEvent::getFormattedMessage).toList();
+        logs.close();
     }
 
     @Test
@@ -74,7 +62,7 @@ class AntivirusConfigurationTest {
                 .run(ctx -> {
                     assertThat(ctx).hasNotFailed();
                     assertThat(ctx.getBean(MalwareScanner.class)).isInstanceOf(ClamdScanner.class);
-                    assertThat(lines(Level.INFO)).contains("Antivirus engine=clamd enabled=true host=clamd.test port=3310");
+                    assertThat(logs.lines(Level.INFO)).contains("Antivirus engine=clamd enabled=true host=clamd.test port=3310");
                 });
     }
 
@@ -85,7 +73,7 @@ class AntivirusConfigurationTest {
                 .run(ctx -> {
                     assertThat(ctx).hasNotFailed();
                     assertThat(ctx.getBean(MalwareScanner.class)).isInstanceOf(IcapScanner.class);
-                    assertThat(lines(Level.INFO)).contains(
+                    assertThat(logs.lines(Level.INFO)).contains(
                             "Antivirus engine=icap enabled=true host=icap.test port=1344 service=avscan tls=false");
                 });
     }
@@ -148,7 +136,7 @@ class AntivirusConfigurationTest {
         runner.withPropertyValues("app.antivirus.enabled=true", "app.antivirus.max-stream-size=40MB")
                 .run(ctx -> {
                     assertThat(ctx).hasNotFailed();
-                    assertThat(lines(Level.ERROR)).singleElement().asString()
+                    assertThat(logs.lines(Level.ERROR)).singleElement().asString()
                             .startsWith("app.antivirus.max-stream-size=41943040B is below app.limits.multipart-ceiling=52428800 bytes");
                 });
     }
@@ -156,6 +144,6 @@ class AntivirusConfigurationTest {
     @Test
     void clamdStreamSizeAtOrAboveCeiling_logsNoError() {
         runner.withPropertyValues("app.antivirus.enabled=true", "app.antivirus.max-stream-size=60MB")
-                .run(ctx -> assertThat(lines(Level.ERROR)).isEmpty());
+                .run(ctx -> assertThat(logs.lines(Level.ERROR)).isEmpty());
     }
 }

@@ -30,6 +30,6 @@ class AntivirusUploadIcapUnreachableClosedTest extends AntivirusUploadTestBase {
                 .expectHeader().exists("Retry-After")
                 .expectBody().jsonPath("$.error").isEqualTo("ANTIVIRUS_UNAVAILABLE");
         assertNothingStoredOrProcessed();
-        assertThat(logLines(Level.ERROR)).anySatisfy(l -> assertThat(l).startsWith("Antivirus scan failed filename=doc.pdf"));
+        assertThat(logs.lines(Level.ERROR)).anySatisfy(l -> assertThat(l).startsWith("Antivirus scan failed filename=doc.pdf"));
     }
 }

@@ -14,6 +14,8 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Random;
 
+import static ch.ge.ael.geteleverse.testutil.IcapFixtures.MARKER_SIGNATURE;
+import static ch.ge.ael.geteleverse.testutil.IcapFixtures.withMarkerAtTheEnd;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -22,9 +24,6 @@ import static org.assertj.core.api.Assertions.assertThat;
  * protocole de bout en bout ; le test par l'endpoint d'upload est ACC-007.
  */
 class IcapScannerLiveTest {
-
-    private static final String MARKER = "GE-TELEVERSE-ICAP-TEST-MARKER-7f3c9a2e5b1d4068";
-    private static final String MARKER_SIGNATURE = "Televerse.Test.IcapMarker.UNOFFICIAL";
 
     private IcapScanner scanner;
 
@@ -41,14 +40,6 @@ class IcapScannerLiveTest {
     /** Chaîne EICAR décodée à l'exécution : ni fichier EICAR ni constante en clair dans le dépôt. */
     private static byte[] eicar() {
         return EicarCanary.bytes();
-    }
-
-    private static byte[] withMarkerAtTheEnd(byte[] content) {
-        var marker = MARKER.getBytes(StandardCharsets.US_ASCII);
-        var out = new byte[content.length + marker.length];
-        System.arraycopy(content, 0, out, 0, content.length);
-        System.arraycopy(marker, 0, out, content.length, marker.length);
-        return out;
     }
 
     private static byte[] clean(int size) {

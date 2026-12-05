@@ -22,6 +22,7 @@ import java.time.Duration;
 import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicReference;
 
+import static ch.ge.ael.geteleverse.testutil.IcapFixtures.withMarkerAtTheEnd;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -69,8 +70,8 @@ class IcapNoEngineLiveTest {
         try (var relay = new Relay(engine)) {
             var scanner = new IcapScanner(antivirus, new IcapProperties("127.0.0.1", relay.port(), null, false, null, null),
                     new CIcapClamavProfile(), null, new IcapScanner.Limits(null, 8, Duration.ofSeconds(30)));
-            var large = withMarkerAtTheEnd(5000);
-            var small = withMarkerAtTheEnd(500);
+            var large = withMarkerAtTheEnd(pdf(5000));
+            var small = withMarkerAtTheEnd(pdf(500));
 
             // Avec le moteur : canari infecté, 100 Continue puis verdict pour le grand fichier.
             assertThat(scanner.probe().block(Duration.ofSeconds(10))).isEqualTo(ProbeResult.UP);
@@ -96,12 +97,10 @@ class IcapNoEngineLiveTest {
         }
     }
 
-    private static byte[] withMarkerAtTheEnd(int size) {
-        var marker = "GE-TELEVERSE-ICAP-TEST-MARKER-7f3c9a2e5b1d4068".getBytes(StandardCharsets.US_ASCII);
+    private static byte[] pdf(int size) {
         var out = new byte[size];
         Arrays.fill(out, (byte) 'a');
         System.arraycopy("%PDF-1.4\n".getBytes(StandardCharsets.US_ASCII), 0, out, 0, 9);
-        System.arraycopy(marker, 0, out, size - marker.length, marker.length);
         return out;
     }
 

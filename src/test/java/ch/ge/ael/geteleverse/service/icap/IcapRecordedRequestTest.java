@@ -6,13 +6,13 @@ import ch.ge.ael.geteleverse.config.IcapProperties;
 import ch.ge.ael.geteleverse.service.ProbeResult;
 import ch.ge.ael.geteleverse.testutil.FakeIcapServer;
 import ch.ge.ael.geteleverse.testutil.FakeIcapServer.Script;
+import ch.ge.ael.geteleverse.testutil.IcapFixtures;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.util.unit.DataSize;
 import reactor.core.publisher.Mono;
 
 import java.io.ByteArrayOutputStream;
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -50,8 +50,8 @@ class IcapRecordedRequestTest {
     }
 
     /** Le {@code RESPMOD} d'un enregistrement, sans l'{@code OPTIONS} que c-icap-client envoie d'abord. */
-    private static byte[] recordedRespmod(String name) throws IOException {
-        var bytes = IcapResponseParserTest.fixture(name + ".request.bin");
+    private static byte[] recordedRespmod(String name) {
+        var bytes = IcapFixtures.bytes(name + ".request.bin");
         int options = new String(bytes, StandardCharsets.ISO_8859_1).indexOf("\r\n\r\n") + 4;
         return Arrays.copyOfRange(bytes, options, bytes.length);
     }
@@ -84,7 +84,7 @@ class IcapRecordedRequestTest {
     @ParameterizedTest
     @ValueSource(strings = {"clean-ieof", "clean-continue", "infected-ieof", "infected-continue",
             "no-engine-infected-continue"})
-    void body_isFramedLikeCIcapClient_forTheSameFile(String name) throws IOException {
+    void body_isFramedLikeCIcapClient_forTheSameFile(String name) {
         var recordedBody = chunkedBody(recordedRespmod(name));
         var recordedChunks = Chunks.of(recordedBody);
         var responses = recorded(name);

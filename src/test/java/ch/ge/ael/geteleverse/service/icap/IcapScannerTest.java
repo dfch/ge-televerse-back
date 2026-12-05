@@ -8,13 +8,11 @@ import ch.ge.ael.geteleverse.controller.InfectedFileException;
 import ch.ge.ael.geteleverse.service.AntivirusService;
 import ch.ge.ael.geteleverse.service.ProbeResult;
 import ch.ge.ael.geteleverse.service.ScanVerdict;
+import ch.ge.ael.geteleverse.testutil.AntivirusLogCapture;
 import ch.ge.ael.geteleverse.testutil.FakeIcapServer;
 import ch.ge.ael.geteleverse.testutil.FakeIcapServer.Script;
 import ch.ge.ael.geteleverse.testutil.TestCertificates;
 import ch.qos.logback.classic.Level;
-import ch.qos.logback.classic.Logger;
-import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.read.ListAppender;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,7 +20,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.slf4j.LoggerFactory;
 import org.springframework.util.unit.DataSize;
 import reactor.test.StepVerifier;
 
@@ -35,6 +32,9 @@ import java.util.List;
 import static ch.ge.ael.geteleverse.testutil.FakeIcapServer.Trigger.headers;
 import static ch.ge.ael.geteleverse.testutil.FakeIcapServer.Trigger.lastChunk;
 import static ch.ge.ael.geteleverse.testutil.FakeIcapServer.recorded;
+import static ch.ge.ael.geteleverse.testutil.IcapFixtures.MARKER_SIGNATURE;
+import static ch.ge.ael.geteleverse.testutil.IcapFixtures.ascii;
+import static ch.ge.ael.geteleverse.testutil.IcapFixtures.twoHundred;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -54,28 +54,23 @@ class IcapScannerTest {
     // c-icap démarré sans clamd, fichier plus grand que le preview : 204 sans 100 Continue.
     private static final byte[] NO_ENGINE_LARGE = recorded("no-engine-infected-continue").get(1);
     private static final byte[] SERVER_ERROR = recorded("engine-down-ieof").get(1);
-    private static final String MARKER_SIGNATURE = "Televerse.Test.IcapMarker.UNOFFICIAL";
     // OPTIONS sans Preview : après le probe de vérification, un scan envoie le fichier entier.
     private static final byte[] OPTIONS_NO_PREVIEW =
             new String(OPTIONS, StandardCharsets.ISO_8859_1).replace("Preview: 1024\r\n", "")
                     .getBytes(StandardCharsets.ISO_8859_1);
 
     private FakeIcapServer server;
-    private ListAppender<ILoggingEvent> logs;
-    private Logger logger;
+    private AntivirusLogCapture logs;
 
     @BeforeEach
     void setUp() {
         server = FakeIcapServer.start();
-        logger = (Logger) LoggerFactory.getLogger("antivirus");
-        logs = new ListAppender<>();
-        logs.start();
-        logger.addAppender(logs);
+        logs = AntivirusLogCapture.start();
     }
 
     @AfterEach
     void tearDown() {
-        logger.detachAppender(logs);
+        logs.close();
         server.close();
     }
 
@@ -112,10 +107,6 @@ class IcapScannerTest {
         return verified(server, scanner());
     }
 
-    private static byte[] ascii(String s) {
-        return s.getBytes(StandardCharsets.ISO_8859_1);
-    }
-
     /** Contenu ASCII déterministe, sans motif de fin de chunk. */
     private static byte[] content(int size) {
         var b = new byte[size];
@@ -133,16 +124,6 @@ class IcapScannerTest {
 
     private ScanVerdict scan(IcapScanner scanner, byte[] bytes) {
         return scanner.scan(bytes, "f.pdf").block(Duration.ofSeconds(10));
-    }
-
-    private static String twoHundred(String icapHeaders, int httpStatus, String body) {
-        var http = "HTTP/1.1 " + httpStatus + " X\r\n\r\n";
-        return "ICAP/1.0 200 OK\r\n" + icapHeaders + "Encapsulated: res-hdr=0, res-body=" + http.length()
-                + "\r\n\r\n" + http + body;
-    }
-
-    private List<String> lines(Level level) {
-        return logs.list.stream().filter(e -> e.getLevel() == level).map(ILoggingEvent::getFormattedMessage).toList();
     }
 
     // --- ACC-003 : verdicts.
@@ -219,7 +200,7 @@ class IcapScannerTest {
             } else {
                 upload.expectComplete().verify(Duration.ofSeconds(5));
             }
-            assertThat(lines(Level.ERROR)).as(failMode.name()).last().asString()
+            assertThat(logs.lines(Level.ERROR)).as(failMode.name()).last().asString()
                     .startsWith("Antivirus scan failed filename=f.pdf error=ICAP status 204 right after the preview");
         }
     }
@@ -409,7 +390,7 @@ class IcapScannerTest {
                 .expectErrorSatisfies(e -> assertThat(e).hasMessageContaining("Connection refused"))
                 .verify(Duration.ofSeconds(5));
         assertThat(scanner.probe().block(Duration.ofSeconds(5))).isEqualTo(ProbeResult.DOWN);
-        assertThat(lines(Level.WARN)).anySatisfy(l -> assertThat(l).startsWith("Antivirus unreachable host=127.0.0.1"));
+        assertThat(logs.lines(Level.WARN)).anySatisfy(l -> assertThat(l).startsWith("Antivirus unreachable host=127.0.0.1"));
     }
 
     @Test
@@ -437,7 +418,7 @@ class IcapScannerTest {
 
         assertThat(scanner().probe().block(Duration.ofSeconds(5))).isEqualTo(ProbeResult.DOWN);
         assertThat(server.connections()).hasSize(1);
-        assertThat(lines(Level.WARN)).contains(
+        assertThat(logs.lines(Level.WARN)).contains(
                 "Antivirus unreachable host=127.0.0.1 port=%d error=ICAP status 500".formatted(server.port()));
     }
 
@@ -449,7 +430,7 @@ class IcapScannerTest {
 
         assertThat(scanner().probe().block(Duration.ofSeconds(5))).isEqualTo(ProbeResult.DOWN);
         assertThat(server.connections()).hasSize(1);
-        assertThat(lines(Level.WARN)).contains("Antivirus unreachable host=127.0.0.1 port=%d "
+        assertThat(logs.lines(Level.WARN)).contains("Antivirus unreachable host=127.0.0.1 port=%d "
                 .formatted(server.port()) + "error=service does not support RESPMOD: REQMOD");
     }
 
@@ -458,7 +439,7 @@ class IcapScannerTest {
         server.enqueue(Script.script());
         assertThat(scanner().probe().block(Duration.ofSeconds(5))).isEqualTo(ProbeResult.DOWN);
         assertThat(server.connections().getFirst().awaitClosed(Duration.ofSeconds(5))).isTrue();
-        assertThat(lines(Level.WARN)).anySatisfy(l -> assertThat(l).startsWith("Antivirus probe timeout host=127.0.0.1"));
+        assertThat(logs.lines(Level.WARN)).anySatisfy(l -> assertThat(l).startsWith("Antivirus probe timeout host=127.0.0.1"));
     }
 
     // --- Un second abonnement envoie une requête complète : les tampons sont construits à l'abonnement.
@@ -512,7 +493,7 @@ class IcapScannerTest {
                 })
                 .verify(Duration.ofSeconds(5));
 
-        var line = lines(Level.WARN).stream().filter(l -> l.startsWith("Malware detected")).findFirst().orElseThrow();
+        var line = logs.lines(Level.WARN).stream().filter(l -> l.startsWith("Malware detected")).findFirst().orElseThrow();
         assertThat(line.chars()).noneMatch(Character::isISOControl);
         assertThat(line).contains("istag=\"tag\"").doesNotContain("x".repeat(300));
     }
@@ -559,7 +540,7 @@ class IcapScannerTest {
      */
     private void assertTlsProbeFailure(IcapScanner scanner, String reason) {
         assertThat(scanner.probe().block(Duration.ofSeconds(5))).isEqualTo(ProbeResult.DOWN);
-        assertThat(lines(Level.WARN)).anySatisfy(l -> assertThat(l)
+        assertThat(logs.lines(Level.WARN)).anySatisfy(l -> assertThat(l)
                 .startsWith("Antivirus unreachable host=localhost").contains(reason));
         assertThat(scanner.verified()).isFalse();
     }
@@ -600,9 +581,9 @@ class IcapScannerTest {
         scanner.probe().block(Duration.ofSeconds(5));
         scanner.probe().block(Duration.ofSeconds(5));
 
-        assertThat(lines(Level.ERROR)).containsExactly("ICAP server Max-Size=1048576 is below "
+        assertThat(logs.lines(Level.ERROR)).containsExactly("ICAP server Max-Size=1048576 is below "
                 + "app.limits.multipart-ceiling=52428800: the end of large files may not be scanned");
-        assertThat(lines(Level.WARN)).containsExactly(
+        assertThat(logs.lines(Level.WARN)).containsExactly(
                 "ICAP server Max-Connections=2 is below app.admission.upload.max-concurrent=8",
                 "ICAP server Options-TTL=10s is shorter than app.antivirus.probe-interval=PT30S");
     }

@@ -1,19 +1,17 @@
 package ch.ge.ael.geteleverse.service.icap;
 
 import ch.ge.ael.geteleverse.service.ScanVerdict;
-import io.netty.buffer.Unpooled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.List;
 
 import static ch.ge.ael.geteleverse.service.icap.IcapResponseParserTest.Split.WHOLE;
-import static ch.ge.ael.geteleverse.service.icap.IcapResponseParserTest.fixture;
 import static ch.ge.ael.geteleverse.service.icap.IcapResponseParserTest.parse;
+import static ch.ge.ael.geteleverse.testutil.IcapFixtures.ascii;
+import static ch.ge.ael.geteleverse.testutil.IcapFixtures.bytes;
+import static ch.ge.ael.geteleverse.testutil.IcapFixtures.twoHundred;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -30,39 +28,29 @@ class IcapVerdictsTest {
     }
 
     private static IcapResponse response(String raw) {
-        var parser = new IcapResponseParser();
-        var out = new ArrayList<IcapResponse>();
-        parser.feed(Unpooled.wrappedBuffer(raw.getBytes(StandardCharsets.ISO_8859_1)), out::add);
-        parser.end(out::add);
-        return out.getLast();
-    }
-
-    private static String twoHundred(String icapHeaders, int httpStatus, String body) {
-        var http = "HTTP/1.1 " + httpStatus + " X\r\n\r\n";
-        return "ICAP/1.0 200 OK\r\n" + icapHeaders
-                + "Encapsulated: res-hdr=0, res-body=" + http.length() + "\r\n\r\n" + http + body;
+        return parse(ascii(raw), WHOLE).getLast();
     }
 
     @Test
-    void recorded_clean_is204Clean() throws IOException {
-        assertThat(verdict(parse(fixture("clean-ieof.response.bin"), WHOLE).getLast()))
+    void recorded_clean_is204Clean() {
+        assertThat(verdict(parse(bytes("clean-ieof.response.bin"), WHOLE).getLast()))
                 .isEqualTo(ScanVerdict.Clean.INSTANCE);
-        assertThat(verdict(parse(fixture("clean-continue.response.bin"), WHOLE).getLast()))
+        assertThat(verdict(parse(bytes("clean-continue.response.bin"), WHOLE).getLast()))
                 .isEqualTo(ScanVerdict.Clean.INSTANCE);
     }
 
     @Test
-    void recorded_infected_namesTheSignatureOnce() throws IOException {
+    void recorded_infected_namesTheSignatureOnce() {
         for (var name : List.of("infected-ieof.response.bin", "infected-continue.response.bin")) {
             // X-Infection-Found et X-Violations-Found nomment la même menace : une seule fois.
-            assertThat(verdict(parse(fixture(name), WHOLE).getLast()))
+            assertThat(verdict(parse(bytes(name), WHOLE).getLast()))
                     .isEqualTo(new ScanVerdict.Infected(List.of("Televerse.Test.IcapMarker.UNOFFICIAL")));
         }
     }
 
     @Test
-    void recorded_engineDown_isATechnicalFailure() throws IOException {
-        var r = parse(fixture("engine-down-ieof.response.bin"), WHOLE).getLast();
+    void recorded_engineDown_isATechnicalFailure() {
+        var r = parse(bytes("engine-down-ieof.response.bin"), WHOLE).getLast();
         assertThatThrownBy(() -> verdict(r)).isInstanceOf(IcapProtocolException.class).hasMessageContaining("500");
     }
 

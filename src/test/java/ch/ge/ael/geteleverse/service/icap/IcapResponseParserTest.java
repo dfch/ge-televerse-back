@@ -9,8 +9,6 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -18,6 +16,8 @@ import java.util.List;
 import java.util.Random;
 import java.util.stream.Stream;
 
+import static ch.ge.ael.geteleverse.testutil.IcapFixtures.ascii;
+import static ch.ge.ael.geteleverse.testutil.IcapFixtures.bytes;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -31,13 +31,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class IcapResponseParserTest {
 
     enum Split { WHOLE, BYTE_BY_BYTE, RANDOM }
-
-    static byte[] fixture(String name) throws IOException {
-        try (InputStream in = IcapResponseParserTest.class.getResourceAsStream("/fixtures/icap/" + name)) {
-            assertThat(in).as(name).isNotNull();
-            return in.readAllBytes();
-        }
-    }
 
     static List<IcapResponse> parse(byte[] bytes, Split split) {
         var parser = new IcapResponseParser();
@@ -66,8 +59,8 @@ class IcapResponseParserTest {
 
     @ParameterizedTest
     @EnumSource(Split.class)
-    void options(Split split) throws IOException {
-        var r = parse(fixture("options.response.bin"), split);
+    void options(Split split) {
+        var r = parse(bytes("options.response.bin"), split);
 
         assertThat(statuses(r)).containsExactly(200);
         var h = r.getFirst().headers();
@@ -80,21 +73,21 @@ class IcapResponseParserTest {
 
     @ParameterizedTest
     @EnumSource(Split.class)
-    void cleanWithIeof_is204(Split split) throws IOException {
-        assertThat(statuses(parse(fixture("clean-ieof.response.bin"), split))).containsExactly(200, 204);
+    void cleanWithIeof_is204(Split split) {
+        assertThat(statuses(parse(bytes("clean-ieof.response.bin"), split))).containsExactly(200, 204);
     }
 
     @ParameterizedTest
     @EnumSource(Split.class)
-    void cleanAfterContinue_is100Then204(Split split) throws IOException {
-        assertThat(statuses(parse(fixture("clean-continue.response.bin"), split))).containsExactly(200, 100, 204);
+    void cleanAfterContinue_is100Then204(Split split) {
+        assertThat(statuses(parse(bytes("clean-continue.response.bin"), split))).containsExactly(200, 100, 204);
     }
 
     @ParameterizedTest
     @EnumSource(Split.class)
-    void infected_isA200WithEncapsulated403_andACompleteBody(Split split) throws IOException {
+    void infected_isA200WithEncapsulated403_andACompleteBody(Split split) {
         for (var name : List.of("infected-ieof.response.bin", "infected-continue.response.bin")) {
-            var r = parse(fixture(name), split);
+            var r = parse(bytes(name), split);
             var last = r.getLast();
 
             assertThat(last.status()).as(name).isEqualTo(200);
@@ -110,26 +103,26 @@ class IcapResponseParserTest {
 
     @ParameterizedTest
     @EnumSource(Split.class)
-    void engineDown_is500(Split split) throws IOException {
-        assertThat(statuses(parse(fixture("engine-down-ieof.response.bin"), split))).containsExactly(200, 500);
-        assertThat(statuses(parse(fixture("engine-down-continue.response.bin"), split))).containsExactly(200, 100, 500);
+    void engineDown_is500(Split split) {
+        assertThat(statuses(parse(bytes("engine-down-ieof.response.bin"), split))).containsExactly(200, 500);
+        assertThat(statuses(parse(bytes("engine-down-continue.response.bin"), split))).containsExactly(200, 100, 500);
     }
 
     @Test
-    void noEngine_is204_evenForAnInfectedFile() throws IOException {
+    void noEngine_is204_evenForAnInfectedFile() {
         // Pourquoi la sonde canari existe (REQ-017) : ce 204 ne se distingue pas d'un fichier propre.
-        assertThat(statuses(parse(fixture("no-engine-infected-ieof.response.bin"), Split.WHOLE)))
+        assertThat(statuses(parse(bytes("no-engine-infected-ieof.response.bin"), Split.WHOLE)))
                 .containsExactly(200, 204);
     }
 
     @Test
-    void noEngine_fileLargerThanThePreview_is204RightAfterThePreview_withoutContinue() throws IOException {
+    void noEngine_fileLargerThanThePreview_is204RightAfterThePreview_withoutContinue() {
         // Avec son moteur, c-icap demande d'abord la suite (clean-continue : 200, 100, 204).
-        assertThat(statuses(parse(fixture("no-engine-infected-continue.response.bin"), Split.WHOLE)))
+        assertThat(statuses(parse(bytes("no-engine-infected-continue.response.bin"), Split.WHOLE)))
                 .containsExactly(200, 204);
         // c-icap-client n'a donc envoyé que le preview : la requête s'arrête à son chunk final,
         // avant le marqueur de la fin du fichier.
-        var request = new String(fixture("no-engine-infected-continue.request.bin"), StandardCharsets.ISO_8859_1);
+        var request = new String(bytes("no-engine-infected-continue.request.bin"), StandardCharsets.ISO_8859_1);
         assertThat(request).contains("Preview: 1024\r\n", "Content-Length: 3455\r\n").endsWith("\r\n0\r\n\r\n")
                 .doesNotContain("GE-TELEVERSE-ICAP-TEST-MARKER");
     }
@@ -137,10 +130,10 @@ class IcapResponseParserTest {
     @ParameterizedTest
     @ValueSource(strings = {"options", "clean-ieof", "clean-continue", "infected-ieof", "infected-continue",
             "engine-down-ieof", "engine-down-continue", "no-engine-infected-ieof", "no-engine-infected-continue"})
-    void fakeServerSplit_cutsEachRecording_whereThisParserEndsAResponse(String name) throws IOException {
+    void fakeServerSplit_cutsEachRecording_whereThisParserEndsAResponse(String name) {
         // FakeIcapServer découpe les enregistrements sans ce lecteur : les deux doivent
         // trouver les mêmes frontières, sinon le faux serveur rejouerait des morceaux de réponse.
-        var whole = fixture(name + ".response.bin");
+        var whole = bytes(name + ".response.bin");
         var parts = FakeIcapServer.recorded(name);
 
         assertThat(parts.stream().mapToInt(p -> p.length).sum()).isEqualTo(whole.length);
@@ -156,8 +149,8 @@ class IcapResponseParserTest {
     }
 
     @Test
-    void truncatedBody_givesAnIncompleteResponse() throws IOException {
-        var bytes = fixture("infected-ieof.response.bin");
+    void truncatedBody_givesAnIncompleteResponse() {
+        var bytes = bytes("infected-ieof.response.bin");
         // Sans le chunk final « 0\r\n\r\n ».
         var r = parse(Arrays.copyOf(bytes, bytes.length - 5), Split.WHOLE);
 
@@ -332,7 +325,4 @@ class IcapResponseParserTest {
                 .isInstanceOf(IcapProtocolException.class).hasMessage("chunk line longer than 1024 bytes");
     }
 
-    private static byte[] ascii(String s) {
-        return s.getBytes(StandardCharsets.ISO_8859_1);
-    }
 }

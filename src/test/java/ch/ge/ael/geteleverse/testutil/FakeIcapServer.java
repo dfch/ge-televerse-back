@@ -281,14 +281,7 @@ public final class FakeIcapServer implements AutoCloseable {
      * c-icap-client envoie d'abord, puis viennent celles du {@code RESPMOD}.
      */
     public static List<byte[]> recorded(String name) {
-        try (var in = FakeIcapServer.class.getResourceAsStream("/fixtures/icap/" + name + ".response.bin")) {
-            if (in == null) {
-                throw new IllegalArgumentException("no fixture " + name);
-            }
-            return split(in.readAllBytes());
-        } catch (java.io.IOException e) {
-            throw new IllegalStateException(e);
-        }
+        return split(IcapFixtures.bytes(name + ".response.bin"));
     }
 
     private static final byte[] RESPONSE_START = "ICAP/1.0 ".getBytes(StandardCharsets.US_ASCII);
