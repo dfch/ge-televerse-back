@@ -10,7 +10,10 @@ de lecture serait dans les deux et les tests passeraient quand même
 
 - Pile : `src/test/docker/icap/` (ClamAV 1.5.5, daily 28196 ; c-icap
   0.5.10-6.1+b2 ; c-icap-modules 0.5.7-1).
-- Commande : `src/test/docker/icap/record-fixtures.sh`, enregistré le 2026-12-04.
+- Commande : `src/test/docker/icap/record-fixtures.sh`, enregistré le 2026-12-04 ;
+  `no-engine-infected-continue` le 2026-12-05, par la même commande. Le script
+  réenregistre tous les cas, avec d'autres `Date` et `ISTag` : pour ajouter un
+  cas, garder ses deux fichiers et restaurer les autres (`git checkout`).
 - Chaque cas est une connexion relayée par `socat -r <cas>.request.bin -R
   <cas>.response.bin` : les octets bruts de chaque sens, sans retouche.
 - Aucun EICAR : les cas infectés envoient le marqueur de la signature de test
@@ -33,9 +36,14 @@ réponses du serveur qui servent au faux serveur.
 | `engine-down-ieof` | 17 octets ; clamd arrêté pendant que c-icap tourne | `500 Server error`, `Connection: close` |
 | `engine-down-continue` | 3 409 octets ; clamd arrêté | `100 Continue`, puis `500 Server error`, `Connection: close` |
 | `no-engine-infected-ieof` | 66 octets avec le marqueur ; c-icap démarré sans clamd | `204 Unmodified` : fichier infecté vu comme propre, et `ISTag` différent de celui des autres cas |
+| `no-engine-infected-continue` | 3 455 octets, marqueur en fin ; c-icap démarré sans clamd | `204 Unmodified` dès le preview, sans `100 Continue` : c-icap ne demande pas la suite du fichier, et `c-icap-client` ne l'envoie pas (la requête s'arrête au chunk final du preview) |
 
 ## Particularités utiles pour le client
 
+- Avec son moteur, c-icap répond `100 Continue` au preview d'un fichier plus
+  grand que le preview, propre ou infecté, avant tout verdict ; sans moteur, il
+  répond `204` dès le preview. Un `204` sans `100 Continue` pour un tel fichier
+  est donc la marque d'un c-icap qui n'a pas lu le fichier.
 - Le corps de la page de blocage contient deux octets nuls à la fin de son
   chunk ; ils sont comptés dans la taille du chunk. Le chunk final est bien
   `0\r\n\r\n`.

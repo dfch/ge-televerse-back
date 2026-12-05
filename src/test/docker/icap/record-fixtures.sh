@@ -84,6 +84,9 @@ dc stop -t 2 c-icap
 dc up -d --no-deps --wait c-icap
 inputs
 record no-engine-infected-ieof infected-small.txt
+# Même cas avec un fichier plus grand que le preview : dit si un c-icap sans moteur
+# répond 204 dès le preview ou demande d'abord la suite par un 100 Continue.
+record no-engine-infected-continue infected-large.pdf
 
 # Retour à une pile saine, dans le bon ordre : par restore(), à la sortie.
 echo "fixtures in ${OUT}"

@@ -118,6 +118,18 @@ class IcapResponseParserTest {
     }
 
     @Test
+    void noEngine_fileLargerThanThePreview_is204RightAfterThePreview_withoutContinue() throws IOException {
+        // Avec son moteur, c-icap demande d'abord la suite (clean-continue : 200, 100, 204).
+        assertThat(statuses(parse(fixture("no-engine-infected-continue.response.bin"), Split.WHOLE)))
+                .containsExactly(200, 204);
+        // c-icap-client n'a donc envoyé que le preview : la requête s'arrête à son chunk final,
+        // avant le marqueur de la fin du fichier.
+        var request = new String(fixture("no-engine-infected-continue.request.bin"), StandardCharsets.ISO_8859_1);
+        assertThat(request).contains("Preview: 1024\r\n", "Content-Length: 3455\r\n").endsWith("\r\n0\r\n\r\n")
+                .doesNotContain("GE-TELEVERSE-ICAP-TEST-MARKER");
+    }
+
+    @Test
     void truncatedBody_givesAnIncompleteResponse() throws IOException {
         var bytes = fixture("infected-ieof.response.bin");
         // Sans le chunk final « 0\r\n\r\n ».
