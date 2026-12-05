@@ -4,7 +4,7 @@ created: '2026-12-03T14:23:35.129+01:00'
 id: feat-1-icap-antivirus
 status: progress
 type: feat
-updated: '2026-12-05T16:15:31.000+01:00'
+updated: '2026-12-05T16:23:42.000+01:00'
 version: 1.0.0
 ---
 
@@ -252,7 +252,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 #### Phase 160: Review follow-ups
 
 - [x] Task 160.100: Record a no-engine exchange with a file larger than the preview (`no-engine-infected-continue`, review item I2): extend `record-fixtures.sh` and the fixtures README, keep the other recordings unchanged. State what c-icap without engine answers: `204` right after the preview, or `100 Continue` first. Result: `204 Unmodified` right after the preview, no `100 Continue`.
-- [x] Task 160.110: If Task 160.100 shows a `204` with no `100 Continue` before it, and the real stack with its engine never answers so for a scanned file larger than the preview (every allowed format and an unrecognised type), make that answer a technical failure for the `c-icap-clamav` profile, with fake-server tests on the recording and a live test. If the recording does not show it, change no code and record the result here. Result: both conditions hold, the rule is implemented (update of 2026-12-05).
+- [x] Task 160.110: If Task 160.100 shows a `204` with no `100 Continue` before it, and the real stack with its engine never answers so for a scanned file larger than the preview (every allowed format and an unrecognised type), make that answer a technical failure for the `c-icap-clamav` profile, with fake-server tests on the recording and a live test. If the recording does not show it, change no code and record the result here. Result: both conditions hold, the rule is implemented (update of 2026-12-05). The status sequences were read with `bin/160-110-00-icap-raw-client.py`, which prints every ICAP status line that `c-icap-client` hides.
 - [x] Task 160.120: Check the request encoder against the recorded `c-icap-client` requests (review item I4): same framing of the preview, the chunks, `0; ieof` and the final chunk for the same input. Split the recorded responses in `FakeIcapServer` without the application's parser.
 - [x] Task 160.130: Tests for the untested rejection branches of `IcapResponseParser` and `CIcapClamavProfile` (review item G6); each must give a technical failure or `UNKNOWN`, never a clean verdict.
 - [x] Task 160.140: Remove the duplicated test helpers (review item S4) and the full-buffer copy in `IcapResponseParser.readHead` (review item S5).
