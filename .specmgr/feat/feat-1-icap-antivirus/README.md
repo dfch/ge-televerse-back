@@ -4,8 +4,8 @@ created: '2026-12-03T14:23:35.129+01:00'
 id: feat-1-icap-antivirus
 status: progress
 type: feat
-updated: '2026-12-05T15:47:47.000+01:00'
-version: 1.19.1
+updated: '2026-12-05T15:56:55.000+01:00'
+version: 1.20.0
 ---
 
 # Feature: ICAP (RFC 3507) support for the antivirus scan
@@ -273,6 +273,12 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
 
+#### 2026-12-05 14:56:55.000Z - "Not scanning" state set by the rule of Task 160.110
+
+`IcapScanner` sets the "not scanning" state and logs an ERROR (`Antivirus answered clean without reading the file ...`) the first time a clean verdict comes right after the preview of a larger file without `100 Continue` (`c-icap-clamav` profile). Remaining window, documented in the README and `SECURITY.md` (and `.en`), the stack README and AGENTS.md: files that fit in the preview and arrive before the first larger file, for at most `probe-interval`.
+
+Tests: the fake-server test of the rule now asserts the state, the ERROR line, the refusal of a following small file without a connection, and the reopening by an infected canary; the real-stack test asserts that the small file is refused after the large one. Mutation check, restored: without the state change both tests fail. Full suite with the stack and `-Dicap.it.required=true`: 703 tests, 0 failures, 0 skipped.
+
 #### 2026-12-05 14:35:47.000Z - Phase 160 done: review follow-ups
 
 - Task 160.100 (I2): `record-fixtures.sh` records `no-engine-infected-continue` (3 455 bytes, marker at the end, c-icap started without clamd). Responses in the recording: `ICAP/1.0 200 OK` (the `OPTIONS`), then `ICAP/1.0 204 Unmodified`. There is no `100 Continue`, and the recorded request stops at the final chunk of the preview: `c-icap-client` did not send the rest. The script recorded all cases again; only the two new files were kept, the other recordings were restored.
@@ -434,6 +440,10 @@ Plan drafted from the analysis of `AntivirusService`, `AntivirusProperties`, `Up
 ### Decisions Made
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-05 14:56:55.000Z - A clean answer without `100 Continue` sets the "not scanning" state; interrupted probe kept
+
+The user decided the two choices left open by Phase 160. First, when the rule of Task 160.110 fires, the scanner enters the "not scanning" state at once, as after a clean canary: the pod then refuses every upload, small files included, until an infected canary. A misfire of the rule costs at most `probe-interval` of refused uploads on that pod. Second, the handling of an interrupted probe in `AntivirusService` stays as Phase 160 made it, for both engines.
 
 #### 2026-12-05 14:47:47.000Z - Rule scope of Task 160.110 confirmed
 
