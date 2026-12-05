@@ -22,7 +22,10 @@ de lecture serait dans les deux et les tests passeraient quand même
 `c-icap-client` envoie d'abord un `OPTIONS` sur la même connexion : chaque
 fichier commence donc par cet échange, puis le `RESPMOD`. Les requêtes sont
 celles de `c-icap-client`, pas de l'application (pas de `req-hdr`) ; ce sont les
-réponses du serveur qui servent au faux serveur.
+réponses du serveur qui servent au faux serveur. Le corps des requêtes sert de
+référence au découpage de l'application : pour le même fichier, elle envoie les
+mêmes octets, preview, chunks, `0; ieof` et chunk final (`IcapRecordedRequestTest`).
+`FakeIcapServer` découpe les réponses sans le lecteur de l'application.
 
 ## Cas
 

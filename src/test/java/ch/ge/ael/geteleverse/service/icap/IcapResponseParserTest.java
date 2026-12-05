@@ -1,9 +1,11 @@
 package ch.ge.ael.geteleverse.service.icap;
 
+import ch.ge.ael.geteleverse.testutil.FakeIcapServer;
 import io.netty.buffer.Unpooled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -127,6 +129,27 @@ class IcapResponseParserTest {
         var request = new String(fixture("no-engine-infected-continue.request.bin"), StandardCharsets.ISO_8859_1);
         assertThat(request).contains("Preview: 1024\r\n", "Content-Length: 3455\r\n").endsWith("\r\n0\r\n\r\n")
                 .doesNotContain("GE-TELEVERSE-ICAP-TEST-MARKER");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"options", "clean-ieof", "clean-continue", "infected-ieof", "infected-continue",
+            "engine-down-ieof", "engine-down-continue", "no-engine-infected-ieof", "no-engine-infected-continue"})
+    void fakeServerSplit_cutsEachRecording_whereThisParserEndsAResponse(String name) throws IOException {
+        // FakeIcapServer découpe les enregistrements sans ce lecteur : les deux doivent
+        // trouver les mêmes frontières, sinon le faux serveur rejouerait des morceaux de réponse.
+        var whole = fixture(name + ".response.bin");
+        var parts = FakeIcapServer.recorded(name);
+
+        assertThat(parts.stream().mapToInt(p -> p.length).sum()).isEqualTo(whole.length);
+        assertThat(parts).hasSameSizeAs(parse(whole, Split.WHOLE));
+        int at = 0;
+        for (var part : parts) {
+            assertThat(part).isEqualTo(Arrays.copyOfRange(whole, at, at + part.length));
+            at += part.length;
+            // Seule, chaque partie est exactement une réponse complète.
+            assertThat(parse(part, Split.WHOLE)).singleElement()
+                    .satisfies(r -> assertThat(r.bodyComplete()).isTrue());
+        }
     }
 
     @Test

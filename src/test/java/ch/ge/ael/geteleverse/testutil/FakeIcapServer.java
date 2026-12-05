@@ -31,7 +31,8 @@ import java.util.function.Predicate;
  * envoyer une réponse, éventuellement après un délai, puis éventuellement fermer.
  * Les réponses viennent en principe des échanges enregistrés sur c-icap
  * ({@link #recorded}), pour que le client et le faux serveur ne partagent pas
- * la même lecture de la RFC 3507.</p>
+ * la même lecture de la RFC 3507. Pour la même raison, cette classe n'utilise
+ * aucune classe du client ICAP de l'application.</p>
  *
  * <p>Le serveur garde, par connexion, les octets reçus et la fermeture par le
  * client ({@link Connection}).</p>
@@ -290,23 +291,33 @@ public final class FakeIcapServer implements AutoCloseable {
         }
     }
 
-    /** Découpe un flux de réponses aux frontières que le lecteur de l'application y trouve. */
+    private static final byte[] RESPONSE_START = "ICAP/1.0 ".getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] NEXT_RESPONSE = "\r\n\r\nICAP/1.0 ".getBytes(StandardCharsets.US_ASCII);
+
+    /**
+     * Découpe un flux de réponses enregistrées sans le lecteur de l'application,
+     * pour que le faux serveur ne dépende pas du code qu'il sert à tester : une
+     * réponse commence par {@code ICAP/1.0}, au début du fichier ou juste après la
+     * ligne vide qui termine la précédente (fin de ses en-têtes, ou chunk final de
+     * son corps). Aucun corps enregistré ne contient cette suite d'octets.
+     */
     private static List<byte[]> split(byte[] bytes) {
-        var parser = new ch.ge.ael.geteleverse.service.icap.IcapResponseParser();
-        var out = new ArrayList<byte[]>();
-        int start = 0;
-        var done = new boolean[1];
-        for (int i = 0; i < bytes.length; i++) {
-            done[0] = false;
-            parser.feed(io.netty.buffer.Unpooled.wrappedBuffer(bytes, i, 1), r -> done[0] = true);
-            if (done[0]) {
-                out.add(java.util.Arrays.copyOfRange(bytes, start, i + 1));
-                start = i + 1;
-            }
+        if (!(bytes.length >= RESPONSE_START.length && matchesAt(bytes, RESPONSE_START, 0))) {
+            throw new IllegalStateException("fixture does not start with an ICAP response");
         }
-        if (start != bytes.length) {
+        if (bytes.length < CRLFCRLF.length || !matchesAt(bytes, CRLFCRLF, bytes.length - CRLFCRLF.length)) {
             throw new IllegalStateException("fixture ends in the middle of a response");
         }
+        var out = new ArrayList<byte[]>();
+        int start = 0;
+        int next = indexOf(bytes, NEXT_RESPONSE, 0);
+        while (next >= 0) {
+            int end = next + CRLFCRLF.length;
+            out.add(java.util.Arrays.copyOfRange(bytes, start, end));
+            start = end;
+            next = indexOf(bytes, NEXT_RESPONSE, start);
+        }
+        out.add(java.util.Arrays.copyOfRange(bytes, start, bytes.length));
         return out;
     }
 }
