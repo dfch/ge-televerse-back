@@ -5,7 +5,7 @@ id: feat-1-icap-antivirus
 status: progress
 type: feat
 updated: '2026-12-05T15:56:55.000+01:00'
-version: 1.20.0
+version: 1.0.0
 ---
 
 # Feature: ICAP (RFC 3507) support for the antivirus scan
