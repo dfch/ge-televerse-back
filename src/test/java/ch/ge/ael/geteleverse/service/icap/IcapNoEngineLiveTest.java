@@ -86,10 +86,13 @@ class IcapNoEngineLiveTest {
                     .expectErrorSatisfies(e -> assertThat(e).isInstanceOf(IcapProtocolException.class)
                             .hasMessageStartingWith("ICAP status 204 right after the preview, without 100 Continue"))
                     .verify(Duration.ofSeconds(10));
-            // Limite qui reste : un fichier qui tient dans le preview passe comme propre.
-            assertThat(scanner.scan(small, "f.pdf").block(Duration.ofSeconds(10))).isEqualTo(ScanVerdict.Clean.INSTANCE);
+            // Ce refus met le scanner dans l'état « ne scanne pas » : le petit fichier, que ce
+            // c-icap rendrait propre, est refusé aussi, sans attendre le probe suivant.
+            assertThat(scanner.notScanning()).isTrue();
+            StepVerifier.create(scanner.scan(small, "f.pdf"))
+                    .expectError(IcapProtocolException.class).verify(Duration.ofSeconds(10));
 
-            // Le probe suivant voit le canari propre et ferme la fenêtre.
+            // Le probe suivant confirme : canari propre.
             assertThat(scanner.probe().block(Duration.ofSeconds(10))).isEqualTo(ProbeResult.DOWN);
             assertThat(scanner.notScanning()).isTrue();
             StepVerifier.create(scanner.scan(small, "f.pdf"))
