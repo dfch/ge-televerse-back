@@ -39,7 +39,7 @@ Crée une nouvelle session de scan.
 
 | Champ | Type | Requis | Description |
 |-------|------|--------|-------------|
-| `sizeProfile` | string | non | **Ignoré.** Le profil de taille est dérivé côté serveur du header `Origin` (whitelist `app.session-create.profiles`, défaut `S`). La valeur du corps n'est jamais consultée — un usager pourrait l'éditer (attribut DOM, rejeu de requête) et s'auto-augmenter son quota. Champ conservé pour compatibilité ascendante. |
+| `sizeProfile` | string | non | **Ignoré.** Le profil de taille est dérivé côté serveur du header `Origin` (whitelist `app.session-create.profiles`, défaut `M`). La valeur du corps n'est jamais consultée — un usager pourrait l'éditer (attribut DOM, rejeu de requête) et s'auto-augmenter son quota. Champ conservé pour compatibilité ascendante. |
 
 Le corps entier est optionnel. Une session est isolée par le token UUID renvoyé — chaque clic du host génère une nouvelle session, et la précédente est implicitement abandonnée.
 

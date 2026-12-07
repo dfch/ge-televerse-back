@@ -469,7 +469,7 @@ Ghostscript est invoqué en **sous-processus** (binaire résolu via le `PATH`, `
 
 **Calibrage des workers.** `app.ghostscript.workers` suit la règle `vCPU - 1` (12 en preprod). Le dimensionnement se vérifie sur `televerse.gs.peak.rss.bytes` (peak RSS max d'un processus depuis le démarrage du pod, via `/proc/<pid>/status:VmHWM`) rapporté à la limite mémoire du pod, et sur `televerse.gs.current.rss.bytes` pour la pression instantanée. `televerse.gs.queue.depth` signale une file qui sature, donc des recompressions abandonnées.
 
-> **Preset et transparence.** `pdf-settings: /ebook` fournit les défauts, mais les presets `screen` / `ebook` / `printer` **aplatissent la transparence et suppriment les groupes de transparence**. Le service force donc `-dColorConversionStrategy=/LeaveColorUnchanged`, et surcharge la résolution à `image-resolution-dpi: 300` (le preset plafonne à 150 DPI, trop agressif) pour rester homogène avec `app.image.dpi` du chemin image→PDF. Toute évolution de ces réglages se valide **sur le rendu**, pas sur la taille du fichier produit.
+> **Preset et transparence.** `pdf-settings: /ebook` fournit les défauts, mais les presets `screen` / `ebook` / `printer` **aplatissent la transparence et suppriment les groupes de transparence**. Le service force donc `-dColorConversionStrategy=/LeaveColorUnchanged`, et fixe la résolution à `image-resolution-dpi: 150` pour rester homogène avec `app.image.dpi` du chemin image→PDF. Toute évolution de ces réglages se valide **sur le rendu**, pas sur la taille du fichier produit.
 
 ### Traitements post-upload (à la demande)
 
@@ -501,7 +501,7 @@ Les propriétés principales sont dans `application.yml` sous le préfixe `app` 
 | `app.limits.multipart-ceiling` | Taille max d'un upload multipart | `50MB` |
 | `app.limits.profiles.{S,M,L,XL}.max-total-size` | Taille max par profil | variable |
 | `app.session-create.allowed-origin-suffixes` | Realm des hôtes autorisés à créer une session en cross-origin (création uniquement). Env var `APP_SESSION_CREATE_ALLOWED_ORIGIN_SUFFIXES` (CSV). | `.ge.ch`, `.etat-ge.ch` |
-| `app.session-create.profiles` | Whitelist `suffixe d'hôte → profil de taille`, cf. [Profils de taille par origine](#profils-de-taille-par-origine) | vide (tout en `S`) |
+| `app.session-create.profiles` | Whitelist `suffixe d'hôte → profil de taille`, cf. [Profils de taille par origine](#profils-de-taille-par-origine) | vide (tout en `M`) |
 | `app.cors.allowed-origins` | Origines autorisées pour les web components. Le fichier versionné ne déclare que l'origine de production ; les environnements non productifs ajoutent la leur via l'env var `APP_CORS_ALLOWED_ORIGINS` (CSV), qui **remplace** la liste. | origine de production |
 | `app.originator.enabled` | Verrou « une session par IP d'origine » (IMap `televerse-originators`). `false` en dev et pour les tests de charge qui simulent plusieurs postes depuis une seule IP. | `true` |
 | `app.thumbnail-cache.enabled` | Cache des vignettes sur l'IMap `televerse-thumbnails`. Coupe-circuit d'exploitation : à `false`, tout le trafic vignette repart en régénération à la volée, sans redéploiement. | `true` |
@@ -519,7 +519,7 @@ Les propriétés principales sont dans `application.yml` sous le préfixe `app` 
 | `app.ghostscript.size-threshold` | En dessous, pas de recompression (gain marginal vs overhead) | `200KB` |
 | `app.ghostscript.timeout` | Timeout par appel `gs` ; dépassement → `gs` tué, original conservé | `PT15S` |
 | `app.ghostscript.pdf-settings` | Preset de base. Le service force en plus `-dColorConversionStrategy=/LeaveColorUnchanged`. | `/ebook` |
-| `app.ghostscript.image-resolution-dpi` | Résolution du sous-échantillonnage, alignée sur `app.image.dpi` (le preset plafonnerait à 150) | `300` |
+| `app.ghostscript.image-resolution-dpi` | Résolution du sous-échantillonnage, alignée sur `app.image.dpi` | `150` |
 | `app.admission.{upload,edit,merge,finalize}.max-concurrent` | Bulkheads par pod → `429 *_BUSY` au-delà | `8` / `8` / `100` / `100` |
 | `app.security.enabled` | Active la chaîne Spring Security (JWT sur `/api/documents/**`). `false` en dev pour le dev local. | `true` |
 | `app.security.jwt-audience` | Valeur attendue dans le claim `aud` du JWT du proxy de récupération | `AEL.TELEVERSE` |
@@ -572,7 +572,7 @@ Règles de résolution :
   l'emporte, quel que soit l'ordre de la liste. Dans l'exemple,
   `formulaire.demarches.etat-ge.ch` obtient `XL`, `autre.demarches.etat-ge.ch` obtient
   `L`.
-- **Hors liste → `S`.** Une origine absente de la liste reçoit `S` : jamais
+- **Hors liste → `M`.** Une origine absente de la liste reçoit `M` (15 MB) : jamais
   d'escalade implicite.
 - **L'hôte doit aussi pouvoir créer.** Une entrée n'a d'effet que si l'hôte appartient
   au realm `app.session-create.allowed-origin-suffixes` (ou figure dans
@@ -653,7 +653,7 @@ mvn verify -Popenapi-generation -Dopenapi-generation=true -DskipTests
 
 Le fichier produit est `docs/openapi/openapi-ge-televerse.yaml`.
 
-### Lancer en conteneur
+### Lancer en conteneur sans SSL
 
 ```bash
 mvn -DskipTests package
@@ -666,6 +666,39 @@ installe Ghostscript. C'est une image de **développement** : elle permet d'exer
 chemin Ghostscript réel sans l'installer sur son poste. L'image déployée en
 production est construite ailleurs, à partir d'une base durcie — cf.
 [Déploiement](#déploiement).
+
+### Lancer en conteneur avec SSL activé
+
+#### 1. Génerer un keystore PKCS12 
+
+Si vous ne disposez pas encore d'un certificat SSL, vous pouvez générer un certificat auto-signé pour le développement local à l'aide de l'outil `keytool` de Java :
+```bash
+keytool -genkeypair \
+  -keyalg RSA \
+  -keysize 2048 \
+  -storetype PKCS12 \
+  -keystore keystore.p12 \
+  -validity 3650 \
+  -dname "CN=localhost, OU=Development, O=MyApp, L=MyTown, ST=Geneva, C=CH" \
+  -ext "SAN=dns:localhost,ip:127.0.0.1" \
+  -storepass changeit \
+  -keypass changeit
+```
+Intégrez le keystore généré dans le conteneur et définissez la configuration SSL à l'aide de variables d'environnement :
+
+#### 2. Démarrer le conteneur
+
+Si on active le profile `dev`, alors tous les services sont mockés, et la configuration du client S3 a besoin de cette variable `user.home`
+```bash
+docker run -d \
+  -p 8443:8443 \
+  -v "$(pwd)/keystore.p12:/etc/ssl/certs/keystore.p12:ro" \
+  -e SPRING_PROFILES_ACTIVE=dev \
+  -e JAVA_OPTS="-Duser.home=/tmp" \
+  -e SSL_ENABLED=true \
+  -e SSL_KEY_STORE_PASSWORD=changeit \
+  ge-televerse-back:dev
+```
 
 ## Structure du projet
 

@@ -25,9 +25,8 @@ import java.time.Duration;
  *                      le preset détruit silencieusement les groupes de transparence — cf. mémoire
  *                      {@code ghostscript-ebook-drops-transparency}).
  * @param imageResolutionDpi résolution cible (DPI) du sous-échantillonnage des images couleur et gris.
- *                      Le preset {@code /ebook} plafonne à 150 DPI, ce qui écrase le détail par rapport au
- *                      chemin image (300 DPI). On aligne donc sur {@code app.image.dpi} (défaut 300) pour
- *                      une qualité homogène entre conversion image→PDF et recompression PDF.
+ *                      Alignée sur {@code app.image.dpi} (défaut 150) pour une qualité homogène entre
+ *                      conversion image→PDF et recompression PDF.
  */
 @ConfigurationProperties(prefix = "app.ghostscript")
 public record GhostscriptProperties(
@@ -46,6 +45,6 @@ public record GhostscriptProperties(
         if (queueSize <= 0) queueSize = 50;
         if (timeout == null) timeout = Duration.ofSeconds(15);
         if (pdfSettings == null || pdfSettings.isBlank()) pdfSettings = "/ebook";
-        if (imageResolutionDpi <= 0) imageResolutionDpi = 300;
+        if (imageResolutionDpi <= 0) imageResolutionDpi = 150;
     }
 }

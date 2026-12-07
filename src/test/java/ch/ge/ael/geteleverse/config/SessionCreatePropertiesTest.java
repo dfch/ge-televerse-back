@@ -74,12 +74,12 @@ class SessionCreatePropertiesTest {
     }
 
     @Test
-    void hasConfiguredProfile_trueEvenWhenMappedToDefaultS() {
-        // Un suffixe explicitement mappé sur S reste « connu » : à distinguer du
-        // simple fallback par défaut (qui rend aussi S).
+    void hasConfiguredProfile_trueEvenWhenMappedToDefault() {
+        // Un suffixe explicitement mappé sur le profil par défaut reste « connu » :
+        // à distinguer du simple fallback par défaut (qui rend aussi DEFAULT).
         var p = new SessionCreateProperties(
                 List.of(".ge.ch"),
-                List.of(new OriginProfile(".ge.ch", SizeProfile.S)));
+                List.of(new OriginProfile(".ge.ch", SizeProfile.DEFAULT)));
         assertThat(p.resolveProfile("https://x.ge.ch")).isEqualTo(SizeProfile.DEFAULT);
         assertThat(p.hasConfiguredProfile("https://x.ge.ch")).isTrue();
     }

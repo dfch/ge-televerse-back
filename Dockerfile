@@ -13,6 +13,8 @@
 # Lancer en profil dev (Hazelcast embarqué, S3 simulé sur disque, pas de ClamAV) :
 #   docker run --rm -p 8080:8080 -p 9000:9000 \
 #     -e SPRING_PROFILES_ACTIVE=dev ge-televerse-back:dev
+ARG HTTP_PROXY
+ARG HTTPS_PROXY
 
 FROM eclipse-temurin:21-jre
 
@@ -24,6 +26,9 @@ FROM eclipse-temurin:21-jre
 # flottant eclipse-temurin:21-jre, et une version épinglée casserait le build dès
 # qu'Ubuntu fait tourner son archive. L'image de production est construite ailleurs.
 # kics-scan ignore-line
+ENV http_proxy $HTTP_PROXY
+ENV https_proxy $HTTPS_PROXY
+
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ghostscript curl \
     && rm -rf /var/lib/apt/lists/*

@@ -1,6 +1,9 @@
 server:
   ssl:
     enabled: false
+    key-store: ${SSL_KEY_STORE:file:/etc/ssl/certs/keystore.p12}
+    key-store-type: PKCS12
+    key-store-password: ${SSL_KEY_STORE_PASSWORD:changeit}
   port: 8080
   shutdown: graceful
 
@@ -79,7 +82,7 @@ app:
   image:
     # Résolution cible (DPI) appliquée aux images et documents entrants.
     # La dimension max en pixels = hauteur A4 (297 mm) au DPI choisi. 150 DPI → 1754 px.
-    dpi: 300
+    dpi: 150
     # Qualité JPEG des images embarquées dans le PDF (0.0 - 1.0). 0.75 = bon compromis
     # taille/lisibilité pour des documents administratifs.
     jpeg-quality: 0.75
@@ -183,10 +186,9 @@ app:
     # Le service force en plus -dColorConversionStrategy=/LeaveColorUnchanged (sinon /ebook détruit
     # les groupes de transparence) et surcharge la résolution ci-dessous.
     pdf-settings: /ebook
-    # Résolution cible du sous-échantillonnage des images couleur/gris. Le preset /ebook plafonne
-    # à 150 DPI (trop agressif, perte de détail). On aligne sur app.image.dpi (300) pour une qualité
-    # homogène entre conversion image→PDF et recompression PDF. APP_GHOSTSCRIPT_IMAGE_RESOLUTION_DPI
-    image-resolution-dpi: 300
+    # Résolution cible du sous-échantillonnage des images couleur/gris (alignée sur app.image.dpi).
+    # APP_GHOSTSCRIPT_IMAGE_RESOLUTION_DPI
+    image-resolution-dpi: 150
   admission:
     upload:
       # Capacité dure : nombre maximal d'uploads concurrents par pod. Règle empirique :

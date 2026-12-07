@@ -41,3 +41,4 @@ build/
 # POM aplati généré par flatten-maven-plugin (résolution de ${revision})
 /.flattened-pom.xml
 /docs/security/
+/env.local

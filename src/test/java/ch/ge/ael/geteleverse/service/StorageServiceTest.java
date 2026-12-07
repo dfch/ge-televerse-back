@@ -369,6 +369,45 @@ class StorageServiceTest {
         verify(s3Client, never()).deleteObject(any(DeleteObjectRequest.class));
     }
 
+    @Test
+    void mergeAndFinalize_withCustomFileName_storesOriginalFilenameMetadata() throws IOException {
+        var pageKey1 = "u/f/t/page-001.pdf";
+        var merged = "merged".getBytes();
+
+        mockS3GetReturnsForKey(pageKey1, "pdf1".getBytes());
+        when(pdfService.mergeMultiplePdfs(anyList())).thenReturn(merged);
+        mockS3Put();
+
+        StepVerifier.create(service.mergeAndFinalize(List.of(pageKey1), DOC_ID, "contrat.pdf"))
+                .assertNext(outcome -> {
+                    assertThat(outcome.documentId()).isEqualTo(DOC_ID);
+                    assertThat(outcome.bytes()).isEqualTo(merged.length);
+                })
+                .verifyComplete();
+
+        verify(s3Client).putObject(putCaptor.capture(), any(AsyncRequestBody.class));
+        assertThat(putCaptor.getValue().key()).isEqualTo(DOC_ID);
+        assertThat(putCaptor.getValue().metadata()).containsEntry("original-filename", "contrat.pdf");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void fetchDocumentFromS3_returnsBytesAndOriginalFilenameMetadata() {
+        var content = "pdf-content".getBytes();
+        var responseBytes = ResponseBytes.fromByteArray(
+                GetObjectResponse.builder().metadata(java.util.Map.of("original-filename", "facture.pdf")).build(),
+                content);
+        when(s3Client.getObject(any(GetObjectRequest.class), any(AsyncResponseTransformer.class)))
+                .thenReturn(CompletableFuture.completedFuture(responseBytes));
+
+        StepVerifier.create(service.fetchDocumentFromS3(DOC_ID))
+                .assertNext(doc -> {
+                    assertThat(doc.bytes()).isEqualTo(content);
+                    assertThat(doc.filename()).isEqualTo("facture.pdf");
+                })
+                .verifyComplete();
+    }
+
     // ===== Helpers =====
 
     private void mockFilePart(byte[] content, String filename) {

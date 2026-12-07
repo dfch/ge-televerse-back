@@ -47,14 +47,17 @@ import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 
 import java.io.IOException;
+import java.text.Normalizer;
 import java.time.Duration;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import java.util.concurrent.TimeoutException;
+import java.util.regex.Pattern;
 
 @RestController
 @RequestMapping("/sessions")
@@ -444,6 +447,7 @@ public class SessionController {
     public record CreateSessionRequest(SizeProfile sizeProfile) {}
     public record CreateSessionResponse(String token, String uploadUrl, long expiresAt,
                                         SizeProfile sizeProfile, long maxTotalBytes, int maxPages) {}
+    public record FinalizeRequest(String fileName) {}
     public record FinalizeResponse(String documentId, String message) {}
     public record ReorderRequest(List<String> pageIds) {}
     public record ReorderResponse(String message, int totalPages, long expiresAt) {}
@@ -822,12 +826,47 @@ public class SessionController {
      */
     @Operation(operationId = "finalize")
     @PostMapping("/{token}/finalize")
-    public Mono<ResponseEntity<FinalizeResponse>> complete(@PathVariable String token) {
+    public Mono<ResponseEntity<FinalizeResponse>> complete(
+            @PathVariable String token,
+            @RequestBody(required = false) FinalizeRequest request) {
+        var customFileName = request != null ? sanitizeFileName(request.fileName()) : null;
         // Session chargée hors event loop (cf. withSession).
-        return withSession(token, session -> complete(token, session));
+        return withSession(token, session -> complete(token, session, customFileName));
     }
 
-    private Mono<ResponseEntity<FinalizeResponse>> complete(String token, UploadSession session) {
+    public Mono<ResponseEntity<FinalizeResponse>> complete(String token) {
+        return complete(token, (FinalizeRequest) null);
+    }
+
+    private static final int MAX_FILENAME_BASE_LENGTH = 100;
+    private static final Pattern FORBIDDEN_FILENAME_CHARS =
+            Pattern.compile("[./\\\\:*?\"'<>|\\p{Cntrl}\\p{Cf}]");
+    private static final Pattern LEADING_TRAILING_SPACES =
+            Pattern.compile("^\\s+|\\s+$");
+    private static final Pattern WINDOWS_RESERVED_NAME =
+            Pattern.compile("^(?i)(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$");
+
+    static String sanitizeFileName(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        var normalized = Normalizer.normalize(raw, Normalizer.Form.NFC);
+        var withoutPdf = normalized.toLowerCase(Locale.ROOT).endsWith(".pdf")
+                ? normalized.substring(0, normalized.length() - 4)
+                : normalized;
+        var cleaned = FORBIDDEN_FILENAME_CHARS.matcher(withoutPdf).replaceAll("")
+                .replaceAll("\\s+", " ")
+                .trim();
+        var baseName = LEADING_TRAILING_SPACES.matcher(cleaned).replaceAll("");
+        if (baseName.length() > MAX_FILENAME_BASE_LENGTH) {
+            baseName = LEADING_TRAILING_SPACES.matcher(
+                    baseName.substring(0, MAX_FILENAME_BASE_LENGTH)).replaceAll("");
+        }
+        if (baseName.isEmpty() || WINDOWS_RESERVED_NAME.matcher(baseName).matches()) {
+            return null;
+        }
+        return baseName + ".pdf";
+    }
+
+    private Mono<ResponseEntity<FinalizeResponse>> complete(String token, UploadSession session, String customFileName) {
         if (session == null) {
             return Mono.just(ResponseEntity.badRequest()
                     .body(new FinalizeResponse(null, "Session expired or invalid")));
@@ -848,7 +887,7 @@ public class SessionController {
                     case STARTED -> start.session().pages().isEmpty()
                             ? sessionService.abortFinalize(token).thenReturn(ResponseEntity.badRequest()
                                     .body(new FinalizeResponse(null, "Aucune page à fusionner")))
-                            : runFinalize(token, start.session());
+                            : runFinalize(token, start.session(), customFileName);
                 })
                 .switchIfEmpty(Mono.fromSupplier(() -> ResponseEntity.badRequest()
                         .body(new FinalizeResponse(null, "Session expired or invalid")))));
@@ -866,7 +905,7 @@ public class SessionController {
      * (fusion, délai, client parti) rouvre la session ; le composite, écrit sous une
      * clé fixe, sera réécrit à l'identique par la finalisation suivante.</p>
      */
-    private Mono<ResponseEntity<FinalizeResponse>> runFinalize(String token, UploadSession frozen) {
+    private Mono<ResponseEntity<FinalizeResponse>> runFinalize(String token, UploadSession frozen, String customFileName) {
         var pageKeys = frozen.pages().stream().map(PageInfo::s3Key).toList();
         // Toutes les clés des pages : versions courantes, précédentes et initiales (S3),
         // vignettes associées (cache Hazelcast).
@@ -874,7 +913,11 @@ public class SessionController {
         var thumbnailKeys = frozen.pages().stream().flatMap(p -> p.thumbnailKeys().stream()).toList();
         var totalPages = frozen.pages().size();
 
-        return storageService.mergeAndFinalize(pageKeys, frozen.documentId())
+        var mergeMono = customFileName != null
+                ? storageService.mergeAndFinalize(pageKeys, frozen.documentId(), customFileName)
+                : storageService.mergeAndFinalize(pageKeys, frozen.documentId());
+
+        return mergeMono
                 .timeout(finalizeTimeout)
                 .flatMap(outcome -> sessionService.completeFinalize(token)
                         // Sur boundedElastic (fin de la section verrouillée) : les appels

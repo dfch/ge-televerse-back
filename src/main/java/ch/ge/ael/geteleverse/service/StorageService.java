@@ -17,6 +17,7 @@ import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
 import java.awt.image.BufferedImage;
+import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Collection;
@@ -342,6 +343,26 @@ public class StorageService {
                 .map(ResponseBytes::asByteArray);
     }
 
+    public record FetchedDocument(byte[] bytes, String filename) {}
+
+    public Mono<FetchedDocument> fetchDocumentFromS3(String key) {
+        var request = GetObjectRequest.builder()
+                .bucket(bucket)
+                .key(key)
+                .build();
+
+        return Mono.fromFuture(() -> s3Client.getObject(request, AsyncResponseTransformer.toBytes()))
+                .map(resp -> {
+                    var encoded = resp.response() != null && resp.response().metadata() != null
+                            ? resp.response().metadata().get("original-filename")
+                            : null;
+                    var filename = (encoded != null && !encoded.isBlank() && !"unknown".equals(encoded))
+                            ? URLDecoder.decode(encoded, StandardCharsets.UTF_8)
+                            : "document.pdf";
+                    return new FetchedDocument(resp.asByteArray(), filename);
+                });
+    }
+
     /**
      * Suppressions S3 concurrentes maximales dans un {@link #deleteAllBestEffort}.
      *
@@ -416,12 +437,16 @@ public class StorageService {
      * @return le documentId et la taille du PDF composite
      */
     public Mono<FinalizeOutcome> mergeAndFinalize(List<String> pageKeys, String documentId) {
+        return mergeAndFinalize(pageKeys, documentId, null);
+    }
+
+    public Mono<FinalizeOutcome> mergeAndFinalize(List<String> pageKeys, String documentId, String fileName) {
         return Flux.fromIterable(pageKeys)
                 .concatMap(this::fetchFromS3)
                 .collectList()
                 .flatMap(pdfBytesList -> Mono.fromCallable(() -> pdfService.mergeMultiplePdfs(pdfBytesList))
                         .subscribeOn(Schedulers.boundedElastic()))
-                .flatMap(mergedPdf -> uploadToS3(documentId, mergedPdf, null)
+                .flatMap(mergedPdf -> uploadToS3(documentId, mergedPdf, fileName)
                         .map(docId -> new FinalizeOutcome(docId, mergedPdf.length)));
     }
 

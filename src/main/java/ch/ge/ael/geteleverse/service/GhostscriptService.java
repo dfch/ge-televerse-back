@@ -440,8 +440,8 @@ public class GhostscriptService {
                 // contenu semi-transparent. /LeaveColorUnchanged neutralise ce bug. Correction
                 // obligatoire, pas un réglage de compression.
                 "-dColorConversionStrategy=/LeaveColorUnchanged",
-                // Relève le plafond de sous-échantillonnage : /ebook écrase les images à 150 DPI
-                // (moitié du chemin image→PDF, cf. app.image.dpi=300). On aligne sur la même cible.
+                // Aligne le plafond de sous-échantillonnage sur app.image.dpi (défaut 150 DPI)
+                // pour une qualité homogène entre le chemin image→PDF et la recompression PDF.
                 "-dColorImageResolution=" + properties.imageResolutionDpi(),
                 "-dGrayImageResolution=" + properties.imageResolutionDpi(),
                 // Seuil de sous-échantillonnage = 1.0 (défaut /ebook = 1.5, ne touche pas la plage

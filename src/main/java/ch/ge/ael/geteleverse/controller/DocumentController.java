@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 
+import java.nio.charset.StandardCharsets;
 import java.util.regex.Pattern;
 
 /**
@@ -60,8 +61,14 @@ public class DocumentController {
             return Mono.error(new IllegalArgumentException("Invalid documentId format"));
         }
 
-        return storageService.fetchFromS3(documentId)
-                .flatMap(bytes -> writeAndDelete(documentId, bytes, response))
+        var docMono = storageService.fetchDocumentFromS3(documentId);
+        var resolved = docMono != null
+                ? docMono
+                : storageService.fetchFromS3(documentId)
+                        .map(bytes -> new StorageService.FetchedDocument(bytes, "document.pdf"));
+
+        return resolved
+                .flatMap(doc -> writeAndDelete(documentId, doc.bytes(), doc.filename(), response))
                 .onErrorResume(NoSuchKeyException.class, e -> {
                     log.info("Document gone documentId={}", documentId);
                     response.setStatusCode(HttpStatus.GONE);
@@ -89,11 +96,13 @@ public class DocumentController {
                 .doOnSuccess(unused -> log.info("Document deleted documentId={}", documentId));
     }
 
-    private Mono<Void> writeAndDelete(String documentId, byte[] bytes, ServerHttpResponse response) {
+    private Mono<Void> writeAndDelete(String documentId, byte[] bytes, String filename, ServerHttpResponse response) {
         response.getHeaders().setContentType(MediaType.APPLICATION_PDF);
         response.getHeaders().setContentLength(bytes.length);
         response.getHeaders().setContentDisposition(
-                ContentDisposition.attachment().filename("document.pdf").build());
+                ContentDisposition.attachment().filename(
+                        filename != null && !filename.isBlank() ? filename : "document.pdf",
+                        StandardCharsets.UTF_8).build());
 
         DataBuffer buffer = response.bufferFactory().wrap(bytes);
         return response.writeWith(Mono.just(buffer))

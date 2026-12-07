@@ -22,7 +22,9 @@ import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Implémentation minimaliste de {@link S3AsyncClient} pour le profil dev :
@@ -37,6 +39,7 @@ import java.util.concurrent.CompletableFuture;
 public class FakeS3AsyncClient implements S3AsyncClient {
 
     private final Path root;
+    private final Map<String, Map<String, String>> metadataByKey = new ConcurrentHashMap<>();
 
     public FakeS3AsyncClient(Path root) {
         this.root = root.toAbsolutePath().normalize();
@@ -69,6 +72,11 @@ public class FakeS3AsyncClient implements S3AsyncClient {
                 .flatMap(baos -> Mono.fromCallable(() -> {
                     Files.createDirectories(path.getParent());
                     Files.write(path, baos.toByteArray());
+                    if (req.metadata() != null && !req.metadata().isEmpty()) {
+                        metadataByKey.put(req.key(), Map.copyOf(req.metadata()));
+                    } else {
+                        metadataByKey.remove(req.key());
+                    }
                     log.debug("FakeS3 PUT key={} bytes={}", req.key(), baos.size());
                     return PutObjectResponse.builder().eTag("\"fake\"").build();
                 }).subscribeOn(Schedulers.boundedElastic()))
@@ -90,6 +98,7 @@ public class FakeS3AsyncClient implements S3AsyncClient {
             var bytes = Files.readAllBytes(path);
             transformer.onResponse(GetObjectResponse.builder()
                     .contentLength((long) bytes.length)
+                    .metadata(metadataByKey.getOrDefault(req.key(), Map.of()))
                     .build());
             transformer.onStream(SdkPublisher.adapt(Flux.just(ByteBuffer.wrap(bytes))));
             log.debug("FakeS3 GET key={} bytes={}", req.key(), bytes.length);
@@ -104,6 +113,7 @@ public class FakeS3AsyncClient implements S3AsyncClient {
         var path = pathFor(req.key());
         try {
             var existed = Files.deleteIfExists(path);
+            metadataByKey.remove(req.key());
             log.debug("FakeS3 DELETE key={} existed={}", req.key(), existed);
             return CompletableFuture.completedFuture(DeleteObjectResponse.builder().build());
         } catch (IOException e) {

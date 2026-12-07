@@ -272,6 +272,28 @@ class DocumentControllerTest {
                 .exchange()
                 .expectStatus().isOk()
                 .expectHeader().contentType(MediaType.APPLICATION_PDF)
+                .expectHeader().value(HttpHeaders.CONTENT_DISPOSITION,
+                        v -> org.assertj.core.api.Assertions.assertThat(v).contains("document.pdf"))
+                .expectBody(byte[].class).isEqualTo(pdf);
+
+        verify(storageService).deleteFromS3(DOC_ID);
+    }
+
+    @Test
+    void streamsWithCustomFileNameWhenPresentInMetadata() throws JOSEException {
+        var pdf = "%PDF-1.4\ncustom".getBytes();
+        when(storageService.fetchDocumentFromS3(DOC_ID))
+                .thenReturn(Mono.just(new StorageService.FetchedDocument(pdf, "mon_contrat.pdf")));
+        when(storageService.deleteFromS3(DOC_ID)).thenReturn(Mono.empty());
+
+        webTestClient.get()
+                .uri("/api/documents/" + DOC_ID)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + signJwt(AUDIENCE))
+                .exchange()
+                .expectStatus().isOk()
+                .expectHeader().contentType(MediaType.APPLICATION_PDF)
+                .expectHeader().value(HttpHeaders.CONTENT_DISPOSITION,
+                        v -> org.assertj.core.api.Assertions.assertThat(v).contains("mon_contrat.pdf"))
                 .expectBody(byte[].class).isEqualTo(pdf);
 
         verify(storageService).deleteFromS3(DOC_ID);

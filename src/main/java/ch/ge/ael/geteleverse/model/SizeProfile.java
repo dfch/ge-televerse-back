@@ -5,7 +5,7 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 public enum SizeProfile {
     S, M, L, XL;
 
-    public static final SizeProfile DEFAULT = S;
+    public static final SizeProfile DEFAULT = M;
 
     @JsonCreator
     public static SizeProfile fromJson(String value) {

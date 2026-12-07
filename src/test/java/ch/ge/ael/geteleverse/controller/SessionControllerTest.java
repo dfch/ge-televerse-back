@@ -81,7 +81,7 @@ class SessionControllerTest {
     private Bulkhead finalizeBulkhead;
     private FinalizeAdmissionProperties finalizeAdmission;
 
-    private static final SizeProfile PROFILE = SizeProfile.S;
+    private static final SizeProfile PROFILE = SizeProfile.DEFAULT;
 
     private static final String ORIGIN = "https://ge-televerse.app.ge.ch";
 
@@ -179,7 +179,7 @@ class SessionControllerTest {
         Assertions.assertNotNull(body);
         assertThat(body.token()).isEqualTo(session.token());
         assertThat(body.uploadUrl()).isEqualTo(ORIGIN + "/scan/" + session.token());
-        assertThat(body.sizeProfile()).isEqualTo(SizeProfile.S);
+        assertThat(body.sizeProfile()).isEqualTo(PROFILE);
         // Avec OriginatorProperties.enabled=false, le resolver ne doit pas être appelé.
         verify(originatorResolver, never()).resolve(any());
     }
@@ -422,8 +422,8 @@ class SessionControllerTest {
                     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
                     Assertions.assertNotNull(response.getBody());
                     assertThat(response.getBody().session()).isEqualTo(session);
-                    assertThat(response.getBody().sizeProfile()).isEqualTo(SizeProfile.S);
-                    assertThat(response.getBody().maxTotalBytes()).isEqualTo(25L * 1024 * 1024);
+                    assertThat(response.getBody().sizeProfile()).isEqualTo(PROFILE);
+                    assertThat(response.getBody().maxTotalBytes()).isEqualTo(100L * 1024 * 1024);
                     assertThat(response.getBody().maxPages()).isEqualTo(100);
                 })
                 .verifyComplete();
@@ -524,6 +524,50 @@ class SessionControllerTest {
                 "u/f/t/page-001-init-thumb.jpg",
                 "u/f/t/page-002-thumb.jpg"));
         verify(storageService, never()).deleteFromS3(anyString());
+    }
+
+    @Test
+    void finalize_withCustomFileName_passesSanitizedNameAndKeepsUuidDocumentId() {
+        var page1 = new PageInfo("page-001", "u/f/t/page-001.pdf", "f1.jpg", "image/jpeg",
+                150L, Instant.now(), "u/f/t/page-001-thumb.jpg");
+        var session = new UploadSession("tok", "tok.pdf", PROFILE,
+                Instant.now(), Instant.now().plusSeconds(900), List.of(page1), 1, false);
+        when(sessionService.getSessionAsync("tok")).thenReturn(Mono.just(session));
+        startsFinalizing(session);
+        completesFinalize(session);
+        when(storageService.mergeAndFinalize(
+                List.of("u/f/t/page-001.pdf"), "tok.pdf", "ewqeqw.pdf"))
+                .thenReturn(Mono.just(new StorageService.FinalizeOutcome("tok.pdf", 512)));
+
+        StepVerifier.create(controller.complete("tok", new SessionController.FinalizeRequest("ewqeqw")))
+                .assertNext(response -> {
+                    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+                    assertThat(response.getBody().documentId()).isEqualTo("tok.pdf");
+                })
+                .verifyComplete();
+
+        verify(storageService).mergeAndFinalize(List.of("u/f/t/page-001.pdf"), "tok.pdf", "ewqeqw.pdf");
+    }
+
+    @Test
+    void sanitizeFileName_handlesExtensionAndInvalidCharacters() {
+        assertThat(SessionController.sanitizeFileName(null)).isNull();
+        assertThat(SessionController.sanitizeFileName("   ")).isNull();
+        assertThat(SessionController.sanitizeFileName(".pdf")).isNull();
+        assertThat(SessionController.sanitizeFileName("....pdf")).isNull();
+        assertThat(SessionController.sanitizeFileName("CON")).isNull();
+        assertThat(SessionController.sanitizeFileName("CON.pdf")).isNull();
+        assertThat(SessionController.sanitizeFileName("lpt1")).isNull();
+        assertThat(SessionController.sanitizeFileName("ewqeqw")).isEqualTo("ewqeqw.pdf");
+        assertThat(SessionController.sanitizeFileName("ewqeqw.pdf")).isEqualTo("ewqeqw.pdf");
+        assertThat(SessionController.sanitizeFileName("ewqeqw.PDF")).isEqualTo("ewqeqw.pdf");
+        assertThat(SessionController.sanitizeFileName("../secret\"file")).isEqualTo("secretfile.pdf");
+        assertThat(SessionController.sanitizeFileName("mon:fichier*test?<ok>|")).isEqualTo("monfichiertestok.pdf");
+        assertThat(SessionController.sanitizeFileName("facture\u202Egpj.pdf")).isEqualTo("facturegpj.pdf");
+        assertThat(SessionController.sanitizeFileName("pi\u0065\u0300ce")).isEqualTo("pièce.pdf");
+        assertThat(SessionController.sanitizeFileName("a".repeat(150)))
+                .isEqualTo("a".repeat(100) + ".pdf")
+                .hasSize(104);
     }
 
     @Test
