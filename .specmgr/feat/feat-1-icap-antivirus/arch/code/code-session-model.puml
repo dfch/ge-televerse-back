@@ -1,0 +1,86 @@
+@startuml code-session-model
+title C4 Level 4, Code: the session domain model\nRecords stored by SessionService and OriginatorResolver, and the cross-pod event
+set separator none
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+
+package "ch.ge.ael.geteleverse.model" {
+  class UploadSession <<record, HazelcastJsonValue in IMap televerse-sessions>> {
+    +token : String
+    +documentId : String
+    +sizeProfile : SizeProfile
+    +createdAt : Instant
+    +expiresAt : Instant
+    +pages : List<PageInfo> <<immutable copy>>
+    +pageCounter : int
+    +phoneConnected : boolean
+    +originatorIp : String
+    +status : SessionStatus = OPEN
+    +statusUntil : Instant
+  }
+  class PageInfo <<record>> {
+    +pageId : String
+    +s3Key : String
+    +originalFilename : String
+    +contentType : String
+    +fileSize : long
+    +uploadedAt : Instant
+    +lastModifiedAt : Instant
+    +thumbnailKey : String
+    +previousVersion : PreviousVersion
+    +initialVersion : PreviousVersion
+    +contentHash : String <<SHA-256 of the raw upload>>
+  }
+  class PreviousVersion <<record>> {
+    +s3Key : String
+    +thumbnailKey : String
+    +fileSize : long
+    +lastModifiedAt : Instant
+  }
+  PageInfo +-- PreviousVersion
+  enum SessionStatus {
+    OPEN
+    FINALIZING
+    FINALIZED
+  }
+  enum SizeProfile {
+    S
+    M
+    L
+    XL
+    +{static} DEFAULT = S
+  }
+  class OriginatorBinding <<record, IMap televerse-originators>> {
+    +sessionToken : String
+    +createdAt : Instant
+    +expiresAt : Instant
+  }
+  class UploadEvent <<record, ITopic televerse-uploads>> {
+    +type : String
+    +documentId : String
+    +fileName : String
+    +contentType : String
+    +fileSize : long
+    +uploadedAt : Instant
+    +pageId : String
+    +pageIndex : int
+    +totalPages : int
+    +totalBytes : long
+    +maxTotalBytes : long
+    +{static} completed(...) : UploadEvent
+    +{static} pageDeleted(...) : UploadEvent
+    +{static} pagesReordered(...) : UploadEvent
+    +{static} pageEdited(...) : UploadEvent
+    +{static} sessionComplete(documentId, totalPages) : UploadEvent
+    +{static} phoneConnected(documentId) : UploadEvent
+  }
+}
+
+UploadSession *--> "0..20" PageInfo : pages (app.limits.max-pages)
+UploadSession --> SessionStatus
+UploadSession --> SizeProfile : from the Origin header
+PageInfo --> "0..2" PreviousVersion : undo, reset
+OriginatorBinding ..> UploadSession : sessionToken
+UploadEvent ..> UploadSession : documentId
+@enduml

@@ -1,0 +1,135 @@
+@startuml code-antivirus-policy
+title C4 Level 4, Code: antivirus policy and scanner abstraction (FEAT feat-1)\nComponents AntivirusService, ClamdScanner, IcapScanner of the Backend API
+set separator none
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam class {
+  BorderColor<<feat1>> #C0392B
+  BorderThickness<<feat1>> 2
+}
+
+package "ch.ge.ael.geteleverse.config" {
+  class AntivirusConfiguration <<@Configuration>> {
+    ~malwareScanner(AntivirusProperties, IcapProperties, LimitsProperties, UploadAdmissionProperties, ObjectProvider<SslBundles>) : MalwareScanner
+    -{static} checkClamdStreamSize(AntivirusProperties, Long) : void
+  }
+  class AntivirusProperties <<record, app.antivirus>> {
+    +enabled : boolean
+    +engine : Engine = CLAMD
+    +host : String = "clamav-svc"
+    +port : int = 3310
+    +timeout : Duration = 5 s
+    +scanTimeout : Duration = 30 s
+    +maxStreamSize : DataSize = 60 MB
+    +failMode : FailMode = CLOSED
+    +probeInterval : Duration = 30 s
+  }
+  enum Engine {
+    CLAMD
+    ICAP
+  }
+  enum FailMode {
+    CLOSED
+    OPEN
+  }
+  class IcapProperties <<record, app.antivirus.icap>> <<feat1>> {
+    +host : String
+    +port : int = 1344
+    +service : String = "avscan"
+    +tls : boolean
+    +sslBundle : String = "trustStore"
+    +profile : Profile = C_ICAP_CLAMAV
+  }
+  AntivirusProperties +-- Engine
+  AntivirusProperties +-- FailMode
+}
+
+package "ch.ge.ael.geteleverse.service" {
+  class AntivirusService <<@Service>> <<feat1>> {
+    -properties : AntivirusProperties
+    -scanner : MalwareScanner
+    -availableFlag : AtomicInteger
+    +isAvailable() : boolean
+    +scan(bytes : byte[], filename : String) : Mono<Void>
+    ~reprobeAvailability() : void <<@Scheduled probe-interval>>
+    -probe() : boolean <<blocks on the scheduling thread>>
+    -handleVerdict(ScanVerdict, byte[], String, long) : Mono<Void>
+    -handleError(Throwable, String, long) : Mono<Void>
+  }
+  interface MalwareScanner <<feat1>> {
+    +scan(bytes : byte[], filename : String) : Mono<ScanVerdict>
+    +probe() : Mono<ProbeResult>
+    +refreshAfterFailedProbe() : void
+    +describe() : String
+  }
+  interface ScanVerdict <<sealed>> <<feat1>>
+  class Clean <<record>>
+  class Infected <<record>> {
+    +signatures : Collection<String>
+    +istag : String
+    +withIstag(String) : Infected
+  }
+  class ProbeResult <<record>> <<feat1>> {
+    +available : boolean
+  }
+  class ClamdScanner <<feat1>> {
+    -clientFactory : Supplier<ClamavClient>
+    -client : ClamavClient <<volatile>>
+    +scan(byte[], String) : Mono<ScanVerdict>
+    +probe() : Mono<ProbeResult>
+    +refreshAfterFailedProbe() : void <<new client, new DNS lookup>>
+  }
+  ScanVerdict <|.. Clean
+  ScanVerdict <|.. Infected
+}
+
+package "ch.ge.ael.geteleverse.service.icap" {
+  class IcapScanner <<feat1>> {
+    -canaryState : CanaryState <<volatile>>
+    -options : AtomicReference<IcapOptions>
+    +scan(byte[], String) : Mono<ScanVerdict>
+    +probe() : Mono<ProbeResult>
+  }
+}
+
+package "ch.ge.ael.geteleverse.controller" {
+  class UploadController <<@RestController>>
+  class InfectedFileException <<RuntimeException>> {
+    +filename() : String
+    +signatures() : Collection<String>
+  }
+  class AntivirusUnavailableException <<RuntimeException>>
+  class GlobalExceptionHandler <<@ControllerAdvice>>
+}
+
+package "xyz.capybara.clamav" <<library>> {
+  class ClamavClient
+}
+
+AntivirusConfiguration ..> AntivirusProperties : reads
+AntivirusConfiguration ..> IcapProperties : reads
+AntivirusConfiguration ..> ClamdScanner : creates when CLAMD
+AntivirusConfiguration ..> IcapScanner : creates when ICAP
+MalwareScanner <|.. ClamdScanner
+MalwareScanner <|.. IcapScanner
+AntivirusService o--> "1" MalwareScanner : delegates the protocol
+AntivirusService --> AntivirusProperties
+MalwareScanner ..> ScanVerdict : returns
+MalwareScanner ..> ProbeResult : returns
+ClamdScanner --> ClamavClient : INSTREAM, PING
+UploadController --> AntivirusService : scan(bytes, filename)
+AntivirusService ..> InfectedFileException : raises on Infected
+AntivirusService ..> AntivirusUnavailableException : raises on failure, fail-mode CLOSED
+GlobalExceptionHandler ..> InfectedFileException : 422 INFECTED_FILE
+GlobalExceptionHandler ..> AntivirusUnavailableException : 503 ANTIVIRUS_UNAVAILABLE
+
+note right of AntivirusService
+  Engine-independent policy:
+  fail-mode, scan timeout, meters
+  televerse.av.*, gauge
+  televerse.av.available.
+  An infected verdict is refused
+  in both fail-modes.
+end note
+@enduml
