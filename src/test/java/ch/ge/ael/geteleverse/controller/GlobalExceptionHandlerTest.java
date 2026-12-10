@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: État de Genève
+// SPDX-FileCopyrightText: 2026 Ronald Rink, http://d-fens.ch
+// SPDX-License-Identifier: Apache-2.0
+
 package ch.ge.ael.geteleverse.controller;
 
 import ch.ge.ael.geteleverse.config.UploadAdmissionProperties;
@@ -99,6 +103,39 @@ class GlobalExceptionHandlerTest {
         Assertions.assertNotNull(body);
         assertThat(body.error()).isEqualTo(GlobalExceptionHandler.ERROR_PAGE_NOT_EDITABLE);
         assertThat(body.message()).contains("tourner");
+    }
+
+    @Test
+    void handleInfectedFile_returns422_withInfectedFileCode_withoutSignaturesOrFilename() {
+        var ex = new InfectedFileException("facture.pdf", java.util.List.of("Eicar-Test-Signature"));
+
+        var response = handler.handleInfectedFile(ex, exchange);
+
+        // Valeur numérique : HttpStatus.UNPROCESSABLE_ENTITY est déprécié (Spring 7).
+        assertThat(response.getStatusCode().value()).isEqualTo(422);
+        assertThat(response.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isNull();
+        var body = response.getBody();
+        Assertions.assertNotNull(body);
+        assertThat(body.error()).isEqualTo("INFECTED_FILE");
+        assertThat(body.message()).isEqualTo("Fichier rejeté par le contrôle antivirus.");
+        // Ni la signature ni le nom de fichier ne partent au client (pas d'info pour un attaquant qui sonde).
+        assertThat(body.message()).doesNotContain("Eicar").doesNotContain("facture.pdf");
+    }
+
+    @Test
+    void handleAntivirusUnavailable_returns503_withRetryAfterFromAdmissionProperties() {
+        var ex = new AntivirusUnavailableException(new java.net.SocketException("Connection refused"));
+
+        var response = handler.handleAntivirusUnavailable(ex, exchange);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        // retry-after configuré à 5s dans setUp (app.admission.upload.retry-after).
+        assertThat(response.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isEqualTo("5");
+        var body = response.getBody();
+        Assertions.assertNotNull(body);
+        assertThat(body.error()).isEqualTo("ANTIVIRUS_UNAVAILABLE");
+        assertThat(body.message()).isEqualTo("Contrôle antivirus indisponible, réessayez dans 5 s.");
+        assertThat(body.message()).doesNotContain("Connection refused");
     }
 
     @Test

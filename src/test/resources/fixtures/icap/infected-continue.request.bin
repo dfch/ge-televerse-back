@@ -1,0 +1,126 @@
+OPTIONS icap://127.0.0.1/avscan ICAP/1.0
+Host: 127.0.0.1
+User-Agent: C-ICAP-Client-Library/0.5.10
+Encapsulated: null-body=0
+
+RESPMOD icap://127.0.0.1/avscan ICAP/1.0
+Host: 127.0.0.1
+User-Agent: C-ICAP-Client-Library/0.5.10
+Allow: 204
+Preview: 1024
+Encapsulated: res-hdr=0, res-body=114
+
+HTTP/1.0 200 OK
+Date: Fri Dec  4 15:44:03 2026
+Last-Modified: Fri Dec  4 15:44:03 2026
+Content-Length: 3455
+
+400
+%PDF-1.4
+clean line 000 of a test document
+clean line 001 of a test document
+clean line 002 of a test document
+clean line 003 of a test document
+clean line 004 of a test document
+clean line 005 of a test document
+clean line 006 of a test document
+clean line 007 of a test document
+clean line 008 of a test document
+clean line 009 of a test document
+clean line 010 of a test document
+clean line 011 of a test document
+clean line 012 of a test document
+clean line 013 of a test document
+clean line 014 of a test document
+clean line 015 of a test document
+clean line 016 of a test document
+clean line 017 of a test document
+clean line 018 of a test document
+clean line 019 of a test document
+clean line 020 of a test document
+clean line 021 of a test document
+clean line 022 of a test document
+clean line 023 of a test document
+clean line 024 of a test document
+clean line 025 of a test document
+clean line 026 of a test document
+clean line 027 of a test document
+clean line 028 of a test document
+clean line 029 of a test docu
+0
+
+97f
+ment
+clean line 030 of a test document
+clean line 031 of a test document
+clean line 032 of a test document
+clean line 033 of a test document
+clean line 034 of a test document
+clean line 035 of a test document
+clean line 036 of a test document
+clean line 037 of a test document
+clean line 038 of a test document
+clean line 039 of a test document
+clean line 040 of a test document
+clean line 041 of a test document
+clean line 042 of a test document
+clean line 043 of a test document
+clean line 044 of a test document
+clean line 045 of a test document
+clean line 046 of a test document
+clean line 047 of a test document
+clean line 048 of a test document
+clean line 049 of a test document
+clean line 050 of a test document
+clean line 051 of a test document
+clean line 052 of a test document
+clean line 053 of a test document
+clean line 054 of a test document
+clean line 055 of a test document
+clean line 056 of a test document
+clean line 057 of a test document
+clean line 058 of a test document
+clean line 059 of a test document
+clean line 060 of a test document
+clean line 061 of a test document
+clean line 062 of a test document
+clean line 063 of a test document
+clean line 064 of a test document
+clean line 065 of a test document
+clean line 066 of a test document
+clean line 067 of a test document
+clean line 068 of a test document
+clean line 069 of a test document
+clean line 070 of a test document
+clean line 071 of a test document
+clean line 072 of a test document
+clean line 073 of a test document
+clean line 074 of a test document
+clean line 075 of a test document
+clean line 076 of a test document
+clean line 077 of a test document
+clean line 078 of a test document
+clean line 079 of a test document
+clean line 080 of a test document
+clean line 081 of a test document
+clean line 082 of a test document
+clean line 083 of a test document
+clean line 084 of a test document
+clean line 085 of a test document
+clean line 086 of a test document
+clean line 087 of a test document
+clean line 088 of a test document
+clean line 089 of a test document
+clean line 090 of a test document
+clean line 091 of a test document
+clean line 092 of a test document
+clean line 093 of a test document
+clean line 094 of a test document
+clean line 095 of a test document
+clean line 096 of a test document
+clean line 097 of a test document
+clean line 098 of a test document
+clean line 099 of a test document
+GE-TELEVERSE-ICAP-TEST-MARKER-7f3c9a2e5b1d4068
+0
+
