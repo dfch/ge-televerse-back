@@ -3,7 +3,8 @@ package ch.ge.ael.geteleverse.controller;
 import java.util.Collection;
 
 /**
- * Levée par {@code AntivirusService.scan} quand clamd retourne {@code VirusFound}.
+ * Levée par {@code AntivirusService.scan} quand le moteur antivirus (clamd ou ICAP)
+ * détecte une signature.
  * Traduite par {@code GlobalExceptionHandler} en {@code 422 INFECTED_FILE} —
  * réponse non-retryable pour le front : l'utilisateur doit re-prendre un autre
  * fichier, pas relancer le même.
