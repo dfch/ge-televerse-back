@@ -188,12 +188,17 @@ frame a report and to avoid duplicate reports about intended behavior.
   or by an ICAP server, depending on `app.antivirus.engine`. In production the
   `fail-mode` is `closed`: if the antivirus is unreachable, or if the canary probe
   shows that the ICAP server does not scan, the upload fails rather than storing an
-  unscanned file. Known limit: an ICAP server that restarts without engine is seen
-  only at the next probe, at most `app.antivirus.probe-interval` (30 s by default)
-  later; until then, only the files that fit in the ICAP preview (1024 bytes for
-  c-icap) pass without being scanned; a larger file is refused, and so is every
-  upload of the pod after it. The start
-  contract of the server prevents this case (README, Antivirus section).
+  unscanned file. A c-icap without engine is refused at its first answer, by its
+  `ISTag`, whether one or several instances are behind the address. Known limit: an
+  ICAP server that stops scanning in another way, which the `ISTag` does not show,
+  is seen only at the next probe. With a single instance behind the address, this
+  is at most `app.antivirus.probe-interval` (30 s by default) plus the duration of
+  the probe (at most twice `app.antivirus.timeout`); until then, only the files
+  that fit in the ICAP preview (1024 bytes for c-icap) pass without being scanned;
+  a larger file is refused, and so is every upload of the pod after it. With
+  several instances, this bound does not hold. The server contract (start order,
+  readiness and liveness probe that scans the canary) prevents these cases (README,
+  Antivirus section).
 - **File type check.** PDF/image routing is based on the *magic bytes* of the
   content, not on the `Content-Type` declared by the client, and an allowlist of
   formats is applied.

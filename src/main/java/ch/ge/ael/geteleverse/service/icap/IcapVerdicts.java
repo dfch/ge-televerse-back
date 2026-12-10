@@ -9,8 +9,10 @@ import java.util.List;
  * le statut ICAP, les en-têtes d'infection du profil et le statut HTTP
  * encapsulé, jamais d'après le contenu du corps :
  * <ul>
+ *   <li>{@code 200} ou {@code 204} avec un en-tête d'infection du profil :
+ *       infecté (l'en-tête compte avant le statut, constat R2-4 de la seconde
+ *       revue) ;</li>
  *   <li>{@code 204} : propre ;</li>
- *   <li>{@code 200} avec un en-tête d'infection du profil : infecté ;</li>
  *   <li>{@code 200} dont le statut HTTP encapsulé n'est pas {@code 200} (page de
  *       blocage {@code 403}, redirection) : infecté ;</li>
  *   <li>{@code 200}, statut encapsulé {@code 200}, sans en-tête d'infection et
@@ -31,14 +33,12 @@ public final class IcapVerdicts {
     }
 
     public static ScanVerdict of(IcapResponse response, IcapVendorProfile profile) {
-        if (response.status() == 204) {
-            return ScanVerdict.Clean.INSTANCE;
-        }
-        if (response.status() != 200) {
+        boolean answered = response.status() == 200 || response.status() == 204;
+        if (!answered) {
             throw new IcapProtocolException("ICAP status " + response.status());
         }
         boolean infectionHeader = profile.infectionHeaders().stream().anyMatch(response.headers()::contains);
-        boolean blocked = response.httpStatus() != null && response.httpStatus() != 200;
+        boolean blocked = response.status() == 200 && response.httpStatus() != null && response.httpStatus() != 200;
         if (infectionHeader || blocked) {
             var names = profile.signatures(response.headers()).stream()
                     .map(IcapText::clean)
@@ -46,6 +46,9 @@ public final class IcapVerdicts {
                     .distinct()
                     .toList();
             return new ScanVerdict.Infected(names.isEmpty() ? List.of(UNKNOWN) : names);
+        }
+        if (response.status() == 204) {
+            return ScanVerdict.Clean.INSTANCE;
         }
         if (response.httpStatus() == null) {
             throw new IcapProtocolException("ICAP 200 without an encapsulated HTTP response header");

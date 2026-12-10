@@ -106,6 +106,26 @@ class AntivirusServicePolicyTest {
 
     @ParameterizedTest
     @EnumSource(FailMode.class)
+    void noVerdict_isATechnicalFailure_thatFollowsTheFailMode(FailMode failMode) {
+        // Constat R2-5 : un scanner qui se termine sans verdict n'a rien dit du fichier. Ce n'est
+        // pas un verdict propre : panne technique, comptée et journalisée comme les autres.
+        var f = fixture(failMode, Mono.empty());
+
+        var result = StepVerifier.create(f.service().scan(PAYLOAD, "f.pdf"));
+        if (failMode == FailMode.CLOSED) {
+            result.expectErrorSatisfies(e -> assertThat(e).isInstanceOf(AntivirusUnavailableException.class)
+                    .cause().hasMessage("the malware scanner returned no verdict")).verify();
+        } else {
+            result.verifyComplete();
+        }
+
+        assertThat(f.timer("clean")).isZero();
+        assertThat(f.timer("error")).isEqualTo(1);
+        assertThat(f.gauge()).isEqualTo(0.0);
+    }
+
+    @ParameterizedTest
+    @EnumSource(FailMode.class)
     void scanTimeout_followsTheFailMode(FailMode failMode) {
         var f = fixture(failMode, Mono.never());
 

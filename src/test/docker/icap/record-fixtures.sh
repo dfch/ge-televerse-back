@@ -81,7 +81,10 @@ record engine-down-continue clean-large.pdf
 # c-icap démarré sans clamd : « Antivirus engine is not available, allow 204 »,
 # même pour un fichier infecté (contrat REQ-009, sonde canari REQ-017).
 dc stop -t 2 c-icap
-dc up -d --no-deps --wait c-icap
+# Sans --wait : la sonde canari de compose.yaml voit ce c-icap malsain, c'est voulu.
+# On attend seulement qu'il réponde à OPTIONS.
+dc up -d --no-deps c-icap
+docker exec "${C}" sh -c "until c-icap-client -i 127.0.0.1 -p 1344 -s avscan >/dev/null 2>&1; do sleep 0.2; done"
 inputs
 record no-engine-infected-ieof infected-small.txt
 # Même cas avec un fichier plus grand que le preview : dit si un c-icap sans moteur

@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Predicate;
 
 /**
  * Scan via un serveur ICAP (RFC 3507), moteur {@code icap}.
@@ -51,14 +52,25 @@ import java.util.concurrent.atomic.AtomicReference;
  *       moteur répond, et laisse tout passer en {@code 204}. Tant qu'aucun canari
  *       n'est revenu infecté depuis le démarrage, et après un canari propre, les
  *       scans d'upload sont des pannes techniques (le fail-mode décide) : un
- *       serveur jamais vérifié ne rend pas de verdict propre. Limite : un c-icap
- *       qui redémarre sans moteur entre deux probes rend des verdicts propres
- *       jusqu'au probe suivant, au plus {@code app.antivirus.probe-interval}, pour
- *       les fichiers qui tiennent dans le preview ; les plus grands sont refusés
- *       comme une panne (point « Scan »), et le premier d'entre eux met le
- *       scanner dans l'état « ne scanne pas », qui refuse aussi les petits. Le
- *       canari ne passe pas par {@code AntivirusService} : ni métrique de scan,
- *       ni log de malware.</li>
+ *       serveur jamais vérifié ne rend pas de verdict propre. Le canari ne
+ *       passe pas par {@code AntivirusService} : ni métrique de scan, ni log de
+ *       malware.</li>
+ *   <li><b>ISTag sans moteur</b> (profil c-icap) : un verdict propre qui porte
+ *       l'{@code ISTag} d'un c-icap sans moteur est une panne technique et met le
+ *       scanner dans l'état « ne scanne pas »
+ *       ({@link IcapVendorProfile#withoutEngine(String)}). Il vaut aussi quand
+ *       plusieurs instances sont derrière l'adresse : le canari, lui, ne voit
+ *       qu'une instance par probe, et un canari infecté venu d'une autre rouvrirait
+ *       les scans.</li>
+ *   <li><b>Limite</b> : un serveur qui cesse de scanner d'une autre façon, sans
+ *       que son {@code ISTag} le montre, rend des verdicts propres jusqu'au probe
+ *       suivant. Avec une seule instance derrière l'adresse, c'est au plus
+ *       {@code app.antivirus.probe-interval} plus la durée du probe (au plus deux
+ *       fois {@code app.antivirus.timeout}), et seulement pour les fichiers qui
+ *       tiennent dans le preview : les plus grands sont refusés comme une panne
+ *       (point « Scan »). Avec plusieurs instances, la borne ne tient pas : un
+ *       canari infecté venu d'une autre instance rouvre les scans. La sonde
+ *       canari du déploiement (readiness et liveness) retire une telle instance.</li>
  * </ul>
  * <p>Tout reste non bloquant : aucun appel de cette classe n'attend sur la
  * boucle d'événements.</p>
@@ -141,7 +153,7 @@ public final class IcapScanner implements MalwareScanner {
     public Mono<ScanVerdict> scan(byte[] bytes, String filename) {
         // État du canari lu à l'abonnement, pas à l'assemblage du Mono.
         return Mono.defer(() -> switch (canaryState) {
-            case SCANNING -> respmod(bytes, filename);
+            case SCANNING -> respmod(bytes, filename, true);
             case UNVERIFIED -> Mono.<ScanVerdict>error(new IcapProtocolException(
                     "the ICAP server is not verified yet (no infected EICAR canary since startup)"));
             case NOT_SCANNING -> Mono.<ScanVerdict>error(new IcapProtocolException(
@@ -154,11 +166,15 @@ public final class IcapScanner implements MalwareScanner {
      * libère, et un second abonnement (un {@code retry}) enverrait sinon des
      * tampons déjà libérés.
      */
-    private Mono<ScanVerdict> respmod(byte[] bytes, String filename) {
-        return Mono.defer(() -> respmodNow(bytes, filename));
+    private Mono<ScanVerdict> respmod(byte[] bytes, String filename, boolean upload) {
+        return Mono.defer(() -> respmodNow(bytes, filename, upload));
     }
 
-    private Mono<ScanVerdict> respmodNow(byte[] bytes, String filename) {
+    /**
+     * @param upload {@code false} pour le canari, dont le verdict propre a déjà son
+     *               propre traitement (état « ne scanne pas » et log du canari)
+     */
+    private Mono<ScanVerdict> respmodNow(byte[] bytes, String filename, boolean upload) {
         var opts = options.get();
         Integer preview = opts == null ? null : opts.preview();
         int length = bytes.length;
@@ -183,7 +199,7 @@ public final class IcapScanner implements MalwareScanner {
             rest.add(IcapRequestEncoder.lastChunk());
             awaitContinue = true;
         }
-        return exchange(head, rest, awaitContinue)
+        return exchange(head, rest, awaitContinue, this::announcesInfection)
                 .doOnNext(a -> log.debug("ICAP scan response filename={} status={} httpStatus={} complete={} continued={}",
                         filename, a.response().status(), a.response().httpStatus(), a.response().bodyComplete(),
                         a.continued()))
@@ -209,6 +225,19 @@ public final class IcapScanner implements MalwareScanner {
                         throw new IcapProtocolException("ICAP status " + r.status() + " right after the preview, without "
                                 + "100 Continue: the ICAP server did not read the file (engine missing, file type not scanned or size limit?)");
                     }
+                    // ISTag d'un serveur sans moteur (constat R2-1) : derrière une même adresse,
+                    // cette instance peut répondre entre deux canaris infectés venus d'une autre.
+                    var istag = r.headers().first("ISTag");
+                    if (upload && profile.withoutEngine(istag)) {
+                        if (canaryState != CanaryState.NOT_SCANNING) {
+                            canaryState = CanaryState.NOT_SCANNING;
+                            log.error("Antivirus answered clean with the ISTag of a server without engine host={} port={} "
+                                    + "istag={} — uploads are refused as unavailable until an infected canary",
+                                    icap.host(), icap.port(), IcapText.clean(istag));
+                        }
+                        throw new IcapProtocolException("ICAP status " + r.status() + " with the ISTag of a server without "
+                                + "engine (" + IcapText.clean(istag) + "): the ICAP server did not scan the file");
+                    }
                     return verdict;
                 });
     }
@@ -218,7 +247,7 @@ public final class IcapScanner implements MalwareScanner {
         var host = icap.host();
         var port = icap.port();
         var timeout = antivirus.timeout();
-        return Mono.defer(() -> exchange(List.of(encoder.options()), List.of(), false))
+        return Mono.defer(() -> exchange(List.of(encoder.options()), List.of(), false, headers -> false))
                 .map(Answer::response)
                 .timeout(timeout)
                 .flatMap(r -> {
@@ -254,7 +283,7 @@ public final class IcapScanner implements MalwareScanner {
      * en échec, sans changer cet état (un serveur jamais vérifié le reste).
      */
     private Mono<ProbeResult> canary() {
-        return respmod(EicarCanary.bytes(), "eicar-canary")
+        return respmod(EicarCanary.bytes(), "eicar-canary", false)
                 .timeout(antivirus.timeout())
                 .map(verdict -> {
                     if (verdict instanceof ScanVerdict.Infected) {
@@ -309,6 +338,14 @@ public final class IcapScanner implements MalwareScanner {
         }
     }
 
+    /**
+     * Un en-tête d'infection du profil suffit au verdict (REQ-005) : la réponse est
+     * retenue dès ses en-têtes ICAP, et rien de ce qui suit ne la change en panne.
+     */
+    private boolean announcesInfection(IcapHeaders headers) {
+        return profile.infectionHeaders().stream().anyMatch(headers::contains);
+    }
+
     /** {@code true} si le dernier canari a été vu propre. */
     public boolean notScanning() {
         return canaryState == CanaryState.NOT_SCANNING;
@@ -341,21 +378,24 @@ public final class IcapScanner implements MalwareScanner {
 
     /**
      * Une requête sur une connexion neuve, jusqu'à la première réponse finale
-     * (un {@code 100 Continue} déclenche l'envoi de {@code rest}). La connexion
-     * est fermée à la fin, sur erreur et sur annulation.
+     * (un {@code 100 Continue} déclenche l'envoi de {@code rest}) ; ce qui la suit
+     * est ignoré. Une réponse finale dont les en-têtes ICAP vérifient
+     * {@code decided} est retenue dès ces en-têtes. La connexion est fermée à la
+     * fin, sur erreur et sur annulation.
      */
-    private Mono<Answer> exchange(List<ByteBuf> head, List<ByteBuf> rest, boolean awaitContinue) {
+    private Mono<Answer> exchange(List<ByteBuf> head, List<ByteBuf> rest, boolean awaitContinue,
+                                  Predicate<IcapHeaders> decided) {
         return Mono.usingWhen(
                 client.connect(),
-                conn -> exchange(conn, head, rest, awaitContinue),
+                conn -> exchange(conn, head, rest, awaitContinue, decided),
                 IcapScanner::close,
                 (conn, err) -> close(conn),
                 IcapScanner::close);
     }
 
     private static Mono<Answer> exchange(Connection conn, List<ByteBuf> head, List<ByteBuf> rest,
-                                         boolean awaitContinue) {
-        var parser = new IcapResponseParser();
+                                         boolean awaitContinue, Predicate<IcapHeaders> decided) {
+        var parser = IcapResponseParser.forOneRequest(decided);
         Sinks.Empty<Void> continued = Sinks.empty();
         var sawContinue = new AtomicBoolean();
 

@@ -35,4 +35,16 @@ public interface IcapVendorProfile {
     default boolean readsWholeFileBeforeClean() {
         return false;
     }
+
+    /**
+     * {@code true} si l'{@code ISTag} d'une réponse (valeur brute de l'en-tête, guillemets
+     * compris) est celui d'un serveur qui n'a aucun moteur : un verdict propre portant
+     * cet {@code ISTag} est alors une panne technique, pas un verdict.
+     *
+     * <p>{@code false} par défaut : la RFC 3507 ne donne aucun sens au contenu de
+     * l'{@code ISTag}.</p>
+     */
+    default boolean withoutEngine(String istag) {
+        return false;
+    }
 }

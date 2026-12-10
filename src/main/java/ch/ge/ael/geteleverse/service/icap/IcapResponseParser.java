@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /**
  * Lecteur incrémental des réponses ICAP d'une connexion, octet par octet au
@@ -25,8 +26,10 @@ import java.util.function.Consumer;
  * un virus.</p>
  *
  * <p>Plusieurs réponses peuvent se suivre sur la même connexion ({@code 100 Continue}
- * puis la réponse finale, ou {@code OPTIONS} puis {@code RESPMOD}). Pas thread-safe :
- * une instance par connexion, alimentée dans l'ordre de réception.</p>
+ * puis la réponse finale, ou {@code OPTIONS} puis {@code RESPMOD}). Le client de
+ * l'application n'envoie qu'une requête par connexion : il lit avec
+ * {@link #forOneRequest(Predicate)}, qui s'arrête à la première réponse finale.
+ * Pas thread-safe : une instance par connexion, alimentée dans l'ordre de réception.</p>
  */
 public final class IcapResponseParser {
 
@@ -34,8 +37,10 @@ public final class IcapResponseParser {
     public static final int MAX_HEADER_BYTES = 16 * 1024;
     private static final int MAX_CHUNK_LINE = 1024;
 
-    private enum State { HEAD, ENCAPSULATED_HEADERS, CHUNK_SIZE, CHUNK_DATA, CHUNK_CRLF, TRAILER }
+    private enum State { HEAD, ENCAPSULATED_HEADERS, CHUNK_SIZE, CHUNK_DATA, CHUNK_CRLF, TRAILER, DONE }
 
+    private final boolean oneRequest;
+    private final Predicate<IcapHeaders> decidedByHeaders;
     private State state = State.HEAD;
     private final ByteArrayOutputStream line = new ByteArrayOutputStream();
     private final ByteArrayOutputStream head = new ByteArrayOutputStream();
@@ -55,6 +60,31 @@ public final class IcapResponseParser {
     private record Encapsulated(String name, int offset) {
     }
 
+    /** Lit toutes les réponses de la connexion, jusqu'à sa fermeture. */
+    public IcapResponseParser() {
+        this(false, headers -> false);
+    }
+
+    private IcapResponseParser(boolean oneRequest, Predicate<IcapHeaders> decidedByHeaders) {
+        this.oneRequest = oneRequest;
+        this.decidedByHeaders = decidedByHeaders;
+    }
+
+    /**
+     * Lecteur d'une connexion qui porte une seule requête : il s'arrête à la
+     * première réponse finale (pas un {@code 100 Continue}), et les octets qui la
+     * suivent sont ignorés au lieu d'être lus comme une autre réponse.
+     *
+     * <p>Si {@code decidedByHeaders} accepte les en-têtes ICAP d'une réponse finale,
+     * la réponse est rendue dès ces en-têtes lus, sans statut HTTP encapsulé et avec
+     * {@code bodyComplete=false} : ce qui la suit (en-têtes encapsulés, corps,
+     * fermeture) ne peut plus la changer en panne. Sert aux en-têtes d'infection du
+     * profil, qui suffisent au verdict (REQ-005, constat R2-2 de la seconde revue).</p>
+     */
+    public static IcapResponseParser forOneRequest(Predicate<IcapHeaders> decidedByHeaders) {
+        return new IcapResponseParser(true, decidedByHeaders);
+    }
+
     /**
      * Lit tous les octets lisibles de {@code buf} (sans le libérer) et passe à
      * {@code out} chaque réponse terminée.
@@ -68,6 +98,7 @@ public final class IcapResponseParser {
                 case CHUNK_DATA -> skipChunkData(buf);
                 case CHUNK_CRLF -> readChunkCrlf(buf);
                 case TRAILER -> readTrailer(buf, out);
+                case DONE -> buf.skipBytes(buf.readableBytes());
             }
         }
     }
@@ -87,6 +118,9 @@ public final class IcapResponseParser {
             }
             case ENCAPSULATED_HEADERS ->
                     throw new IcapProtocolException("connection closed in the middle of the encapsulated headers");
+            case DONE -> {
+                // Réponse finale déjà rendue : la fermeture n'y change rien.
+            }
             default -> {
                 out.accept(new IcapResponse(status, headers, httpStatus, false));
                 reset();
@@ -121,6 +155,10 @@ public final class IcapResponseParser {
         head.reset();
         headEnd = 0;
 
+        if (status != 100 && decidedByHeaders.test(headers)) {
+            done(new IcapResponse(status, headers, null, false), out);
+            return;
+        }
         if (status == 100 || status == 204) {
             // Ni l'un ni l'autre n'a de corps, quel que soit l'en-tête Encapsulated.
             complete(out);
@@ -310,8 +348,14 @@ public final class IcapResponseParser {
     }
 
     private void complete(Consumer<IcapResponse> out) {
-        var response = new IcapResponse(status, headers, httpStatus, true);
+        done(new IcapResponse(status, headers, httpStatus, true), out);
+    }
+
+    private void done(IcapResponse response, Consumer<IcapResponse> out) {
         reset();
+        if (oneRequest && response.status() != 100) {
+            state = State.DONE;
+        }
         out.accept(response);
     }
 

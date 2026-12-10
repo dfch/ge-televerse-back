@@ -49,9 +49,50 @@ class IcapVerdictsTest {
     }
 
     @Test
+    void cIcapProfile_knowsTheIstagOfAServerWithoutEngine_fromTheRecordings() {
+        // Constat R2-1 : l'ISTag des réponses d'un c-icap démarré sans clamd, pas celui d'un c-icap avec moteur.
+        for (var name : List.of("no-engine-infected-ieof", "no-engine-infected-continue")) {
+            assertThat(profile.withoutEngine(parse(bytes(name + ".response.bin"), WHOLE).getLast().headers().first("ISTag")))
+                    .as(name).isTrue();
+        }
+        for (var name : List.of("options", "clean-ieof", "clean-continue", "infected-ieof")) {
+            assertThat(profile.withoutEngine(parse(bytes(name + ".response.bin"), WHOLE).getLast().headers().first("ISTag")))
+                    .as(name).isFalse();
+        }
+        assertThat(profile.withoutEngine("CI0001-1B2M2Y8AsgTpgAmY7PhCfgAA")).isTrue();
+        assertThat(profile.withoutEngine(null)).isFalse();
+        assertThat(profile.withoutEngine("\"CI0001-1B2M2Y8AsgTpgAmY7PhCfgAB\"")).isFalse();
+        // Le profil par défaut ne donne aucun sens à l'ISTag (RFC 3507).
+        assertThat(new IcapVendorProfile() {
+            @Override
+            public List<String> infectionHeaders() {
+                return List.of();
+            }
+
+            @Override
+            public List<String> signatures(IcapHeaders headers) {
+                return List.of();
+            }
+        }.withoutEngine("\"CI0001-1B2M2Y8AsgTpgAmY7PhCfgAA\"")).isFalse();
+    }
+
+    @Test
     void recorded_engineDown_isATechnicalFailure() {
         var r = parse(bytes("engine-down-ieof.response.bin"), WHOLE).getLast();
         assertThatThrownBy(() -> verdict(r)).isInstanceOf(IcapProtocolException.class).hasMessageContaining("500");
+    }
+
+    @Test
+    void noContent_withAnInfectionHeaderOfTheProfile_isInfected() {
+        // Constat R2-4 : l'en-tête d'infection compte avant le raccourci du 204 (c-icap ne répond
+        // pas ainsi, mais un 204 qui annonce une infection n'est pas un verdict propre).
+        assertThat(verdict(response("ICAP/1.0 204 No Content\r\n"
+                + "X-Infection-Found: Type=0; Resolution=2; Threat=Win.Test;\r\nEncapsulated: null-body=0\r\n\r\n")))
+                .isEqualTo(new ScanVerdict.Infected(List.of("Win.Test")));
+        assertThat(verdict(response("ICAP/1.0 204 No Content\r\nX-Virus-ID: Win.Test\r\n\r\n")))
+                .isEqualTo(new ScanVerdict.Infected(List.of("Win.Test")));
+        assertThat(verdict(response("ICAP/1.0 204 No Content\r\nX-Violations-Found: 1\r\n" + ONE_VIOLATION + "\r\n")))
+                .isEqualTo(new ScanVerdict.Infected(List.of("Sig.One")));
     }
 
     @Test

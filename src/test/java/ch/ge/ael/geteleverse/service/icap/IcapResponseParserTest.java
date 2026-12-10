@@ -315,6 +315,49 @@ class IcapResponseParserTest {
         }
     }
 
+    // --- Constat R2-2 de la seconde revue : une requête par connexion.
+
+    private static List<IcapResponse> parseOneRequest(String raw, java.util.function.Predicate<IcapHeaders> decided) {
+        var parser = IcapResponseParser.forOneRequest(decided);
+        var out = new ArrayList<IcapResponse>();
+        parser.feed(Unpooled.wrappedBuffer(ascii(raw)), out::add);
+        parser.end(out::add);
+        return out;
+    }
+
+    @Test
+    void forOneRequest_ignoresTheBytesAfterTheFirstFinalResponse() {
+        // Un CRLF CRLF de trop, ou n'importe quoi d'autre, après la réponse finale : ignoré.
+        for (var after : List.of("\r\n\r\n", "garbage\r\n\r\n", "ICAP/1.0 500 Server Error\r\n\r\n", "ICAP/1.0 2")) {
+            assertThat(statuses(parseOneRequest("ICAP/1.0 100 Continue\r\n\r\nICAP/1.0 204 No Content\r\n\r\n" + after,
+                    h -> false))).as(after).containsExactly(100, 204);
+            assertThat(parseOneRequest(WITH_BODY + "0\r\n\r\n" + after, h -> false))
+                    .singleElement().satisfies(r -> assertThat(r.bodyComplete()).isTrue());
+        }
+    }
+
+    @Test
+    void forOneRequest_givesTheResponseAtItsHeaders_whenTheyDecide() {
+        var head = "ICAP/1.0 200 OK\r\nX-Infection-Found: Type=0; Resolution=2; Threat=Win.Test;\r\n"
+                + "Encapsulated: res-hdr=0, res-body=19\r\n\r\n";
+        // La suite est mal formée, coupée ou absente : la réponse est déjà rendue.
+        for (var rest : List.of("HTTP/1", HTTP_200 + "2\r\nabc\r\n", HTTP_200 + "0\r\n\r\n", "")) {
+            assertThat(parseOneRequest(head + rest, h -> h.contains("X-Infection-Found"))).as(rest)
+                    .singleElement().satisfies(r -> {
+                        assertThat(r.status()).isEqualTo(200);
+                        assertThat(r.headers().first("X-Infection-Found")).contains("Threat=Win.Test;");
+                        assertThat(r.httpStatus()).isNull();
+                        assertThat(r.bodyComplete()).isFalse();
+                    });
+        }
+        // Sans en-tête qui décide, la même suite mal formée reste une erreur.
+        assertThatThrownBy(() -> parseOneRequest(head.replace("X-Infection-Found", "X-Other") + HTTP_200 + "2\r\nabc\r\n",
+                h -> h.contains("X-Infection-Found"))).isInstanceOf(IcapProtocolException.class);
+        // Un 100 Continue n'est jamais une réponse finale, même avec un tel en-tête.
+        assertThat(statuses(parseOneRequest("ICAP/1.0 100 Continue\r\nX-Infection-Found: x\r\n\r\nICAP/1.0 204 No Content\r\n\r\n",
+                h -> h.contains("X-Infection-Found")))).containsExactly(100, 204);
+    }
+
     @Test
     void chunkLine_of1024BytesWithItsCarriageReturn_isAccepted_oneMoreIsRefused() {
         // La borne elle-même : le CR de fin de ligne compte dans les 1024 octets.

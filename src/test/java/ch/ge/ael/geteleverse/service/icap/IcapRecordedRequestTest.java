@@ -31,9 +31,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * découpage, octet pour octet : preview, chunks, {@code 0; ieof} et chunk final.
  *
  * <p>Les en-têtes diffèrent, c'est voulu : l'application envoie un {@code req-hdr},
- * son propre {@code Host} et son propre en-tête HTTP encapsulé. Elle annonce aussi
- * toujours le {@code Preview} du serveur, alors que {@code c-icap-client} annonce
- * la taille du fichier quand il est plus petit.</p>
+ * son propre {@code Host} et son propre en-tête HTTP encapsulé. Le {@code Preview}
+ * annoncé, lui, est le même : comme {@code c-icap-client}, l'application annonce le
+ * {@code Preview} du serveur, ou la taille du fichier quand il est plus petit.</p>
  */
 class IcapRecordedRequestTest {
 

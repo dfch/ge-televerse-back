@@ -127,6 +127,9 @@ public class AntivirusService {
         }
         return scanner.scan(bytes, filename)
                 .timeout(properties.scanTimeout())
+                // Un scanner qui se termine sans verdict n'a rien dit du fichier : panne
+                // technique, que le fail-mode décide, jamais un verdict propre.
+                .switchIfEmpty(Mono.error(() -> new IllegalStateException("the malware scanner returned no verdict")))
                 .flatMap(verdict -> handleVerdict(verdict, bytes, filename, start))
                 .onErrorResume(err -> handleError(err, filename, start));
     }

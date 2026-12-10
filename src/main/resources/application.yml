@@ -250,7 +250,7 @@ app:
     # ne valent que pour clamd. Côté serveur, le contrat de configuration de
     # src/test/docker/icap/README.md évite qu'un fichier passe sans être scanné.
     icap:
-      # Obligatoire avec engine=icap.
+      # Obligatoire avec engine=icap. Une adresse IPv6 s'écrit entre crochets : [::1].
       host: ${ANTIVIRUS_ICAP_HOST:}
       port: ${ANTIVIRUS_ICAP_PORT:1344}
       # Sur c-icap : alias de virus_scan?allow204=on&sizelimit=off&mode=simple.
@@ -288,9 +288,12 @@ app:
     # Une infection avérée reste bloquée indépendamment du fail-mode.
     fail-mode: closed
     # Période du re-probe entre deux uploads. Alimente la gauge
-    # televerse.av.available — alerte si =0 pendant > 1 min. Moteur icap : c'est
-    # aussi la durée maximale pendant laquelle un c-icap redémarré sans moteur
-    # rend des verdicts propres avant que la sonde canari ne le voie.
+    # televerse.av.available — alerte si =0 pendant > 1 min. Moteur icap : un
+    # c-icap sans moteur est refusé dès sa première réponse, par son ISTag. Un
+    # serveur qui cesse de scanner d'une autre façon rend des verdicts propres
+    # jusqu'au probe suivant : avec une seule instance derrière l'adresse, au plus
+    # probe-interval plus la durée du probe (au plus 2 × timeout) ; avec plusieurs
+    # instances, sans borne, d'où la sonde canari côté serveur (README).
     probe-interval: PT30S
   rate-limit:
     session-create:
