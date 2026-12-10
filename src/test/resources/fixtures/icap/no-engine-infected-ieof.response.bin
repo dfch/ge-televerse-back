@@ -1,0 +1,16 @@
+ICAP/1.0 200 OK
+Methods: RESPMOD, REQMOD
+Service: C-ICAP/0.5.10 server - Antivirus service
+ISTag: "CI0001-1B2M2Y8AsgTpgAmY7PhCfgAA"
+Transfer-Preview: *
+Options-TTL: 3600
+Date: Fri, 04 Dec 2026 15:44:17 GMT
+Preview: 1024
+Allow: 204
+Encapsulated: null-body=0
+
+ICAP/1.0 204 Unmodified
+Server: C-ICAP/0.5.10
+Connection: keep-alive
+ISTag: "CI0001-1B2M2Y8AsgTpgAmY7PhCfgAA"
+

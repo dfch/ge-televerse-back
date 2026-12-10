@@ -7,6 +7,7 @@ import ch.ge.ael.geteleverse.config.CorsProperties;
 import ch.ge.ael.geteleverse.config.EditAdmissionProperties;
 import ch.ge.ael.geteleverse.config.FinalizeAdmissionProperties;
 import ch.ge.ael.geteleverse.config.GhostscriptProperties;
+import ch.ge.ael.geteleverse.config.IcapProperties;
 import ch.ge.ael.geteleverse.config.ImageProcessingProperties;
 import ch.ge.ael.geteleverse.config.LimitsProperties;
 import ch.ge.ael.geteleverse.config.MergeAdmissionProperties;
@@ -26,7 +27,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableScheduling
 @EnableConfigurationProperties({AwsProperties.class, LimitsProperties.class, GhostscriptProperties.class,
         UploadAdmissionProperties.class, ImageProcessingProperties.class, OriginatorProperties.class,
-        CorsProperties.class, AppSecurityProperties.class, AntivirusProperties.class,
+        CorsProperties.class, AppSecurityProperties.class, AntivirusProperties.class, IcapProperties.class,
         UploadFormatProperties.class, SessionRateLimitProperties.class, SameOriginProperties.class,
         SessionCreateProperties.class, EditAdmissionProperties.class,
         MergeAdmissionProperties.class, FinalizeAdmissionProperties.class,

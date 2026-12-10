@@ -1,8 +1,9 @@
 package ch.ge.ael.geteleverse.controller;
 
 /**
- * Levée par {@code AntivirusService.scan} quand clamd est injoignable, a
- * timeout, ou a renvoyé une erreur protocole — uniquement si
+ * Levée par {@code AntivirusService.scan} quand le moteur antivirus est injoignable,
+ * a timeout, a renvoyé une erreur protocole ou, en ICAP, ne scanne pas (sonde
+ * canari vue propre) — uniquement si
  * {@code app.antivirus.fail-mode=closed} (défaut prod). Traduite par
  * {@code GlobalExceptionHandler} en {@code 503 ANTIVIRUS_UNAVAILABLE} avec
  * un {@code Retry-After} indicatif. Le front la traite comme un échec

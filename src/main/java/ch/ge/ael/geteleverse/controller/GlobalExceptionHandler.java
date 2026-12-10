@@ -285,7 +285,7 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * Fichier détecté comme infecté par clamd. Code 422 — la requête est
+     * Fichier détecté comme infecté par l'antivirus (clamd ou ICAP). Code 422 — la requête est
      * syntaxiquement valide mais le contenu est sémantiquement refusé.
      * Niveau de log WARN : c'est un événement métier légitime (détection
      * positive), pas une faute serveur. Les noms de signatures restent
@@ -397,7 +397,8 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * Antivirus injoignable et {@code app.antivirus.fail-mode=closed} : on
+     * Antivirus injoignable (ou serveur ICAP qui ne scanne pas, d'après la sonde
+     * canari) et {@code app.antivirus.fail-mode=closed} : on
      * refuse plutôt que de stocker du contenu non scanné. 503 avec
      * {@code Retry-After} aligné sur celui de l'admission control — même
      * sémantique côté front (« réessayez bientôt »). Niveau ERROR car

@@ -10,54 +10,40 @@ import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import reactor.core.Exceptions;
 import reactor.core.publisher.Mono;
-import reactor.core.scheduler.Schedulers;
-import xyz.capybara.clamav.ClamavClient;
-import xyz.capybara.clamav.commands.scan.result.ScanResult;
 
-import java.io.ByteArrayInputStream;
-import java.util.Collection;
-import java.util.LinkedHashSet;
-import java.util.Set;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Supplier;
 
 /**
- * Scan antivirus des uploads via le démon clamd (protocole INSTREAM TCP natif).
+ * Politique du scan antivirus des uploads. Le protocole est délégué au
+ * {@link MalwareScanner} choisi par {@code app.antivirus.engine} (clamd par
+ * défaut, cf. {@link ClamdScanner}).
  *
  * <p>Cycle de vie :</p>
  * <ul>
- *   <li><b>Démarrage</b> : un PING borné par {@code app.antivirus.timeout} initialise
- *       l'état de disponibilité. La lib {@code clamav-client} n'expose pas de
- *       connect-timeout dans ses constructeurs : un firewall qui blackhole les SYN
- *       (pas de RST) figerait le thread jusqu'au timeout TCP système (~75 s). Le
- *       probe est donc enveloppé dans un {@link CompletableFuture} borné.</li>
- *   <li><b>Re-probe périodique</b> : un {@link Scheduled} relance le PING toutes les
- *       {@code app.antivirus.probe-interval} et met à jour la gauge
- *       {@code televerse.av.available} (0/1). Permet d'alerter quand clamd tombe
- *       sans attendre le prochain scan. <b>En cas d'échec du probe, le {@link ClamavClient}
- *       est recréé</b> via le factory : la lib gèle l'IP résolue dans un
- *       {@link java.net.InetSocketAddress} à la construction et ne ré-interroge
- *       jamais le DNS, donc un pod clamd qui revient sur une nouvelle endpoint
- *       (ou un conntrack obsolète côté node) resterait sinon coincé. Recréer le
- *       client force une nouvelle résolution DNS au prochain probe.</li>
+ *   <li><b>Démarrage</b> : un probe borné par {@code app.antivirus.timeout}
+ *       (par étape avec ICAP : l'{@code OPTIONS}, puis le canari)
+ *       initialise l'état de disponibilité.</li>
+ *   <li><b>Re-probe périodique</b> : un {@link Scheduled} relance le probe toutes
+ *       les {@code app.antivirus.probe-interval} et met à jour la gauge
+ *       {@code televerse.av.available} (0/1). Permet d'alerter quand le moteur
+ *       tombe sans attendre le prochain scan. Après un re-probe en échec, le
+ *       scanner peut reconstruire sa connexion
+ *       ({@link MalwareScanner#refreshAfterFailedProbe()}).</li>
  *   <li><b>Scan par upload</b> : {@link #scan(byte[], String)} est appelé depuis
  *       {@code UploadController} juste après {@code bufferFilePart}, avant la
  *       branche image/PDF (un seul appel par upload, indépendant du type).</li>
  * </ul>
  *
- * <p>Politique d'échec (fail-mode) : un scan en erreur protocole (clamd
- * injoignable, timeout, exception de la lib) est traité selon
+ * <p>Politique d'échec (fail-mode) : un scan en erreur technique (moteur
+ * injoignable, timeout, erreur protocole) est traité selon
  * {@code app.antivirus.fail-mode}. {@code CLOSED} (défaut prod) lève
  * {@link AntivirusUnavailableException} → 503. {@code OPEN} laisse passer
- * l'upload avec un WARN. <b>Une infection avérée reste toujours bloquée</b>
+ * l'upload, erreur journalisée. <b>Une infection avérée reste toujours bloquée</b>
  * indépendamment du fail-mode.</p>
  */
 @Service
@@ -65,8 +51,7 @@ import java.util.function.Supplier;
 public class AntivirusService {
 
     private final AntivirusProperties properties;
-    private final Supplier<ClamavClient> clientFactory;
-    private volatile ClamavClient client;
+    private final MalwareScanner scanner;
     private final AtomicInteger availableFlag = new AtomicInteger(0);
 
     private final Timer scanClean;
@@ -75,30 +60,9 @@ public class AntivirusService {
     private final DistributionSummary scanBytes;
     private final Counter infections;
 
-    @Autowired
-    public AntivirusService(AntivirusProperties properties, MeterRegistry meterRegistry) {
-        this(properties, meterRegistry,
-                properties.enabled()
-                        ? () -> new ClamavClient(properties.host(), properties.port())
-                        : () -> null);
-    }
-
-    /**
-     * Constructeur de test : permet d'injecter un {@link ClamavClient} mocké.
-     * Le factory renvoie toujours la même instance, donc le rebuild déclenché
-     * par un probe en échec reste no-op côté tests (la même mock est réutilisée).
-     * Exécute le même chemin de probe initial que la version Spring — les tests
-     * stubent {@code client.ping()} avant l'appel pour contrôler le verdict.
-     */
-    AntivirusService(AntivirusProperties properties, MeterRegistry meterRegistry, ClamavClient client) {
-        this(properties, meterRegistry, () -> client);
-    }
-
-    private AntivirusService(AntivirusProperties properties, MeterRegistry meterRegistry,
-                              Supplier<ClamavClient> clientFactory) {
+    public AntivirusService(AntivirusProperties properties, MeterRegistry meterRegistry, MalwareScanner scanner) {
         this.properties = properties;
-        this.clientFactory = clientFactory;
-        this.client = clientFactory.get();
+        this.scanner = scanner;
 
         this.scanClean = Timer.builder("televerse.av.scan.duration")
                 .description("Durée des scans antivirus par appel.")
@@ -122,22 +86,22 @@ public class AntivirusService {
         // que la weak-ref ne se vide pendant que le champ reste atteignable
         // transitivement (même précaution que GhostscriptService).
         Gauge.builder("televerse.av.available", this, av -> av.availableFlag.doubleValue())
-                .description("Disponibilité du démon clamd vue par ce pod (0 = down, 1 = up).")
+                .description("Disponibilité du moteur antivirus vue par ce pod (0 = down, 1 = up).")
                 .register(meterRegistry);
 
         if (!properties.enabled()) {
             log.info("Antivirus disabled (app.antivirus.enabled=false) — uploads will proceed without AV scan");
             return;
         }
-        boolean ready = ping();
+        boolean ready = probe();
         if (ready) {
-            log.info("Antivirus ready host={} port={}", properties.host(), properties.port());
+            log.info("Antivirus ready {}", scanner.describe());
         }
     }
 
     /**
-     * État renvoyé par le dernier PING (initial ou re-probe). Reflète la
-     * gauge {@code televerse.av.available}.
+     * État renvoyé par le dernier probe (initial ou re-probe), ou par le
+     * dernier scan. Reflète la gauge {@code televerse.av.available}.
      */
     public boolean isAvailable() {
         return availableFlag.get() == 1;
@@ -149,8 +113,8 @@ public class AntivirusService {
      * @return {@code Mono.empty()} si propre ; {@link Mono#error} avec
      *         {@link InfectedFileException} si une signature est détectée ;
      *         {@link Mono#error} avec {@link AntivirusUnavailableException} si
-     *         clamd est injoignable et {@code fail-mode=CLOSED} ;
-     *         {@code Mono.empty()} (avec WARN) si {@code fail-mode=OPEN}.
+     *         le moteur est injoignable et {@code fail-mode=CLOSED} ;
+     *         {@code Mono.empty()} (erreur journalisée) si {@code fail-mode=OPEN}.
      *         No-op {@code Mono.empty()} si le service est désactivé.
      */
     public Mono<Void> scan(byte[] bytes, String filename) {
@@ -161,34 +125,37 @@ public class AntivirusService {
         if (log.isDebugEnabled()) {
             log.debug("AV scan request filename={} bytes={} tail={}", filename, bytes.length, tailAscii(bytes, 80));
         }
-        return Mono.fromCallable(() -> client.scan(new ByteArrayInputStream(bytes)))
-                .subscribeOn(Schedulers.boundedElastic())
+        return scanner.scan(bytes, filename)
                 .timeout(properties.scanTimeout())
-                .doOnNext(result -> log.debug("AV scan response filename={} result={}", filename, result))
-                .flatMap(result -> handleResult(result, bytes, filename, start))
+                // Un scanner qui se termine sans verdict n'a rien dit du fichier : panne
+                // technique, que le fail-mode décide, jamais un verdict propre.
+                .switchIfEmpty(Mono.error(() -> new IllegalStateException("the malware scanner returned no verdict")))
+                .flatMap(verdict -> handleVerdict(verdict, bytes, filename, start))
                 .onErrorResume(err -> handleError(err, filename, start));
     }
 
-    private Mono<Void> handleResult(ScanResult result, byte[] bytes, String filename, long startNanos) {
+    private Mono<Void> handleVerdict(ScanVerdict verdict, byte[] bytes, String filename, long startNanos) {
         long elapsed = System.nanoTime() - startNanos;
-        if (result instanceof ScanResult.OK) {
-            scanClean.record(elapsed, TimeUnit.NANOSECONDS);
-            scanBytes.record(bytes.length);
-            availableFlag.set(1);
-            return Mono.empty();
-        }
-        if (result instanceof ScanResult.VirusFound vf) {
-            scanInfected.record(elapsed, TimeUnit.NANOSECONDS);
-            availableFlag.set(1);
-            var signatures = flatten(vf.getFoundViruses().values());
-            infections.increment();
-            log.warn("Malware detected filename={} signatures={}", filename, signatures);
-            return Mono.error(new InfectedFileException(filename, signatures));
-        }
-        // ScanResult est scellé (OK / VirusFound), mais on garde un fallback défensif
-        // pour un éventuel ajout futur dans la lib qui ferait reach ce point.
-        scanError.record(elapsed, TimeUnit.NANOSECONDS);
-        return Mono.error(new IllegalStateException("Unexpected scan result: " + result));
+        availableFlag.set(1);
+        return switch (verdict) {
+            case ScanVerdict.Clean clean -> {
+                scanClean.record(elapsed, TimeUnit.NANOSECONDS);
+                scanBytes.record(bytes.length);
+                yield Mono.empty();
+            }
+            case ScanVerdict.Infected infected -> {
+                scanInfected.record(elapsed, TimeUnit.NANOSECONDS);
+                infections.increment();
+                if (infected.istag() == null) {
+                    log.warn("Malware detected filename={} signatures={}", filename, infected.signatures());
+                } else {
+                    // ISTag : version des signatures du serveur ICAP, pour l'analyse après coup (REQ-016).
+                    log.warn("Malware detected filename={} signatures={} istag={}", filename,
+                            infected.signatures(), infected.istag());
+                }
+                yield Mono.error(new InfectedFileException(filename, infected.signatures()));
+            }
+        };
     }
 
     private Mono<Void> handleError(Throwable err, String filename, long startNanos) {
@@ -206,74 +173,44 @@ public class AntivirusService {
     }
 
     /**
-     * Re-probe périodique de la disponibilité de clamd. Maintient la gauge
+     * Re-probe périodique de la disponibilité du moteur. Maintient la gauge
      * {@code televerse.av.available} à jour entre deux uploads — sinon, un
-     * clamd tombé n'est détecté qu'au premier upload qui sature derrière.
+     * moteur tombé n'est détecté qu'au premier upload qui sature derrière.
      * Quand {@code enabled=false}, la méthode existe mais ne fait rien
-     * (gauge reste à 0).
-     *
-     * <p>Si le probe échoue, le {@link ClamavClient} est rebâti via le factory.
-     * La lib {@code clamav-client} résout le DNS une seule fois — à la
-     * construction de l'{@link java.net.InetSocketAddress} — puis fige l'IP
-     * pour toute la vie de l'instance. Recréer le client est le seul moyen
-     * de forcer une nouvelle résolution DNS et d'éviter qu'un conntrack
-     * obsolète sur la node ne bloque toutes les connexions
-     * suivantes après un redémarrage des pods clamd.</p>
+     * (gauge reste à 0). Après un échec, le scanner reconstruit sa connexion
+     * si son protocole en a besoin (cf. {@link ClamdScanner}).
      */
     @Scheduled(fixedDelayString = "${app.antivirus.probe-interval:PT30S}", initialDelayString = "${app.antivirus.probe-interval:PT30S}")
     void reprobeAvailability() {
         if (!properties.enabled()) return;
-        if (!ping()) {
-            var fresh = clientFactory.get();
-            if (fresh != null) {
-                this.client = fresh;
-                log.info("Antivirus client rebuilt — next probe will retry with a fresh DNS resolution");
-            }
+        if (!probe()) {
+            scanner.refreshAfterFailedProbe();
         }
     }
 
     /**
-     * PING borné par {@code app.antivirus.timeout}. Met à jour {@link #availableFlag}
-     * et logue le verdict. Retourne {@code true} si clamd a répondu, {@code false}
-     * sinon — utilisé par le probe de démarrage pour conditionner le log
-     * « Antivirus ready ».
+     * Probe synchrone : tourne au démarrage et sur le thread du re-probe
+     * planifié, jamais sur la boucle d'événements. Le scanner borne l'attente
+     * par {@code app.antivirus.timeout} (par étape avec ICAP) et journalise
+     * lui-même l'échec. Si ce thread est interrompu pendant l'attente (arrêt de
+     * l'application), le moteur est vu indisponible, sans exception, et le
+     * drapeau d'interruption reste posé.
      */
-    private boolean ping() {
-        var host = properties.host();
-        var port = properties.port();
-        var timeout = properties.timeout();
-        var future = CompletableFuture.runAsync(client::ping);
+    private boolean probe() {
+        ProbeResult result;
         try {
-            future.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
-            availableFlag.set(1);
-            return true;
-        } catch (TimeoutException e) {
-            future.cancel(true);
-            availableFlag.set(0);
-            log.warn("Antivirus probe timeout host={} port={} timeout={}", host, port, timeout);
-            return false;
-        } catch (ExecutionException e) {
-            availableFlag.set(0);
-            log.warn("Antivirus unreachable host={} port={} error={}", host, port, rootMessage(e));
-            return false;
-        } catch (InterruptedException e) {
+            result = scanner.probe().onErrorReturn(ProbeResult.DOWN).block();
+        } catch (RuntimeException e) {
+            if (!(Exceptions.unwrap(e) instanceof InterruptedException)) {
+                throw e;
+            }
             Thread.currentThread().interrupt();
-            availableFlag.set(0);
-            log.warn("Antivirus probe interrupted host={} port={}", host, port);
-            return false;
+            log.warn("Antivirus probe interrupted {}", scanner.describe());
+            result = ProbeResult.DOWN;
         }
-    }
-
-    /**
-     * Aplatit la {@code Map<streamName, Collection<signature>>} retournée par
-     * clamd en une simple {@code Set<signature>}. INSTREAM a quasi toujours
-     * une seule entrée (clé « stream »), mais on traite le cas général pour
-     * robustesse.
-     */
-    private static Collection<String> flatten(Collection<? extends Collection<String>> values) {
-        Set<String> out = new LinkedHashSet<>();
-        for (Collection<String> v : values) out.addAll(v);
-        return out;
+        boolean up = result != null && result.available();
+        availableFlag.set(up ? 1 : 0);
+        return up;
     }
 
     /**
@@ -290,11 +227,5 @@ public class AntivirusService {
             sb.append(b >= 32 && b < 127 ? (char) b : '.');
         }
         return sb.toString();
-    }
-
-    private static String rootMessage(Throwable t) {
-        var cause = t.getCause() != null ? t.getCause() : t;
-        var msg = cause.getMessage();
-        return msg != null ? msg : cause.getClass().getSimpleName();
     }
 }

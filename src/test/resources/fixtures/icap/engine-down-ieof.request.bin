@@ -1,0 +1,22 @@
+OPTIONS icap://127.0.0.1/avscan ICAP/1.0
+Host: 127.0.0.1
+User-Agent: C-ICAP-Client-Library/0.5.10
+Encapsulated: null-body=0
+
+RESPMOD icap://127.0.0.1/avscan ICAP/1.0
+Host: 127.0.0.1
+User-Agent: C-ICAP-Client-Library/0.5.10
+Allow: 204
+Preview: 17
+Encapsulated: res-hdr=0, res-body=112
+
+HTTP/1.0 200 OK
+Date: Fri Dec  4 15:44:06 2026
+Last-Modified: Fri Dec  4 15:44:06 2026
+Content-Length: 17
+
+11
+clean small file
+
+0; ieof
+

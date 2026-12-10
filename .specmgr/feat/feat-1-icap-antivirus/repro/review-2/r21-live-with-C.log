@@ -1,0 +1,167 @@
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] --------------------< ch.ge.ael:ge-televerse-back >---------------------
+[INFO] Building ge-televerse-back 0.0.0-LOCAL-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- dependency:3.10.0:properties (default) @ ge-televerse-back ---
+[INFO] 
+[INFO] --- jacoco:0.8.15:prepare-agent (prepare-agent) @ ge-televerse-back ---
+[INFO] argLine set to -javaagent:/home/user/.m2/repository/org/jacoco/org.jacoco.agent/0.8.15/org.jacoco.agent-0.8.15-runtime.jar=destfile=/home/user/src/ge-televerse-back/target/jacoco.exec
+[INFO] 
+[INFO] --- spring-boot:4.1.1:build-info (build-info) @ ge-televerse-back ---
+[INFO] 
+[INFO] --- resources:3.5.0:resources (default-resources) @ ge-televerse-back ---
+[INFO] Copying 0 resource from src/main/resources to target/classes
+[INFO] Copying 9 resources from src/main/resources to target/classes
+[INFO] 
+[INFO] --- flatten:1.7.3:flatten (flatten) @ ge-televerse-back ---
+[INFO] Generating flattened POM of project ch.ge.ael:ge-televerse-back:jar:0.0.0-LOCAL-SNAPSHOT...
+[INFO] 
+[INFO] --- compiler:3.15.0:compile (default-compile) @ ge-televerse-back ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 93 source files with javac [debug parameters release 21] to target/classes
+[INFO] /home/user/src/ge-televerse-back/src/main/java/ch/ge/ael/geteleverse/controller/GlobalExceptionHandler.java: Some input files use or override a deprecated API.
+[INFO] /home/user/src/ge-televerse-back/src/main/java/ch/ge/ael/geteleverse/controller/GlobalExceptionHandler.java: Recompile with -Xlint:deprecation for details.
+[INFO] 
+[INFO] --- resources:3.5.0:testResources (default-testResources) @ ge-televerse-back ---
+[INFO] Copying 26 resources from src/test/resources to target/test-classes
+[INFO] 
+[INFO] --- compiler:3.15.0:testCompile (default-testCompile) @ ge-televerse-back ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 62 source files with javac [debug parameters release 21] to target/test-classes
+[INFO] /home/user/src/ge-televerse-back/src/test/java/ch/ge/ael/geteleverse/controller/GlobalExceptionHandlerTest.java: Some input files use or override a deprecated API.
+[INFO] /home/user/src/ge-televerse-back/src/test/java/ch/ge/ael/geteleverse/controller/GlobalExceptionHandlerTest.java: Recompile with -Xlint:deprecation for details.
+[INFO] /home/user/src/ge-televerse-back/src/test/java/ch/ge/ael/geteleverse/controller/UploadControllerTest.java: Some input files use unchecked or unsafe operations.
+[INFO] /home/user/src/ge-televerse-back/src/test/java/ch/ge/ael/geteleverse/controller/UploadControllerTest.java: Recompile with -Xlint:unchecked for details.
+[INFO] 
+[INFO] --- surefire:3.5.6:test (default-test) @ ge-televerse-back ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running ch.ge.ael.geteleverse.service.icap.IcapNoEngineLiveTest
+09:55:33.501 INFO  [reactor-tcp-epoll-2] ICAP service options preview=1024 istag="CI0001-1B2M2Y8AsgTpgAmY7PhCfgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:55:33.518 ERROR [reactor-tcp-epoll-2] Antivirus canary found clean host=127.0.0.1 port=1345 — the ICAP server lets files through without scanning (engine missing?); uploads are refused as unavailable [antivirus] 
+09:55:33.619 ERROR [reactor-tcp-epoll-5] Antivirus canary found clean host=127.0.0.1 port=1345 — the ICAP server lets files through without scanning (engine missing?); uploads are refused as unavailable [antivirus] 
+09:55:33.634 ERROR [main] Antivirus scan failed filename=f.txt error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.650 INFO  [reactor-tcp-epoll-8] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:55:33.682 ERROR [reactor-tcp-epoll-15] Antivirus answered clean without reading the file host=127.0.0.1 port=33077 — the ICAP server lets files through without scanning (engine missing, file type not scanned or size limit?); uploads are refused as unavailable [antivirus] 
+09:55:33.690 INFO  [reactor-tcp-epoll-17] ICAP service options preview=1024 istag="CI0001-1B2M2Y8AsgTpgAmY7PhCfgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:55:33.693 ERROR [reactor-tcp-epoll-17] Antivirus canary found clean host=127.0.0.1 port=33077 — the ICAP server lets files through without scanning (engine missing?); uploads are refused as unavailable [antivirus] 
+09:55:33.702 INFO  [reactor-tcp-epoll-20] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:55:33.705 ERROR [reactor-tcp-epoll-20] Antivirus canary found clean host=127.0.0.1 port=46131 — the ICAP server lets files through without scanning (engine missing?); uploads are refused as unavailable [antivirus] 
+09:55:33.706 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.706 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.707 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.707 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.708 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.708 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.719 ERROR [reactor-tcp-epoll-23] Antivirus canary found clean host=127.0.0.1 port=46131 — the ICAP server lets files through without scanning (engine missing?); uploads are refused as unavailable [antivirus] 
+09:55:33.719 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.720 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.720 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.721 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.722 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.722 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.727 INFO  [reactor-tcp-epoll-26] ICAP service options preview=1024 istag="CI0001-1B2M2Y8AsgTpgAmY7PhCfgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:55:33.732 INFO  [reactor-tcp-epoll-26] Antivirus canary detected again host=127.0.0.1 port=46131 — uploads are scanned again [antivirus] 
+09:55:33.737 ERROR [reactor-tcp-epoll-29] Antivirus answered clean with the ISTag of a server without engine host=127.0.0.1 port=46131 istag="CI0001-1B2M2Y8AsgTpgAmY7PhCfgAA" — uploads are refused as unavailable until an infected canary [antivirus] 
+09:55:33.738 ERROR [reactor-tcp-epoll-29] Antivirus scan failed filename=f.pdf error=ICAP status 204 with the ISTag of a server without engine ("CI0001-1B2M2Y8AsgTpgAmY7PhCfgAA"): the ICAP server did not scan the file [antivirus] 
+09:55:33.739 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.739 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.740 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.740 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.740 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.745 INFO  [reactor-tcp-epoll-31] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:55:33.750 INFO  [reactor-tcp-epoll-31] Antivirus canary detected again host=127.0.0.1 port=46131 — uploads are scanned again [antivirus] 
+09:55:33.755 ERROR [reactor-tcp-epoll-34] Antivirus answered clean with the ISTag of a server without engine host=127.0.0.1 port=46131 istag="CI0001-1B2M2Y8AsgTpgAmY7PhCfgAA" — uploads are refused as unavailable until an infected canary [antivirus] 
+09:55:33.756 ERROR [reactor-tcp-epoll-34] Antivirus scan failed filename=f.pdf error=ICAP status 204 with the ISTag of a server without engine ("CI0001-1B2M2Y8AsgTpgAmY7PhCfgAA"): the ICAP server did not scan the file [antivirus] 
+09:55:33.757 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.757 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.757 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.758 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.758 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.765 ERROR [reactor-tcp-epoll-36] Antivirus canary found clean host=127.0.0.1 port=46131 — the ICAP server lets files through without scanning (engine missing?); uploads are refused as unavailable [antivirus] 
+09:55:33.766 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.767 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.767 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.767 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.768 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.768 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.773 INFO  [reactor-tcp-epoll-39] ICAP service options preview=1024 istag="CI0001-1B2M2Y8AsgTpgAmY7PhCfgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:55:33.776 ERROR [reactor-tcp-epoll-39] Antivirus canary found clean host=127.0.0.1 port=46131 — the ICAP server lets files through without scanning (engine missing?); uploads are refused as unavailable [antivirus] 
+09:55:33.777 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.777 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.778 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.778 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.778 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.779 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.789 INFO  [reactor-tcp-epoll-42] Antivirus canary detected again host=127.0.0.1 port=46131 — uploads are scanned again [antivirus] 
+09:55:33.796 ERROR [reactor-tcp-epoll-45] Antivirus answered clean with the ISTag of a server without engine host=127.0.0.1 port=46131 istag="CI0001-1B2M2Y8AsgTpgAmY7PhCfgAA" — uploads are refused as unavailable until an infected canary [antivirus] 
+09:55:33.796 ERROR [reactor-tcp-epoll-45] Antivirus scan failed filename=f.pdf error=ICAP status 204 with the ISTag of a server without engine ("CI0001-1B2M2Y8AsgTpgAmY7PhCfgAA"): the ICAP server did not scan the file [antivirus] 
+09:55:33.797 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.798 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.798 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.798 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.799 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.804 INFO  [reactor-tcp-epoll-47] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:55:33.808 INFO  [reactor-tcp-epoll-47] Antivirus canary detected again host=127.0.0.1 port=46131 — uploads are scanned again [antivirus] 
+09:55:33.817 WARN  [reactor-tcp-epoll-50] Malware detected filename=f.pdf signatures=[Televerse.Test.IcapMarker.UNOFFICIAL] istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" [antivirus] 
+09:55:33.821 WARN  [reactor-tcp-epoll-52] Malware detected filename=f.pdf signatures=[Televerse.Test.IcapMarker.UNOFFICIAL] istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" [antivirus] 
+09:55:33.824 ERROR [reactor-tcp-epoll-54] Antivirus answered clean with the ISTag of a server without engine host=127.0.0.1 port=46131 istag="CI0001-1B2M2Y8AsgTpgAmY7PhCfgAA" — uploads are refused as unavailable until an infected canary [antivirus] 
+09:55:33.825 ERROR [reactor-tcp-epoll-54] Antivirus scan failed filename=f.pdf error=ICAP status 204 with the ISTag of a server without engine ("CI0001-1B2M2Y8AsgTpgAmY7PhCfgAA"): the ICAP server did not scan the file [antivirus] 
+09:55:33.825 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.825 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.826 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.828 INFO  [reactor-tcp-epoll-56] ICAP service options preview=1024 istag="CI0001-1B2M2Y8AsgTpgAmY7PhCfgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:55:33.832 ERROR [reactor-tcp-epoll-56] Antivirus canary found clean host=127.0.0.1 port=46131 — the ICAP server lets files through without scanning (engine missing?); uploads are refused as unavailable [antivirus] 
+09:55:33.833 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.833 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.834 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.834 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.834 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.835 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.837 INFO  [reactor-tcp-epoll-59] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:55:33.843 INFO  [reactor-tcp-epoll-59] Antivirus canary detected again host=127.0.0.1 port=46131 — uploads are scanned again [antivirus] 
+09:55:33.847 ERROR [reactor-tcp-epoll-62] Antivirus answered clean with the ISTag of a server without engine host=127.0.0.1 port=46131 istag="CI0001-1B2M2Y8AsgTpgAmY7PhCfgAA" — uploads are refused as unavailable until an infected canary [antivirus] 
+09:55:33.848 ERROR [reactor-tcp-epoll-62] Antivirus scan failed filename=f.pdf error=ICAP status 204 with the ISTag of a server without engine ("CI0001-1B2M2Y8AsgTpgAmY7PhCfgAA"): the ICAP server did not scan the file [antivirus] 
+09:55:33.848 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.849 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.849 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.850 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.850 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.857 ERROR [reactor-tcp-epoll-64] Antivirus canary found clean host=127.0.0.1 port=46131 — the ICAP server lets files through without scanning (engine missing?); uploads are refused as unavailable [antivirus] 
+09:55:33.857 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.857 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.858 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.858 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.858 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.859 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.862 INFO  [reactor-tcp-epoll-67] ICAP service options preview=1024 istag="CI0001-1B2M2Y8AsgTpgAmY7PhCfgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:55:33.869 INFO  [reactor-tcp-epoll-67] Antivirus canary detected again host=127.0.0.1 port=46131 — uploads are scanned again [antivirus] 
+09:55:33.874 ERROR [reactor-tcp-epoll-70] Antivirus answered clean with the ISTag of a server without engine host=127.0.0.1 port=46131 istag="CI0001-1B2M2Y8AsgTpgAmY7PhCfgAA" — uploads are refused as unavailable until an infected canary [antivirus] 
+09:55:33.875 ERROR [reactor-tcp-epoll-70] Antivirus scan failed filename=f.pdf error=ICAP status 204 with the ISTag of a server without engine ("CI0001-1B2M2Y8AsgTpgAmY7PhCfgAA"): the ICAP server did not scan the file [antivirus] 
+09:55:33.875 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.875 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.876 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.876 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:55:33.877 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.067 s -- in ch.ge.ael.geteleverse.service.icap.IcapNoEngineLiveTest
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] 
+[INFO] --- jacoco:0.8.15:report (report) @ ge-televerse-back ---
+[INFO] Loading execution data file /home/user/src/ge-televerse-back/target/jacoco.exec
+[INFO] Analyzed bundle 'ge-televerse-back' with 148 classes
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  8.690 s
+[INFO] Finished at: 2026-12-10T09:55:34+01:00
+[INFO] ------------------------------------------------------------------------

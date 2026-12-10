@@ -1,0 +1,51 @@
+OPTIONS icap://127.0.0.1/avscan ICAP/1.0
+Host: 127.0.0.1
+User-Agent: C-ICAP-Client-Library/0.5.10
+Encapsulated: null-body=0
+
+RESPMOD icap://127.0.0.1/avscan ICAP/1.0
+Host: 127.0.0.1
+User-Agent: C-ICAP-Client-Library/0.5.10
+Allow: 204
+Preview: 1024
+Encapsulated: res-hdr=0, res-body=114
+
+HTTP/1.0 200 OK
+Date: Sat Dec  5 03:26:40 2026
+Last-Modified: Sat Dec  5 03:26:40 2026
+Content-Length: 3455
+
+400
+%PDF-1.4
+clean line 000 of a test document
+clean line 001 of a test document
+clean line 002 of a test document
+clean line 003 of a test document
+clean line 004 of a test document
+clean line 005 of a test document
+clean line 006 of a test document
+clean line 007 of a test document
+clean line 008 of a test document
+clean line 009 of a test document
+clean line 010 of a test document
+clean line 011 of a test document
+clean line 012 of a test document
+clean line 013 of a test document
+clean line 014 of a test document
+clean line 015 of a test document
+clean line 016 of a test document
+clean line 017 of a test document
+clean line 018 of a test document
+clean line 019 of a test document
+clean line 020 of a test document
+clean line 021 of a test document
+clean line 022 of a test document
+clean line 023 of a test document
+clean line 024 of a test document
+clean line 025 of a test document
+clean line 026 of a test document
+clean line 027 of a test document
+clean line 028 of a test document
+clean line 029 of a test docu
+0
+
