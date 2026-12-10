@@ -4,7 +4,7 @@ created: '2026-12-03T14:23:35.129+01:00'
 id: feat-1-icap-antivirus
 status: progress
 type: feat
-updated: '2026-12-10T11:05:00.000+01:00'
+updated: '2026-12-10T11:13:00.000+01:00'
 version: 1.0.0
 ---
 
@@ -545,6 +545,10 @@ Plan drafted from the analysis of `AntivirusService`, `AntivirusProperties`, `Up
 ### Decisions Made
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-10 10:13:00.000Z - Open inputs of the architecture description not asked of GE
+
+The user decided not to ask the maintainers at GE for the 14 open inputs of the architecture description (M-01 to M-15 without M-05, `arch/docs/13-description-check.md`). They stay recorded as gaps in the description; they matter only for a complete description or a formal architecture review.
 
 #### 2026-12-10 08:55:00.000Z - R2-1: refuse the `ISTag` of a c-icap without engine
 
