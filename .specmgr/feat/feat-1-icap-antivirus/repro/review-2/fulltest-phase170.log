@@ -1,0 +1,721 @@
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] --------------------< ch.ge.ael:ge-televerse-back >---------------------
+[INFO] Building ge-televerse-back 0.0.0-LOCAL-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- dependency:3.10.0:properties (default) @ ge-televerse-back ---
+[INFO] 
+[INFO] --- jacoco:0.8.15:prepare-agent (prepare-agent) @ ge-televerse-back ---
+[INFO] argLine set to -javaagent:/home/user/.m2/repository/org/jacoco/org.jacoco.agent/0.8.15/org.jacoco.agent-0.8.15-runtime.jar=destfile=/home/user/src/ge-televerse-back/target/jacoco.exec
+[INFO] 
+[INFO] --- spring-boot:4.1.1:build-info (build-info) @ ge-televerse-back ---
+[INFO] 
+[INFO] --- resources:3.5.0:resources (default-resources) @ ge-televerse-back ---
+[INFO] Copying 0 resource from src/main/resources to target/classes
+[INFO] Copying 9 resources from src/main/resources to target/classes
+[INFO] 
+[INFO] --- flatten:1.7.3:flatten (flatten) @ ge-televerse-back ---
+[INFO] Generating flattened POM of project ch.ge.ael:ge-televerse-back:jar:0.0.0-LOCAL-SNAPSHOT...
+[INFO] 
+[INFO] --- compiler:3.15.0:compile (default-compile) @ ge-televerse-back ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- resources:3.5.0:testResources (default-testResources) @ ge-televerse-back ---
+[INFO] Copying 26 resources from src/test/resources to target/test-classes
+[INFO] 
+[INFO] --- compiler:3.15.0:testCompile (default-testCompile) @ ge-televerse-back ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 62 source files with javac [debug parameters release 21] to target/test-classes
+[INFO] /home/user/src/ge-televerse-back/src/test/java/ch/ge/ael/geteleverse/controller/GlobalExceptionHandlerTest.java: Some input files use or override a deprecated API.
+[INFO] /home/user/src/ge-televerse-back/src/test/java/ch/ge/ael/geteleverse/controller/GlobalExceptionHandlerTest.java: Recompile with -Xlint:deprecation for details.
+[INFO] /home/user/src/ge-televerse-back/src/test/java/ch/ge/ael/geteleverse/controller/UploadControllerTest.java: Some input files use unchecked or unsafe operations.
+[INFO] /home/user/src/ge-televerse-back/src/test/java/ch/ge/ael/geteleverse/controller/UploadControllerTest.java: Recompile with -Xlint:unchecked for details.
+[INFO] 
+[INFO] --- surefire:3.5.6:test (default-test) @ ge-televerse-back ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running ch.ge.ael.geteleverse.ProductionClasspathTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.143 s -- in ch.ge.ael.geteleverse.ProductionClasspathTest
+[INFO] Running ch.ge.ael.geteleverse.config.IcapPropertiesTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.473 s -- in ch.ge.ael.geteleverse.config.IcapPropertiesTest
+[INFO] Running ch.ge.ael.geteleverse.config.SameOriginWebFilterTest
+09:42:33.501 INFO  [main] SameOriginWebFilter ready enabled=false allowedExtraHosts=[] createOriginSuffixes=[.ge.ch, .etat-ge.ch] [c.g.a.g.c.SameOriginWebFilter] 
+09:42:33.883 INFO  [main] SameOriginWebFilter ready enabled=true allowedExtraHosts=[monitoring.example.ch] createOriginSuffixes=[.ge.ch, .etat-ge.ch] [c.g.a.g.c.SameOriginWebFilter] 
+09:42:33.888 INFO  [main] SameOriginWebFilter ready enabled=true allowedExtraHosts=[] createOriginSuffixes=[.ge.ch, .etat-ge.ch] [c.g.a.g.c.SameOriginWebFilter] 
+09:42:33.890 INFO  [main] SameOriginWebFilter ready enabled=true allowedExtraHosts=[] createOriginSuffixes=[.ge.ch, .etat-ge.ch] [c.g.a.g.c.SameOriginWebFilter] 
+09:42:33.891 INFO  [main] Same-origin rejection origin=https://demarches.etat-ge.ch host=televerser.app.ge.ch path=/sessions/xxx/finalize [c.g.a.g.c.SameOriginWebFilter] 
+09:42:33.908 INFO  [main] SameOriginWebFilter ready enabled=true allowedExtraHosts=[] createOriginSuffixes=[.ge.ch, .etat-ge.ch] [c.g.a.g.c.SameOriginWebFilter] 
+09:42:33.909 INFO  [main] SameOriginWebFilter ready enabled=true allowedExtraHosts=[] createOriginSuffixes=[.ge.ch, .etat-ge.ch] [c.g.a.g.c.SameOriginWebFilter] 
+09:42:33.910 INFO  [main] Same-origin rejection origin=https://evil.example.com host=televerser.app.ge.ch path=/sessions [c.g.a.g.c.SameOriginWebFilter] 
+09:42:33.914 INFO  [main] SameOriginWebFilter ready enabled=true allowedExtraHosts=[] createOriginSuffixes=[.ge.ch, .etat-ge.ch] [c.g.a.g.c.SameOriginWebFilter] 
+09:42:33.915 INFO  [main] Same-origin rejection origin=https://evil.example.com host=televerser.app.ge.ch path=/sessions/xxx/finalize [c.g.a.g.c.SameOriginWebFilter] 
+09:42:33.917 INFO  [main] SameOriginWebFilter ready enabled=true allowedExtraHosts=[] createOriginSuffixes=[.ge.ch, .etat-ge.ch] [c.g.a.g.c.SameOriginWebFilter] 
+09:42:33.919 INFO  [main] SameOriginWebFilter ready enabled=true allowedExtraHosts=[] createOriginSuffixes=[.ge.ch, .etat-ge.ch] [c.g.a.g.c.SameOriginWebFilter] 
+09:42:33.920 INFO  [main] Same-origin rejection origin=https://evil.example.com host=televerser.app.ge.ch path=/zzz-probe [c.g.a.g.c.SameOriginWebFilter] 
+09:42:33.921 INFO  [main] SameOriginWebFilter ready enabled=true allowedExtraHosts=[] createOriginSuffixes=[.ge.ch, .etat-ge.ch] [c.g.a.g.c.SameOriginWebFilter] 
+09:42:33.923 INFO  [main] SameOriginWebFilter ready enabled=true allowedExtraHosts=[] createOriginSuffixes=[.ge.ch, .etat-ge.ch] [c.g.a.g.c.SameOriginWebFilter] 
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.449 s -- in ch.ge.ael.geteleverse.config.SameOriginWebFilterTest
+[INFO] Running ch.ge.ael.geteleverse.config.AntivirusConfigurationTest
+09:42:34.222 WARN  [main] Exception encountered during context initialization - cancelling refresh attempt: org.springframework.boot.context.properties.ConfigurationPropertiesBindException: Error creating bean with name 'app.antivirus-ch.ge.ael.geteleverse.config.AntivirusProperties': Could not bind properties to 'AntivirusProperties' : prefix=app.antivirus, ignoreInvalidFields=false, ignoreUnknownFields=true [o.s.c.a.AnnotationConfigApplicationContext] 
+09:42:35.013 INFO  [main] Antivirus engine=icap enabled=true host=localhost port=40619 service=avscan tls=true [antivirus] 
+09:42:35.253 INFO  [reactor-tcp-epoll-4] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:35.321 INFO  [main] Antivirus engine=icap enabled=true host=icap.test port=1344 service=avscan tls=false [antivirus] 
+09:42:35.347 WARN  [main] Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'malwareScanner' defined in ch.ge.ael.geteleverse.config.AntivirusConfiguration: Failed to instantiate [ch.ge.ael.geteleverse.service.MalwareScanner]: Factory method 'malwareScanner' threw exception with message: app.antivirus.icap.host is required with app.antivirus.engine=icap [o.s.c.a.AnnotationConfigApplicationContext] 
+09:42:35.361 INFO  [main] Antivirus engine=icap enabled=false host=null port=1344 service=avscan tls=false [antivirus] 
+09:42:35.375 ERROR [main] app.antivirus.max-stream-size=41943040B is below app.limits.multipart-ceiling=52428800 bytes: clamd (StreamMaxLength) may truncate large uploads and miss malware at their end [antivirus] 
+09:42:35.463 INFO  [main] Antivirus engine=clamd enabled=true host=clamav-svc port=3310 [antivirus] 
+09:42:35.478 INFO  [main] Antivirus engine=clamd enabled=true host=clamav-svc port=3310 [antivirus] 
+09:42:35.489 WARN  [main] Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'malwareScanner' defined in ch.ge.ael.geteleverse.config.AntivirusConfiguration: Failed to instantiate [ch.ge.ael.geteleverse.service.MalwareScanner]: Factory method 'malwareScanner' threw exception with message: SSL bundle name 'icap-missing' cannot be found [o.s.c.a.AnnotationConfigApplicationContext] 
+09:42:35.566 INFO  [main] Antivirus engine=clamd enabled=true host=clamd.test port=3310 [antivirus] 
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.642 s -- in ch.ge.ael.geteleverse.config.AntivirusConfigurationTest
+[INFO] Running ch.ge.ael.geteleverse.config.SchedulingPoolTest
+09:42:35.678 INFO  [main] Restart disabled due to context in which it is running [o.s.b.d.r.RestartApplicationListener] 
+09:42:35.819 INFO  [main] Starting SchedulingPoolTest using Java 21.0.13.1 with PID 2782876 (started by user in /home/user/src/ge-televerse-back) [c.g.a.g.c.SchedulingPoolTest] 
+09:42:35.820 INFO  [main] No active profile set, falling back to 1 default profile: "default" [c.g.a.g.c.SchedulingPoolTest] 
+09:42:36.480 INFO  [main] Started SchedulingPoolTest in 0.811 seconds (process running for 4.658) [c.g.a.g.c.SchedulingPoolTest] 
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.213 s -- in ch.ge.ael.geteleverse.config.SchedulingPoolTest
+[INFO] Running ch.ge.ael.geteleverse.config.SameOriginPropertiesTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.025 s -- in ch.ge.ael.geteleverse.config.SameOriginPropertiesTest
+[INFO] Running ch.ge.ael.geteleverse.config.FakeS3AsyncClientTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.081 s -- in ch.ge.ael.geteleverse.config.FakeS3AsyncClientTest
+[INFO] Running ch.ge.ael.geteleverse.config.AntivirusPropertiesTest
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.038 s -- in ch.ge.ael.geteleverse.config.AntivirusPropertiesTest
+[INFO] Running ch.ge.ael.geteleverse.config.CorsPropertiesTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.018 s -- in ch.ge.ael.geteleverse.config.CorsPropertiesTest
+[INFO] Running ch.ge.ael.geteleverse.config.SessionCreatePropertiesTest
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.008 s -- in ch.ge.ael.geteleverse.config.SessionCreatePropertiesTest
+[INFO] Running ch.ge.ael.geteleverse.config.UploadFormatPropertiesTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.024 s -- in ch.ge.ael.geteleverse.config.UploadFormatPropertiesTest
+[INFO] Running ch.ge.ael.geteleverse.config.HttpLoggingFilterTest
+09:42:36.994 INFO  [main] → GET /api/documents/x.pdf from unknown [http] 
+09:42:36.995 DEBUG [main]     req  Authorization: [masqué] [http] 
+09:42:36.996 DEBUG [main]     req  Proxy-Authorization: [masqué] [http] 
+09:42:36.996 DEBUG [main]     req  Cookie: [masqué] [http] 
+09:42:36.996 DEBUG [main]     req  Accept: application/pdf [http] 
+09:42:37.010 INFO  [main] ← 200 GET /api/documents/x.pdf (16 ms) [http] 
+09:42:37.012 DEBUG [main]     res  Set-Cookie: [masqué] [http] 
+09:42:37.013 DEBUG [main]     res  Content-Type: application/pdf [http] 
+09:42:37.022 INFO  [main] → GET /api/sessions/tok/pages/page-001/thumbnail from unknown [http] 
+09:42:37.022 INFO  [main] ← 404 GET /api/sessions/tok/pages/page-001/thumbnail (0 ms) [http] 
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.032 s -- in ch.ge.ael.geteleverse.config.HttpLoggingFilterTest
+[INFO] Running ch.ge.ael.geteleverse.config.logging.LogMaskingTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.021 s -- in ch.ge.ael.geteleverse.config.logging.LogMaskingTest
+[INFO] Running ch.ge.ael.geteleverse.config.logging.HazelcastClientNoiseFilterTest
+09:42:37.050 WARN  [main] Quelque chose d'inattendu cause=IllegalStateException: détail [hazelcast] 
+09:42:37.055 WARN  [main] double-complete ignoré (race interne au client) op=Map.Size objet=televerse-thumbnails initial=InterruptedException tardif=OperationTimeoutException [hazelcast] 
+09:42:37.056 ERROR [main] connexion cluster fermée id=10 pair=/0.0.0.0:5701 raison="Failed to authenticate connection" cause=TimeoutException [hazelcast] 
+09:42:37.058 WARN  [main] connexion cluster fermée id=10 pair=/0.0.0.0:5701 raison="Failed to authenticate connection" cause=TimeoutException [hazelcast] 
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.010 s -- in ch.ge.ael.geteleverse.config.logging.HazelcastClientNoiseFilterTest
+[INFO] Running ch.ge.ael.geteleverse.config.logging.ExceptionMessagesTest
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.035 s -- in ch.ge.ael.geteleverse.config.logging.ExceptionMessagesTest
+[INFO] Running ch.ge.ael.geteleverse.model.UploadEventTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.005 s -- in ch.ge.ael.geteleverse.model.UploadEventTest
+[INFO] Running ch.ge.ael.geteleverse.model.UploadSessionTest
+[INFO] Tests run: 23, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.139 s -- in ch.ge.ael.geteleverse.model.UploadSessionTest
+[INFO] Running ch.ge.ael.geteleverse.controller.SessionControllerTest
+09:42:37.659 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:37.682 INFO  [main] Storage object missing op=thumbnail token=tok pageId=page-001 key=u/f/t/page-001.pdf [c.g.a.g.c.SessionController] 
+09:42:37.694 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:37.775 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:37.784 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:37.806 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:37.816 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:37.822 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:37.825 WARN  [main] Storage fetch failed op=preview token=tok pageId=page-001 key=u/f/t/page-001.pdf error=software.amazon.awssdk.core.exception.SdkClientException: Read timed out [c.g.a.g.c.SessionController] 
+09:42:37.829 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:37.835 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:37.898 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:37.904 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:37.964 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:37.970 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:37.975 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:37.976 WARN  [main] Page render failed op=thumbnail token=tok pageId=page-001 key=u/f/t/page-001.pdf error=java.io.IOException: Missing root object specification in trailer. [c.g.a.g.c.SessionController] 
+09:42:37.979 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:37.985 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:37.989 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:37.994 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:37.999 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.006 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.012 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.017 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.021 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.024 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.031 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.034 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.037 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.038 INFO  [main] Preview.pdf 404 reason=session-missing token=expired [c.g.a.g.c.SessionController] 
+09:42:38.040 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.043 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.046 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.047 WARN  [main] This Gauge has been already registered (MeterId{name='televerse.sessions.rate_limit.buckets', tags=[]}), the registration will be ignored. Note that subsequent logs will be logged at debug level. [i.m.c.i.MeterRegistry] 
+09:42:38.047 INFO  [main] IpSessionRateLimiter ready enabled=true capacity=5 refillPerMin=1 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.050 INFO  [main] Création de session depuis une origine hors whitelist de profils : https://ge-televerse.app.ge.ch (profil par défaut S appliqué) [c.g.a.g.c.SessionController] 
+09:42:38.053 INFO  [main] Création de session depuis une origine hors whitelist de profils : https://ge-televerse.app.ge.ch (profil par défaut S appliqué) [c.g.a.g.c.SessionController] 
+09:42:38.056 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.063 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.067 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.071 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.077 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.084 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.086 INFO  [main] Création de session depuis une origine hors whitelist de profils : https://ge-televerse.app.ge.ch (profil par défaut S appliqué) [c.g.a.g.c.SessionController] 
+09:42:38.088 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.091 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.094 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.096 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.099 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.104 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.106 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.107 INFO  [main] Création de session depuis une origine hors whitelist de profils : https://random.example.com (profil par défaut S appliqué) [c.g.a.g.c.SessionController] 
+09:42:38.109 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.112 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.114 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.115 INFO  [main] Thumbnail 404 reason=page-missing token=tok pageId=page-999 [c.g.a.g.c.SessionController] 
+09:42:38.117 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.118 INFO  [main] Création de session depuis une origine hors whitelist de profils : https://ge-televerse.app.ge.ch (profil par défaut S appliqué) [c.g.a.g.c.SessionController] 
+09:42:38.120 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.123 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.178 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.181 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.182 INFO  [main] Storage object missing op=preview token=tok pageId=page-001 key=u/f/t/page-001.pdf [c.g.a.g.c.SessionController] 
+09:42:38.184 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.239 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.243 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.243 INFO  [main] Preview.pdf 404 reason=no-pages token=tok [c.g.a.g.c.SessionController] 
+09:42:38.245 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.248 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.250 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.255 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.257 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.258 WARN  [main] Storage fetch failed op=thumbnail token=tok pageId=page-001 key=u/f/t/page-001.pdf error=software.amazon.awssdk.core.exception.SdkClientException: Acquire operation took longer than the configured maximum time [c.g.a.g.c.SessionController] 
+09:42:38.260 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.260 INFO  [main] IpSessionRateLimiter ready enabled=true capacity=1 refillPerMin=1 forceCost=1 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.261 INFO  [main] Création de session depuis une origine hors whitelist de profils : https://ge-televerse.app.ge.ch (profil par défaut S appliqué) [c.g.a.g.c.SessionController] 
+09:42:38.263 INFO  [main] Création de session depuis une origine hors whitelist de profils : https://ge-televerse.app.ge.ch (profil par défaut S appliqué) [c.g.a.g.c.SessionController] 
+09:42:38.265 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.267 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.268 INFO  [main] Création de session depuis une origine hors whitelist de profils : https://ge-televerse.app.ge.ch (profil par défaut S appliqué) [c.g.a.g.c.SessionController] 
+09:42:38.270 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.275 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.278 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.278 INFO  [main] Thumbnail 404 reason=session-missing token=missing pageId=page-001 [c.g.a.g.c.SessionController] 
+09:42:38.280 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.283 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.285 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.287 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.289 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.292 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.348 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:38.350 INFO  [main] Création de session depuis une origine hors whitelist de profils : https://ge-televerse.app.ge.ch (profil par défaut S appliqué) [c.g.a.g.c.SessionController] 
+09:42:38.351 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=10 refillPerMin=10 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+[INFO] Tests run: 73, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.106 s -- in ch.ge.ael.geteleverse.controller.SessionControllerTest
+[INFO] Running ch.ge.ael.geteleverse.controller.UploadControllerTest
+09:42:38.630 WARN  [boundedElastic-2] Session quota exceeded token=tok currentBytes=25165824 maxBytes=26214400 [c.g.a.g.c.UploadController] 
+09:42:38.636 WARN  [main] Invalid file format token=tok filename=evil.exe allowed=[pdf, jpg, jpeg, png, tiff] [c.g.a.g.c.UploadController] 
+09:42:38.639 INFO  [boundedElastic-2] Duplicate upload rejected (pre-check) token=tok filename=doc.pdf hash=e1f49faadd3e9297736f67e0619527df8dbab82cd9e32eab96101371988afe14 [c.g.a.g.c.UploadController] 
+09:42:38.643 WARN  [boundedElastic-1] Page limit reached under lock token=tok maxPages=100 [c.g.a.g.c.UploadController] 
+09:42:38.667 WARN  [boundedElastic-1] Attach refused mid-PDF token=tok pageIndex=1 totalPages=2 reason=PAGE_LIMIT [c.g.a.g.c.UploadController] 
+09:42:38.671 WARN  [main] Page limit reached token=tok maxPages=100 [c.g.a.g.c.UploadController] 
+09:42:38.677 WARN  [boundedElastic-1] Attach refused mid-PDF token=tok pageIndex=2 totalPages=4 reason=SIZE_LIMIT [c.g.a.g.c.UploadController] 
+09:42:38.681 INFO  [boundedElastic-2] Duplicate upload rejected (under lock) token=tok [c.g.a.g.c.UploadController] 
+09:42:38.697 WARN  [boundedElastic-2] Attach refused mid-PDF token=tok pageIndex=2 totalPages=2 reason=PAGE_LIMIT [c.g.a.g.c.UploadController] 
+09:42:38.702 INFO  [boundedElastic-2] Duplicate upload rejected (pre-check) token=tok filename=photo.jpg hash=e61acb84be3e09028948c58921438603958e47e57e9c8f7b982f2dbf6a186a02 [c.g.a.g.c.UploadController] 
+09:42:38.717 WARN  [boundedElastic-2] gs recompress+split KO, repli sur split PDFBox token=tok filename=multi.pdf error=split gs incomplet: 1/2 pages produites [c.g.a.g.c.UploadController] 
+09:42:38.724 WARN  [boundedElastic-2] gs recompress+split KO, repli sur split PDFBox token=tok filename=multi.pdf error=Did not observe any item within 15000ms [c.g.a.g.c.UploadController] 
+09:42:38.732 WARN  [boundedElastic-1] PDF exceeds remaining pages token=tok pdfPages=150 remaining=100 [c.g.a.g.c.UploadController] 
+[INFO] Tests run: 32, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.391 s -- in ch.ge.ael.geteleverse.controller.UploadControllerTest
+[INFO] Running ch.ge.ael.geteleverse.controller.DocumentControllerTest
+09:42:38.819 INFO  [main] Starting DocumentControllerTest using Java 21.0.13.1 with PID 2782876 (started by user in /home/user/src/ge-televerse-back) [c.g.a.g.c.DocumentControllerTest] 
+09:42:38.820 INFO  [main] No active profile set, falling back to 1 default profile: "default" [c.g.a.g.c.DocumentControllerTest] 
+09:42:39.748 INFO  [main] Started DocumentControllerTest in 0.979 seconds (process running for 7.927) [c.g.a.g.c.DocumentControllerTest] 
+09:42:39.951 ERROR [parallel-33] Bad request method=DELETE path=/api/documents/not-a-uuid error=Invalid documentId format [http] 
+09:42:39.985 INFO  [parallel-35] Document delivered and deleted documentId=11111111-2222-3333-4444-555555555555.pdf bytes=8 [c.g.a.g.c.DocumentController] 
+09:42:40.000 INFO  [parallel-37] Document delivered and deleted documentId=11111111-2222-3333-4444-555555555555.pdf bytes=13 [c.g.a.g.c.DocumentController] 
+09:42:40.025 INFO  [parallel-39] Document deleted documentId=11111111-2222-3333-4444-555555555555.pdf [c.g.a.g.c.DocumentController] 
+09:42:40.060 ERROR [parallel-44] Bad request method=GET path=/api/documents/not-a-uuid error=Invalid documentId format [http] 
+09:42:40.076 INFO  [parallel-46] Document gone documentId=11111111-2222-3333-4444-555555555555.pdf [c.g.a.g.c.DocumentController] 
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.342 s -- in ch.ge.ael.geteleverse.controller.DocumentControllerTest
+[INFO] Running ch.ge.ael.geteleverse.controller.MultipartLimitsTest
+09:42:40.121 INFO  [main] Starting MultipartLimitsTest using Java 21.0.13.1 with PID 2782876 (started by user in /home/user/src/ge-televerse-back) [c.g.a.g.c.MultipartLimitsTest] 
+09:42:40.121 INFO  [main] No active profile set, falling back to 1 default profile: "default" [c.g.a.g.c.MultipartLimitsTest] 
+09:42:40.295 INFO  [main] Started MultipartLimitsTest in 0.194 seconds (process running for 8.473) [c.g.a.g.c.MultipartLimitsTest] 
+09:42:40.430 WARN  [boundedElastic-1] Multipart limit exceeded method=POST path=/api/probe/tok error=Part exceeded the disk usage limit of 1048576 bytes [http] 
+09:42:40.483 WARN  [boundedElastic-2] Invalid multipart request method=POST path=/api/probe/tok error=Too many parts (2/1 allowed) [http] 
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.390 s -- in ch.ge.ael.geteleverse.controller.MultipartLimitsTest
+[INFO] Running ch.ge.ael.geteleverse.controller.AntivirusUploadIcapUnreachableClosedTest
+09:42:40.509 INFO  [main] Starting AntivirusUploadIcapUnreachableClosedTest using Java 21.0.13.1 with PID 2782876 (started by user in /home/user/src/ge-televerse-back) [c.g.a.g.c.AntivirusUploadIcapUnreachableClosedTest] 
+09:42:40.509 INFO  [main] No active profile set, falling back to 1 default profile: "default" [c.g.a.g.c.AntivirusUploadIcapUnreachableClosedTest] 
+09:42:40.603 INFO  [main] Antivirus engine=icap enabled=true host=127.0.0.1 port=1 service=avscan tls=false [antivirus] 
+09:42:40.607 WARN  [reactor-tcp-epoll-12] Antivirus unreachable host=127.0.0.1 port=1 error=finishConnect(..) failed with error(-111): Connection refused: /127.0.0.1:1 [antivirus] 
+09:42:40.740 INFO  [main] Started AntivirusUploadIcapUnreachableClosedTest in 0.248 seconds (process running for 8.918) [c.g.a.g.c.AntivirusUploadIcapUnreachableClosedTest] 
+09:42:40.760 ERROR [boundedElastic-2] Antivirus scan failed filename=doc.pdf error=the ICAP server is not verified yet (no infected EICAR canary since startup) [antivirus] 
+09:42:40.761 ERROR [boundedElastic-2] Antivirus unavailable method=POST path=/api/upload/tok error=Antivirus scan unavailable: the ICAP server is not verified yet (no infected EICAR canary since startup) [http] 
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.281 s -- in ch.ge.ael.geteleverse.controller.AntivirusUploadIcapUnreachableClosedTest
+[INFO] Running ch.ge.ael.geteleverse.controller.AntivirusUploadIcapTest
+09:42:40.792 INFO  [main] Starting AntivirusUploadIcapTest using Java 21.0.13.1 with PID 2782876 (started by user in /home/user/src/ge-televerse-back) [c.g.a.g.c.AntivirusUploadIcapTest] 
+09:42:40.792 INFO  [main] No active profile set, falling back to 1 default profile: "default" [c.g.a.g.c.AntivirusUploadIcapTest] 
+09:42:40.871 INFO  [main] Antivirus engine=icap enabled=true host=127.0.0.1 port=1344 service=avscan tls=false [antivirus] 
+09:42:40.878 INFO  [reactor-tcp-epoll-14] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:40.886 INFO  [main] Antivirus ready host=127.0.0.1 port=1344 service=avscan tls=false [antivirus] 
+09:42:40.988 INFO  [main] Started AntivirusUploadIcapTest in 0.214 seconds (process running for 9.166) [c.g.a.g.c.AntivirusUploadIcapTest] 
+09:42:41.049 WARN  [reactor-tcp-epoll-17] Malware detected filename=eicar.pdf signatures=[Eicar-Test-Signature] istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" [antivirus] 
+09:42:41.050 WARN  [reactor-tcp-epoll-17] Infected file rejected method=POST path=/api/upload/tok filename=eicar.pdf signatures=[Eicar-Test-Signature] [http] 
+09:42:42.669 WARN  [reactor-tcp-epoll-19] Malware detected filename=big.pdf signatures=[Televerse.Test.IcapMarker.UNOFFICIAL] istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" [antivirus] 
+09:42:42.670 WARN  [reactor-tcp-epoll-19] Infected file rejected method=POST path=/api/upload/tok filename=big.pdf signatures=[Televerse.Test.IcapMarker.UNOFFICIAL] [http] 
+09:42:42.857 WARN  [reactor-tcp-epoll-31] Malware detected filename=doc.pdf signatures=[Televerse.Test.IcapMarker.UNOFFICIAL] istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" [antivirus] 
+09:42:42.858 WARN  [reactor-tcp-epoll-31] Infected file rejected method=POST path=/api/upload/tok filename=doc.pdf signatures=[Televerse.Test.IcapMarker.UNOFFICIAL] [http] 
+09:42:42.882 WARN  [reactor-tcp-epoll-33] Malware detected filename=photo.jpg signatures=[Televerse.Test.IcapMarker.UNOFFICIAL] istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" [antivirus] 
+09:42:42.882 WARN  [reactor-tcp-epoll-33] Infected file rejected method=POST path=/api/upload/tok filename=photo.jpg signatures=[Televerse.Test.IcapMarker.UNOFFICIAL] [http] 
+09:42:42.906 WARN  [reactor-tcp-epoll-35] Malware detected filename=scan.png signatures=[Televerse.Test.IcapMarker.UNOFFICIAL] istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" [antivirus] 
+09:42:42.907 WARN  [reactor-tcp-epoll-35] Infected file rejected method=POST path=/api/upload/tok filename=scan.png signatures=[Televerse.Test.IcapMarker.UNOFFICIAL] [http] 
+09:42:42.928 WARN  [reactor-tcp-epoll-37] Malware detected filename=scan.tiff signatures=[Televerse.Test.IcapMarker.UNOFFICIAL] istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" [antivirus] 
+09:42:42.929 WARN  [reactor-tcp-epoll-37] Infected file rejected method=POST path=/api/upload/tok filename=scan.tiff signatures=[Televerse.Test.IcapMarker.UNOFFICIAL] [http] 
+09:42:42.952 WARN  [reactor-tcp-epoll-39] Malware detected filename=unknown.jpg signatures=[Televerse.Test.IcapMarker.UNOFFICIAL] istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" [antivirus] 
+09:42:42.952 WARN  [reactor-tcp-epoll-39] Infected file rejected method=POST path=/api/upload/tok filename=unknown.jpg signatures=[Televerse.Test.IcapMarker.UNOFFICIAL] [http] 
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.186 s -- in ch.ge.ael.geteleverse.controller.AntivirusUploadIcapTest
+[INFO] Running ch.ge.ael.geteleverse.controller.GlobalExceptionHandlerTest
+09:42:43.093 WARN  [main] Originator resolution failed code=MISSING_ORIGINATOR method=POST path=/api/upload/tok-123 error=Missing X-Forwarded-For header [http] 
+09:42:43.094 ERROR [main] Bad request method=POST path=/api/upload/tok-123 error=Invalid document type [http] 
+09:42:43.097 WARN  [main] Infected file rejected method=POST path=/api/upload/tok-123 filename=facture.pdf signatures=[Eicar-Test-Signature] [http] 
+09:42:43.099 WARN  [main] Storage unavailable method=POST path=/api/upload/tok-123 retryAfterSeconds=4 error=Storage unavailable during preview: Acquire operation took longer than the configured maximum time [http] 
+09:42:43.102 ERROR [main] Antivirus unavailable method=POST path=/api/upload/tok-123 error=Antivirus scan unavailable: Connection refused [http] 
+09:42:43.103 ERROR [main] Internal error method=POST path=/api/upload/tok-123 exception=NullPointerException message=null [http] 
+09:42:43.105 ERROR [main] Internal error method=POST path=/api/upload/tok-123 exception=RuntimeException message=null [http] 
+09:42:43.108 WARN  [main] Session rate-limited mode=force method=POST path=/api/upload/tok-123 retryAfterSeconds=30 [http] 
+09:42:43.109 ERROR [main] Internal error method=POST path=/api/upload/tok-123 exception=RuntimeException message=S3 connection refused [http] 
+09:42:43.110 WARN  [main] Corrupt file rejected method=POST path=/api/upload/tok-123 filename=broken.pdf cause=Missing root object specification in trailer. [http] 
+[INFO] Tests run: 20, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.155 s -- in ch.ge.ael.geteleverse.controller.GlobalExceptionHandlerTest
+[INFO] Running ch.ge.ael.geteleverse.controller.AntivirusUploadIcapUnreachableOpenTest
+09:42:43.132 INFO  [main] Starting AntivirusUploadIcapUnreachableOpenTest using Java 21.0.13.1 with PID 2782876 (started by user in /home/user/src/ge-televerse-back) [c.g.a.g.c.AntivirusUploadIcapUnreachableOpenTest] 
+09:42:43.132 INFO  [main] No active profile set, falling back to 1 default profile: "default" [c.g.a.g.c.AntivirusUploadIcapUnreachableOpenTest] 
+09:42:43.199 INFO  [main] Antivirus engine=icap enabled=true host=127.0.0.1 port=1 service=avscan tls=false [antivirus] 
+09:42:43.202 WARN  [reactor-tcp-epoll-41] Antivirus unreachable host=127.0.0.1 port=1 error=finishConnect(..) failed with error(-111): Connection refused: /127.0.0.1:1 [antivirus] 
+09:42:43.271 INFO  [main] Started AntivirusUploadIcapUnreachableOpenTest in 0.155 seconds (process running for 11.449) [c.g.a.g.c.AntivirusUploadIcapUnreachableOpenTest] 
+09:42:43.284 ERROR [boundedElastic-3] Antivirus scan failed filename=doc.pdf error=the ICAP server is not verified yet (no infected EICAR canary since startup) [antivirus] 
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.179 s -- in ch.ge.ael.geteleverse.controller.AntivirusUploadIcapUnreachableOpenTest
+[INFO] Running ch.ge.ael.geteleverse.service.StorageServiceTest
+09:42:43.718 WARN  [boundedElastic-3] Thumbnail generation failed key=user-1/form-1/token-123/page-001.pdf error=Échec vignette [pdfprocessing] 
+09:42:43.727 WARN  [main] S3 delete failed key=tok/page-001.pdf error=software.amazon.awssdk.services.s3.model.S3Exception: connection reset [pdfprocessing] 
+09:42:43.727 WARN  [main] S3 delete failed key=tok/page-006.pdf error=software.amazon.awssdk.services.s3.model.S3Exception: connection reset [pdfprocessing] 
+09:42:43.728 WARN  [main] S3 delete failed key=tok/page-011.pdf error=software.amazon.awssdk.services.s3.model.S3Exception: connection reset [pdfprocessing] 
+09:42:43.728 WARN  [main] S3 delete failed key=tok/page-016.pdf error=software.amazon.awssdk.services.s3.model.S3Exception: connection reset [pdfprocessing] 
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.449 s -- in ch.ge.ael.geteleverse.service.StorageServiceTest
+[INFO] Running ch.ge.ael.geteleverse.service.StorageServiceEditTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.634 s -- in ch.ge.ael.geteleverse.service.StorageServiceEditTest
+[INFO] Running ch.ge.ael.geteleverse.service.DocAlignerDocumentDetectorTest
+09:42:44.560 INFO  [main] DocAligner loaded durationMs=32 modelBytes=4767987 intraOpThreads=1 [imageprocessing] 
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.931 s -- in ch.ge.ael.geteleverse.service.DocAlignerDocumentDetectorTest
+[INFO] Running ch.ge.ael.geteleverse.service.GhostscriptProcessLifecycleTest
+09:42:45.456 INFO  [main] Ghostscript ready binary=/home/user/src/ge-televerse-back/target/fake-gs-97a8c4e7-95ae-4044-9caa-604b97d7ee3e/gs version=10.0.0-fake [pdfprocessing] 
+09:42:46.459 WARN  [parallel-102] PDF recompress+split failed exception=TimeoutException error=Did not observe any item or terminal signal within 1000ms in 'subscribeOnCallable' (and no fallback has been configured) [pdfprocessing] 
+09:42:46.508 INFO  [main] Ghostscript ready binary=/home/user/src/ge-televerse-back/target/fake-gs-bb92ab3f-a75b-4c8a-87a1-e98f80e16116/gs version=10.0.0-fake [pdfprocessing] 
+09:42:47.510 WARN  [parallel-103] PDF recompression failed exception=TimeoutException error=Did not observe any item or terminal signal within 1000ms in 'subscribeOnCallable' (and no fallback has been configured) [pdfprocessing] 
+09:42:47.560 INFO  [main] Ghostscript ready binary=/home/user/src/ge-televerse-back/target/fake-gs-0f5de724-6050-4680-b5b0-d0cd5be22fac/gs version=10.0.0-fake [pdfprocessing] 
+09:42:47.667 WARN  [gs-worker-7] Ghostscript exited non-zero exitCode=3 durationMs=4 peakRssKb=0 output=boom [pdfprocessing] 
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.218 s -- in ch.ge.ael.geteleverse.service.GhostscriptProcessLifecycleTest
+[INFO] Running ch.ge.ael.geteleverse.service.IcapCanaryTest
+09:42:47.680 INFO  [reactor-tcp-epoll-45] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:47.685 ERROR [reactor-tcp-epoll-45] Antivirus canary found clean host=127.0.0.1 port=34643 — the ICAP server lets files through without scanning (engine missing?); uploads are refused as unavailable [antivirus] 
+09:42:47.691 WARN  [reactor-tcp-epoll-50] Antivirus canary failed host=127.0.0.1 port=34643 error=ICAP status 500 [antivirus] 
+09:42:47.693 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:42:47.699 INFO  [reactor-tcp-epoll-57] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:47.702 INFO  [main] Antivirus ready host=127.0.0.1 port=36659 service=avscan tls=false [antivirus] 
+09:42:48.207 WARN  [parallel-113] Antivirus canary timeout host=127.0.0.1 port=36659 timeout=PT0.5S [antivirus] 
+09:42:48.221 INFO  [reactor-tcp-epoll-72] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:48.225 INFO  [main] Antivirus ready host=127.0.0.1 port=44705 service=avscan tls=false [antivirus] 
+09:42:48.238 INFO  [reactor-tcp-epoll-82] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:48.242 ERROR [reactor-tcp-epoll-82] Antivirus canary found clean host=127.0.0.1 port=43451 — the ICAP server lets files through without scanning (engine missing?); uploads are refused as unavailable [antivirus] 
+09:42:48.243 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:42:48.248 INFO  [reactor-tcp-epoll-89] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:48.251 WARN  [reactor-tcp-epoll-89] Antivirus canary failed host=127.0.0.1 port=45569 error=ICAP status 500 [antivirus] 
+09:42:48.252 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server is not verified yet (no infected EICAR canary since startup) [antivirus] 
+09:42:48.270 INFO  [reactor-tcp-epoll-104] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:48.274 ERROR [reactor-tcp-epoll-104] Antivirus canary found clean host=127.0.0.1 port=34145 — the ICAP server lets files through without scanning (engine missing?); uploads are refused as unavailable [antivirus] 
+09:42:48.274 ERROR [main] Antivirus scan failed filename=f.pdf error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:42:48.282 INFO  [reactor-tcp-epoll-109] Antivirus canary detected again host=127.0.0.1 port=34145 — uploads are scanned again [antivirus] 
+09:42:48.293 INFO  [reactor-tcp-epoll-119] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:48.294 INFO  [main] Antivirus ready host=127.0.0.1 port=38247 service=avscan tls=false [antivirus] 
+09:42:48.299 ERROR [reactor-tcp-epoll-4] Antivirus canary found clean host=127.0.0.1 port=38247 — the ICAP server lets files through without scanning (engine missing?); uploads are refused as unavailable [antivirus] 
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.629 s -- in ch.ge.ael.geteleverse.service.IcapCanaryTest
+[INFO] Running ch.ge.ael.geteleverse.service.AntivirusWiringTest
+09:42:48.320 INFO  [main] Starting AntivirusWiringTest using Java 21.0.13.1 with PID 2782876 (started by user in /home/user/src/ge-televerse-back) [c.g.a.g.s.AntivirusWiringTest] 
+09:42:48.320 INFO  [main] No active profile set, falling back to 1 default profile: "default" [c.g.a.g.s.AntivirusWiringTest] 
+09:42:48.368 INFO  [main] Antivirus engine=clamd enabled=true host=127.0.0.1 port=1 [antivirus] 
+09:42:48.389 WARN  [ForkJoinPool.commonPool-worker-1] Antivirus unreachable host=127.0.0.1 port=1 error=xyz.capybara.clamav.CommunicationException: Error while communicating with the server [antivirus] 
+09:42:48.435 INFO  [main] Started AntivirusWiringTest in 0.129 seconds (process running for 16.614) [c.g.a.g.s.AntivirusWiringTest] 
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.139 s -- in ch.ge.ael.geteleverse.service.AntivirusWiringTest
+[INFO] Running ch.ge.ael.geteleverse.service.PdfServiceImageMemoryTest
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.910 s -- in ch.ge.ael.geteleverse.service.PdfServiceImageMemoryTest
+[INFO] Running ch.ge.ael.geteleverse.service.AntivirusServicePolicyTest
+09:42:49.416 INFO  [main] Antivirus ready mock [antivirus] 
+09:42:49.417 WARN  [main] Malware detected filename=f.pdf signatures=[Sig.A] istag="tag" [antivirus] 
+09:42:49.419 INFO  [main] Antivirus ready mock [antivirus] 
+09:42:49.419 WARN  [main] Malware detected filename=f.pdf signatures=[Sig.A] istag="tag" [antivirus] 
+09:42:49.421 INFO  [main] Antivirus ready mock [antivirus] 
+09:42:49.421 ERROR [main] Antivirus scan failed filename=f.pdf error=refused [antivirus] 
+09:42:49.422 INFO  [main] Antivirus ready mock [antivirus] 
+09:42:49.422 ERROR [main] Antivirus scan failed filename=f.pdf error=refused [antivirus] 
+09:42:49.424 INFO  [main] Antivirus ready mock [antivirus] 
+09:42:49.425 INFO  [main] Antivirus ready mock [antivirus] 
+09:42:49.427 INFO  [main] Antivirus ready mock [antivirus] 
+09:42:49.427 ERROR [main] Antivirus scan failed filename=f.pdf error=the malware scanner returned no verdict [antivirus] 
+09:42:49.429 INFO  [main] Antivirus ready mock [antivirus] 
+09:42:49.429 ERROR [main] Antivirus scan failed filename=f.pdf error=the malware scanner returned no verdict [antivirus] 
+09:42:49.430 INFO  [main] Antivirus ready mock [antivirus] 
+09:42:49.631 ERROR [parallel-26] Antivirus scan failed filename=f.pdf error=Did not observe any item or terminal signal within 200ms in 'source(MonoNever)' (and no fallback has been configured) [antivirus] 
+09:42:49.633 INFO  [main] Antivirus ready mock [antivirus] 
+09:42:49.833 ERROR [parallel-27] Antivirus scan failed filename=f.pdf error=Did not observe any item or terminal signal within 200ms in 'source(MonoNever)' (and no fallback has been configured) [antivirus] 
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.484 s -- in ch.ge.ael.geteleverse.service.AntivirusServicePolicyTest
+[INFO] Running ch.ge.ael.geteleverse.service.AntivirusThreadsTest
+09:42:49.848 INFO  [reactor-tcp-epoll-11] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:49.918 INFO  [main] Antivirus ready host=h port=1 [antivirus] 
+09:42:49.973 INFO  [main] Antivirus ready mock [antivirus] 
+09:42:49.982 INFO  [reactor-tcp-epoll-18] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.157 s -- in ch.ge.ael.geteleverse.service.AntivirusThreadsTest
+[INFO] Running ch.ge.ael.geteleverse.service.EditTraceTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.057 s -- in ch.ge.ael.geteleverse.service.EditTraceTest
+[INFO] Running ch.ge.ael.geteleverse.service.icap.IcapScannerTest
+09:42:50.057 INFO  [reactor-tcp-epoll-28] ICAP service options preview=null istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:50.067 INFO  [reactor-tcp-epoll-38] ICAP service options preview=null istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:50.078 INFO  [reactor-tcp-epoll-48] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:50.080 INFO  [main] Antivirus ready host=127.0.0.1 port=37865 service=avscan tls=false [antivirus] 
+09:42:50.085 WARN  [reactor-tcp-epoll-53] Malware detected filename=f.pdf signatures=[Evil[31mNamexxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx] istag="tag" [antivirus] 
+09:42:50.093 INFO  [reactor-tcp-epoll-58] ICAP service options preview=null istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:50.107 INFO  [reactor-tcp-epoll-68] ICAP service options preview=null istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:50.121 INFO  [reactor-tcp-epoll-78] ICAP service options preview=null istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:50.136 INFO  [reactor-tcp-epoll-88] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:50.148 INFO  [reactor-tcp-epoll-98] ICAP service options preview=null istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:50.158 WARN  [reactor-tcp-epoll-108] Antivirus unreachable host=127.0.0.1 port=33359 error=ICAP status 500 [antivirus] 
+09:42:50.164 INFO  [reactor-tcp-epoll-113] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:50.172 ERROR [reactor-tcp-epoll-118] Antivirus answered clean without reading the file host=127.0.0.1 port=39977 — the ICAP server lets files through without scanning (engine missing, file type not scanned or size limit?); uploads are refused as unavailable [antivirus] 
+09:42:50.177 INFO  [reactor-tcp-epoll-1] Antivirus canary detected again host=127.0.0.1 port=39977 — uploads are scanned again [antivirus] 
+09:42:50.185 INFO  [reactor-tcp-epoll-13] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:50.193 INFO  [reactor-tcp-epoll-20] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:50.204 INFO  [reactor-tcp-epoll-30] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:50.216 INFO  [reactor-tcp-epoll-40] ICAP service options preview=null istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:50.527 INFO  [reactor-tcp-epoll-52] ICAP service options preview=null istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:50.554 INFO  [reactor-tcp-epoll-62] ICAP service options preview=null istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:50.564 INFO  [reactor-tcp-epoll-72] ICAP service options preview=null istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:50.575 INFO  [reactor-tcp-epoll-82] ICAP service options preview=null istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:50.585 INFO  [reactor-tcp-epoll-92] ICAP service options preview=null istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:50.594 INFO  [reactor-tcp-epoll-102] ICAP service options preview=null istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:50.604 INFO  [reactor-tcp-epoll-112] ICAP service options preview=null istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:50.615 INFO  [reactor-tcp-epoll-2] ICAP service options preview=null istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:50.627 INFO  [reactor-tcp-epoll-12] ICAP service options preview=null istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:50.638 INFO  [reactor-tcp-epoll-22] ICAP service options preview=null istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:50.649 INFO  [reactor-tcp-epoll-32] ICAP service options preview=null istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:50.659 INFO  [reactor-tcp-epoll-42] ICAP service options preview=null istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:50.669 INFO  [reactor-tcp-epoll-52] ICAP service options preview=null istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:50.676 INFO  [reactor-tcp-epoll-62] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:50.686 INFO  [reactor-tcp-epoll-72] ICAP service options preview=null istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:50.696 INFO  [reactor-tcp-epoll-82] ICAP service options preview=null istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:50.704 INFO  [reactor-tcp-epoll-92] ICAP service options preview=null istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:50.730 INFO  [reactor-tcp-epoll-102] ICAP service options preview=null istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:50.739 WARN  [reactor-tcp-epoll-112] Antivirus unreachable host=127.0.0.1 port=32923 error=service does not support RESPMOD: REQMOD [antivirus] 
+09:42:50.743 INFO  [reactor-tcp-epoll-117] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:50.752 INFO  [reactor-tcp-epoll-7] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:50.756 INFO  [main] Antivirus ready host=127.0.0.1 port=33845 service=avscan tls=false [antivirus] 
+09:42:50.758 ERROR [reactor-tcp-epoll-12] Antivirus answered clean without reading the file host=127.0.0.1 port=33845 — the ICAP server lets files through without scanning (engine missing, file type not scanned or size limit?); uploads are refused as unavailable [antivirus] 
+09:42:50.758 ERROR [reactor-tcp-epoll-12] Antivirus scan failed filename=f.pdf error=ICAP status 204 right after the preview, without 100 Continue: the ICAP server did not read the file (engine missing, file type not scanned or size limit?) [antivirus] 
+09:42:50.761 INFO  [reactor-tcp-epoll-15] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:50.763 INFO  [main] Antivirus ready host=127.0.0.1 port=33845 service=avscan tls=false [antivirus] 
+09:42:50.767 ERROR [reactor-tcp-epoll-20] Antivirus answered clean without reading the file host=127.0.0.1 port=33845 — the ICAP server lets files through without scanning (engine missing, file type not scanned or size limit?); uploads are refused as unavailable [antivirus] 
+09:42:50.767 ERROR [reactor-tcp-epoll-20] Antivirus scan failed filename=f.pdf error=ICAP status 204 right after the preview, without 100 Continue: the ICAP server did not read the file (engine missing, file type not scanned or size limit?) [antivirus] 
+09:42:51.056 WARN  [reactor-tcp-epoll-29] Antivirus unreachable host=localhost port=36803 error=(certificate_unknown) No subject alternative DNS name matching localhost found. [antivirus] 
+09:42:51.062 INFO  [reactor-tcp-epoll-34] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:53.076 WARN  [parallel-1] Antivirus probe timeout host=127.0.0.1 port=42619 timeout=PT2S [antivirus] 
+09:42:53.083 INFO  [reactor-tcp-epoll-57] ICAP service options preview=null istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:53.095 INFO  [reactor-tcp-epoll-67] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:53.098 INFO  [main] Antivirus ready host=127.0.0.1 port=34131 service=avscan tls=false [antivirus] 
+09:42:53.101 WARN  [reactor-tcp-epoll-72] Malware detected filename=f.pdf signatures=[Win.Test.Real] istag="t" [antivirus] 
+09:42:53.105 INFO  [reactor-tcp-epoll-75] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:53.108 INFO  [main] Antivirus ready host=127.0.0.1 port=34131 service=avscan tls=false [antivirus] 
+09:42:53.111 WARN  [reactor-tcp-epoll-80] Malware detected filename=f.pdf signatures=[Win.Test.Real] istag="t" [antivirus] 
+09:42:53.115 INFO  [reactor-tcp-epoll-85] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:53.118 INFO  [main] Antivirus ready host=127.0.0.1 port=43177 service=avscan tls=false [antivirus] 
+09:42:53.121 WARN  [reactor-tcp-epoll-90] Malware detected filename=f.pdf signatures=[Win.Test.Real] istag="t" [antivirus] 
+09:42:53.124 INFO  [reactor-tcp-epoll-93] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:53.127 INFO  [main] Antivirus ready host=127.0.0.1 port=43177 service=avscan tls=false [antivirus] 
+09:42:53.129 WARN  [reactor-tcp-epoll-98] Malware detected filename=f.pdf signatures=[Win.Test.Real] istag="t" [antivirus] 
+09:42:53.133 INFO  [reactor-tcp-epoll-103] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:53.135 INFO  [main] Antivirus ready host=127.0.0.1 port=40249 service=avscan tls=false [antivirus] 
+09:42:53.138 WARN  [reactor-tcp-epoll-108] Malware detected filename=f.pdf signatures=[Win.Test.Real] istag="t" [antivirus] 
+09:42:53.140 INFO  [reactor-tcp-epoll-111] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:53.142 INFO  [main] Antivirus ready host=127.0.0.1 port=40249 service=avscan tls=false [antivirus] 
+09:42:53.146 WARN  [reactor-tcp-epoll-116] Malware detected filename=f.pdf signatures=[Win.Test.Real] istag="t" [antivirus] 
+09:42:53.149 INFO  [reactor-tcp-epoll-1] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:53.151 INFO  [main] Antivirus ready host=127.0.0.1 port=41039 service=avscan tls=false [antivirus] 
+09:42:53.153 WARN  [reactor-tcp-epoll-6] Malware detected filename=f.pdf signatures=[Win.Test.Real] istag="t" [antivirus] 
+09:42:53.156 INFO  [reactor-tcp-epoll-9] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:53.159 INFO  [main] Antivirus ready host=127.0.0.1 port=41039 service=avscan tls=false [antivirus] 
+09:42:53.162 WARN  [reactor-tcp-epoll-14] Malware detected filename=f.pdf signatures=[Win.Test.Real] istag="t" [antivirus] 
+09:42:53.166 INFO  [reactor-tcp-epoll-19] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:53.168 INFO  [main] Antivirus ready host=127.0.0.1 port=38743 service=avscan tls=false [antivirus] 
+09:42:53.171 WARN  [reactor-tcp-epoll-24] Malware detected filename=f.pdf signatures=[Win.Test.Real] istag="t" [antivirus] 
+09:42:53.174 INFO  [reactor-tcp-epoll-27] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:53.175 INFO  [main] Antivirus ready host=127.0.0.1 port=38743 service=avscan tls=false [antivirus] 
+09:42:53.178 WARN  [reactor-tcp-epoll-32] Malware detected filename=f.pdf signatures=[Win.Test.Real] istag="t" [antivirus] 
+09:42:53.182 INFO  [reactor-tcp-epoll-37] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:53.185 INFO  [main] Antivirus ready host=127.0.0.1 port=33171 service=avscan tls=false [antivirus] 
+09:42:53.187 WARN  [reactor-tcp-epoll-42] Malware detected filename=f.pdf signatures=[Win.Test.Real] istag="t" [antivirus] 
+09:42:53.190 INFO  [reactor-tcp-epoll-45] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:53.193 INFO  [main] Antivirus ready host=127.0.0.1 port=33171 service=avscan tls=false [antivirus] 
+09:42:53.195 WARN  [reactor-tcp-epoll-50] Malware detected filename=f.pdf signatures=[Win.Test.Real] istag="t" [antivirus] 
+09:42:53.199 INFO  [reactor-tcp-epoll-55] ICAP service options preview=10 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:53.208 INFO  [reactor-tcp-epoll-65] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:53.212 ERROR [reactor-tcp-epoll-70] Antivirus answered clean without reading the file host=127.0.0.1 port=45125 — the ICAP server lets files through without scanning (engine missing, file type not scanned or size limit?); uploads are refused as unavailable [antivirus] 
+09:42:53.216 INFO  [reactor-tcp-epoll-75] ICAP service options preview=null istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:53.241 INFO  [reactor-tcp-epoll-87] ICAP service options preview=null istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:53.245 WARN  [reactor-tcp-epoll-94] Antivirus unreachable host=127.0.0.1 port=33867 error=finishConnect(..) failed with error(-111): Connection refused: /127.0.0.1:33867 [antivirus] 
+09:42:53.248 INFO  [reactor-tcp-epoll-98] ICAP service options preview=null istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:53.249 INFO  [main] Antivirus ready host=127.0.0.1 port=33691 service=avscan tls=false [antivirus] 
+09:42:53.550 ERROR [parallel-51] Antivirus scan failed filename=f.pdf error=Did not observe any item or terminal signal within 300ms in 'source(MonoDefer)' (and no fallback has been configured) [antivirus] 
+09:42:53.555 ERROR [reactor-tcp-epoll-108] ICAP server Max-Size=1048576 is below app.limits.multipart-ceiling=52428800: the end of large files may not be scanned [antivirus] 
+09:42:53.555 WARN  [reactor-tcp-epoll-108] ICAP server Max-Connections=2 is below app.admission.upload.max-concurrent=8 [antivirus] 
+09:42:53.555 WARN  [reactor-tcp-epoll-108] ICAP server Options-TTL=10s is shorter than app.antivirus.probe-interval=PT30S [antivirus] 
+09:42:53.555 INFO  [reactor-tcp-epoll-108] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=10 max-connections=2 [antivirus] 
+09:42:53.566 INFO  [reactor-tcp-epoll-120] ICAP service options preview=null istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:53.576 INFO  [reactor-tcp-epoll-10] ICAP service options preview=null istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:54.144 WARN  [reactor-tcp-epoll-25] Antivirus unreachable host=localhost port=42339 error=(certificate_unknown) PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target [antivirus] 
+[INFO] Tests run: 55, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.095 s -- in ch.ge.ael.geteleverse.service.icap.IcapScannerTest
+[INFO] Running ch.ge.ael.geteleverse.service.icap.IcapVerdictsTest
+[INFO] Tests run: 26, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.017 s -- in ch.ge.ael.geteleverse.service.icap.IcapVerdictsTest
+[INFO] Running ch.ge.ael.geteleverse.service.icap.IcapRecordedRequestTest
+09:42:54.168 INFO  [reactor-tcp-epoll-30] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:54.176 INFO  [reactor-tcp-epoll-40] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:54.183 INFO  [reactor-tcp-epoll-50] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:54.190 INFO  [reactor-tcp-epoll-60] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:54.199 INFO  [reactor-tcp-epoll-70] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:54.204 ERROR [reactor-tcp-epoll-75] Antivirus answered clean without reading the file host=127.0.0.1 port=46473 — the ICAP server lets files through without scanning (engine missing, file type not scanned or size limit?); uploads are refused as unavailable [antivirus] 
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.041 s -- in ch.ge.ael.geteleverse.service.icap.IcapRecordedRequestTest
+[INFO] Running ch.ge.ael.geteleverse.service.icap.IcapScannerLiveTest
+09:42:54.209 INFO  [reactor-tcp-epoll-78] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:54.282 INFO  [reactor-tcp-epoll-89] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:55.007 INFO  [reactor-tcp-epoll-94] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:55.020 INFO  [reactor-tcp-epoll-97] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:55.030 INFO  [reactor-tcp-epoll-102] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.020 s -- in ch.ge.ael.geteleverse.service.icap.IcapScannerLiveTest
+[INFO] Running ch.ge.ael.geteleverse.service.icap.IcapResponseParserTest
+[INFO] Tests run: 55, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.050 s -- in ch.ge.ael.geteleverse.service.icap.IcapResponseParserTest
+[INFO] Running ch.ge.ael.geteleverse.service.icap.IcapRequestEncoderTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in ch.ge.ael.geteleverse.service.icap.IcapRequestEncoderTest
+[INFO] Running ch.ge.ael.geteleverse.service.icap.IcapNoEngineLiveTest
+09:42:55.282 INFO  [reactor-tcp-epoll-25] ICAP service options preview=1024 istag="CI0001-1B2M2Y8AsgTpgAmY7PhCfgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:55.285 ERROR [reactor-tcp-epoll-25] Antivirus canary found clean host=127.0.0.1 port=1345 — the ICAP server lets files through without scanning (engine missing?); uploads are refused as unavailable [antivirus] 
+09:42:55.291 ERROR [reactor-tcp-epoll-28] Antivirus canary found clean host=127.0.0.1 port=1345 — the ICAP server lets files through without scanning (engine missing?); uploads are refused as unavailable [antivirus] 
+09:42:55.291 ERROR [main] Antivirus scan failed filename=f.txt error=the ICAP server lets files through without scanning (EICAR canary found clean) [antivirus] 
+09:42:55.298 INFO  [reactor-tcp-epoll-31] ICAP service options preview=1024 istag="CI0001-HuiinIbXtgsQPs86CEh6KgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:55.313 ERROR [reactor-tcp-epoll-38] Antivirus answered clean without reading the file host=127.0.0.1 port=40207 — the ICAP server lets files through without scanning (engine missing, file type not scanned or size limit?); uploads are refused as unavailable [antivirus] 
+09:42:55.315 INFO  [reactor-tcp-epoll-40] ICAP service options preview=1024 istag="CI0001-1B2M2Y8AsgTpgAmY7PhCfgAA" options-ttl=3600 max-connections=null [antivirus] 
+09:42:55.317 ERROR [reactor-tcp-epoll-40] Antivirus canary found clean host=127.0.0.1 port=40207 — the ICAP server lets files through without scanning (engine missing?); uploads are refused as unavailable [antivirus] 
+[WARNING] Tests run: 3, Failures: 0, Errors: 0, Skipped: 1, Time elapsed: 0.040 s -- in ch.ge.ael.geteleverse.service.icap.IcapNoEngineLiveTest
+[INFO] Running ch.ge.ael.geteleverse.service.WhiteBalanceServiceTest
+09:42:55.321 INFO  [main] WhiteBalanceService ready [imageprocessing] 
+09:42:55.352 INFO  [main] WhiteBalanceService ready [imageprocessing] 
+09:42:55.353 INFO  [main] WhiteBalanceService ready [imageprocessing] 
+09:42:55.353 INFO  [main] WhiteBalanceService ready [imageprocessing] 
+09:42:55.354 INFO  [main] WhiteBalanceService ready [imageprocessing] 
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.035 s -- in ch.ge.ael.geteleverse.service.WhiteBalanceServiceTest
+[INFO] Running ch.ge.ael.geteleverse.service.PdfServiceTest
+[INFO] Tests run: 34, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.898 s -- in ch.ge.ael.geteleverse.service.PdfServiceTest
+[INFO] Running ch.ge.ael.geteleverse.service.OriginatorResolverTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.011 s -- in ch.ge.ael.geteleverse.service.OriginatorResolverTest
+[INFO] Running ch.ge.ael.geteleverse.service.SessionServiceTest
+09:42:56.713 INFO  [main] Session cleanup token=48173221-57fa-4a3a-a2b6-fc62a680ba8f orphanPages=2 [c.g.a.g.s.SessionService] 
+09:42:56.733 INFO  [main] Session evicted by Hazelcast token=tok [c.g.a.g.s.SessionService] 
+09:42:56.735 INFO  [main] Session cleanup token=tok orphanPages=1 [c.g.a.g.s.SessionService] 
+09:42:56.746 INFO  [main] Session cleanup token=tok orphanPages=20 [c.g.a.g.s.SessionService] 
+09:42:56.748 INFO  [main] Originator busy originator=10.0.0.1 existingToken=other-token expiresAt=2026-12-10T08:52:56.748161927Z [c.g.a.g.s.SessionService] 
+09:42:56.873 INFO  [main] Session evicted by Hazelcast token=tok [c.g.a.g.s.SessionService] 
+09:42:56.875 WARN  [main] Purge claim failed token=tok error=com.hazelcast.core.HazelcastException: cluster down — purging anyway [c.g.a.g.s.SessionService] 
+09:42:56.875 INFO  [main] Session cleanup token=tok orphanPages=1 [c.g.a.g.s.SessionService] 
+09:42:56.982 INFO  [main] Originator force-new : releasing prior session token=prior-token originator=10.0.0.1 [c.g.a.g.s.SessionService] 
+09:42:56.995 INFO  [main] Session cleanup token=tok orphanPages=1 [c.g.a.g.s.SessionService] 
+09:42:57.010 INFO  [main] Session evicted by Hazelcast token=tok [c.g.a.g.s.SessionService] 
+09:42:57.055 WARN  [main] SSE sink sweep read failed batch=1 error=com.hazelcast.core.HazelcastException: cluster down [c.g.a.g.s.SessionService] 
+09:42:57.057 INFO  [boundedElastic-3] Originator busy originator=10.0.0.1 existingToken=other-token expiresAt=2026-12-10T08:57:57.057149945Z [c.g.a.g.s.SessionService] 
+09:42:57.082 WARN  [main] SSE sink sweep failed token=d8cc933a-1605-4953-903a-b4770adecbf5 error=java.lang.IllegalStateException: Failed to deserialize UploadSession [c.g.a.g.s.SessionService] 
+[INFO] Tests run: 82, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.834 s -- in ch.ge.ael.geteleverse.service.SessionServiceTest
+[INFO] Running ch.ge.ael.geteleverse.service.ClamdScannerTest
+09:42:57.104 WARN  [ForkJoinPool.commonPool-worker-1] Antivirus unreachable host=clamd.test port=3310 error=Error while communicating with the server [antivirus] 
+09:42:57.105 INFO  [main] Antivirus client rebuilt — next probe will retry with a fresh DNS resolution [antivirus] 
+09:42:57.308 WARN  [parallel-94] Antivirus probe timeout host=clamd.test port=3310 timeout=PT0.2S [antivirus] 
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.211 s -- in ch.ge.ael.geteleverse.service.ClamdScannerTest
+[INFO] Running ch.ge.ael.geteleverse.service.ClamdProbeTest
+09:42:57.311 WARN  [ForkJoinPool.commonPool-worker-1] Antivirus unreachable host=clamd.test port=3310 error=Error while communicating with the server [antivirus] 
+09:42:57.513 WARN  [parallel-96] Antivirus probe timeout host=clamd.test port=3310 timeout=PT0.2S [antivirus] 
+09:42:57.719 WARN  [ForkJoinPool.commonPool-worker-1] Antivirus unreachable host=clamd.test port=3310 error=IllegalStateException [antivirus] 
+09:42:57.721 INFO  [main] Antivirus ready host=clamd.test port=3310 [antivirus] 
+09:42:57.722 WARN  [reprobe-test] Antivirus probe interrupted host=clamd.test port=3310 [antivirus] 
+09:42:57.722 INFO  [reprobe-test] Antivirus client rebuilt — next probe will retry with a fresh DNS resolution [antivirus] 
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.414 s -- in ch.ge.ael.geteleverse.service.ClamdProbeTest
+[INFO] Running ch.ge.ael.geteleverse.service.TmpFileHealthIndicatorTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.080 s -- in ch.ge.ael.geteleverse.service.TmpFileHealthIndicatorTest
+[INFO] Running ch.ge.ael.geteleverse.service.AntivirusServiceTest
+09:42:57.806 WARN  [ForkJoinPool.commonPool-worker-1] Antivirus unreachable host=localhost port=3310 error=Error while communicating with the server [antivirus] 
+09:42:57.807 INFO  [main] Antivirus disabled (app.antivirus.enabled=false) — uploads will proceed without AV scan [antivirus] 
+09:42:57.808 WARN  [ForkJoinPool.commonPool-worker-1] Antivirus unreachable host=localhost port=3310 error=Error while communicating with the server [antivirus] 
+09:42:57.810 INFO  [main] Antivirus ready host=localhost port=3310 [antivirus] 
+09:42:57.811 INFO  [main] Antivirus ready host=localhost port=3310 [antivirus] 
+09:42:58.012 ERROR [parallel-106] Antivirus scan failed filename=facture.pdf error=Did not observe any item or terminal signal within 200ms in 'flatMap' (and no fallback has been configured) [antivirus] 
+09:42:58.012 ERROR [boundedElastic-3] Operator called default onErrorDropped [r.c.p.Operators] 
+java.lang.InterruptedException
+	at java.base/java.util.concurrent.locks.AbstractQueuedSynchronizer.tryAcquireSharedNanos(AbstractQueuedSynchronizer.java:1167)
+	at java.base/java.util.concurrent.CountDownLatch.await(CountDownLatch.java:276)
+	at ch.ge.ael.geteleverse.service.AntivirusServiceTest.lambda$scan_timeout_letsUploadThrough_withFailModeOpen$9(AntivirusServiceTest.java:407)
+	at org.mockito.internal.stubbing.StubbedInvocationMatcher.answer(StubbedInvocationMatcher.java:42)
+	at org.mockito.internal.handler.MockHandlerImpl.handle(MockHandlerImpl.java:103)
+	at org.mockito.internal.handler.NullResultGuardian.handle(NullResultGuardian.java:29)
+	at org.mockito.internal.handler.InvocationNotifierHandler.handle(InvocationNotifierHandler.java:34)
+	at org.mockito.internal.creation.bytebuddy.access.MockMethodInterceptor.doIntercept(MockMethodInterceptor.java:84)
+	at org.mockito.internal.creation.bytebuddy.MockMethodAdvice.handle(MockMethodAdvice.java:143)
+	at xyz.capybara.clamav.ClamavClient.scan(ClamavClient.kt:106)
+	at ch.ge.ael.geteleverse.service.ClamdScanner.lambda$scan$2(ClamdScanner.java:64)
+	at reactor.core.publisher.MonoCallable.call(MonoCallable.java:69)
+	at reactor.core.publisher.FluxSubscribeOnCallable$CallableSubscribeOnSubscription.run(FluxSubscribeOnCallable.java:228)
+	at reactor.core.scheduler.SchedulerTask.call(SchedulerTask.java:72)
+	at reactor.core.scheduler.SchedulerTask.call(SchedulerTask.java:28)
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:317)
+	at java.base/java.util.concurrent.ScheduledThreadPoolExecutor$ScheduledFutureTask.run(ScheduledThreadPoolExecutor.java:304)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642)
+	at java.base/java.lang.Thread.run(Thread.java:1583)
+09:42:58.014 INFO  [main] Antivirus ready host=localhost port=3310 [antivirus] 
+09:42:58.015 ERROR [boundedElastic-3] Antivirus scan failed filename=facture.pdf error=Error while communicating with the server [antivirus] 
+09:42:58.016 INFO  [main] Antivirus ready host=localhost port=3310 [antivirus] 
+09:42:58.017 INFO  [main] Antivirus ready host=localhost port=3310 [antivirus] 
+09:42:58.017 WARN  [boundedElastic-3] Malware detected filename=facture.pdf signatures=[Eicar-Test-Signature] [antivirus] 
+09:42:58.018 INFO  [main] Antivirus ready host=localhost port=3310 [antivirus] 
+09:42:58.019 ERROR [boundedElastic-3] Antivirus scan failed filename=facture.pdf error=Error while communicating with the server [antivirus] 
+09:42:58.019 INFO  [main] Antivirus ready host=localhost port=3310 [antivirus] 
+09:42:58.020 WARN  [boundedElastic-3] Malware detected filename=facture.pdf signatures=[Eicar-Test-Signature] [antivirus] 
+09:42:58.023 INFO  [main] Antivirus ready host=localhost port=3310 [antivirus] 
+09:42:58.024 ERROR [boundedElastic-3] Antivirus scan failed filename=facture.pdf error=Error while communicating with the server [antivirus] 
+09:42:58.026 INFO  [main] Antivirus ready host=localhost port=3310 [antivirus] 
+09:42:58.026 WARN  [ForkJoinPool.commonPool-worker-1] Antivirus unreachable host=localhost port=3310 error=Error while communicating with the server [antivirus] 
+09:42:58.026 INFO  [main] Antivirus client rebuilt — next probe will retry with a fresh DNS resolution [antivirus] 
+09:42:58.228 WARN  [parallel-2] Antivirus probe timeout host=localhost port=3310 timeout=PT0.2S [antivirus] 
+09:42:58.231 INFO  [main] Antivirus ready host=localhost port=3310 [antivirus] 
+09:42:58.232 WARN  [ForkJoinPool.commonPool-worker-1] Antivirus unreachable host=localhost port=3310 error=Error while communicating with the server [antivirus] 
+09:42:58.232 INFO  [main] Antivirus client rebuilt — next probe will retry with a fresh DNS resolution [antivirus] 
+09:42:58.234 INFO  [main] Antivirus ready host=localhost port=3310 [antivirus] 
+09:42:58.235 WARN  [boundedElastic-3] Malware detected filename=facture.pdf signatures=[Eicar-Test-Signature] [antivirus] 
+09:42:58.235 INFO  [main] Antivirus disabled (app.antivirus.enabled=false) — uploads will proceed without AV scan [antivirus] 
+09:42:58.236 INFO  [main] Antivirus ready host=localhost port=3310 [antivirus] 
+09:42:58.237 ERROR [boundedElastic-3] Antivirus scan failed filename=facture.pdf error=Error while communicating with the server [antivirus] 
+09:42:58.237 INFO  [main] Antivirus ready host=localhost port=3310 [antivirus] 
+09:42:58.237 ERROR [boundedElastic-3] Antivirus scan failed filename=facture.pdf error=Error while communicating with the server [antivirus] 
+09:42:58.239 INFO  [main] Antivirus ready host=localhost port=3310 [antivirus] 
+09:42:58.240 WARN  [ForkJoinPool.commonPool-worker-1] Antivirus unreachable host=localhost port=3310 error=Error while communicating with the server [antivirus] 
+09:42:58.240 WARN  [boundedElastic-3] Malware detected filename=facture.pdf signatures=[Eicar-Test-Signature] [antivirus] 
+09:42:58.241 WARN  [ForkJoinPool.commonPool-worker-1] Antivirus unreachable host=localhost port=3310 error=Error while communicating with the server [antivirus] 
+09:42:58.241 WARN  [ForkJoinPool.commonPool-worker-1] Antivirus unreachable host=localhost port=3310 error=Error while communicating with the server [antivirus] 
+09:42:58.241 INFO  [main] Antivirus client rebuilt — next probe will retry with a fresh DNS resolution [antivirus] 
+09:42:58.242 INFO  [main] Antivirus disabled (app.antivirus.enabled=false) — uploads will proceed without AV scan [antivirus] 
+09:42:58.243 INFO  [main] Antivirus ready host=localhost port=3310 [antivirus] 
+09:42:58.243 INFO  [main] Antivirus ready host=icap.test port=1344 service=avscan tls=false [antivirus] 
+09:42:58.244 WARN  [main] Malware detected filename=facture.pdf signatures=[Sig.A] istag="CI0001-abc" [antivirus] 
+09:42:58.244 INFO  [main] Antivirus disabled (app.antivirus.enabled=false) — uploads will proceed without AV scan [antivirus] 
+09:42:58.245 INFO  [main] Antivirus ready host=localhost port=3310 [antivirus] 
+09:42:58.245 ERROR [boundedElastic-3] Antivirus scan failed filename=facture.pdf error=Error while communicating with the server [antivirus] 
+09:42:58.246 INFO  [main] Antivirus disabled (app.antivirus.enabled=false) — uploads will proceed without AV scan [antivirus] 
+09:42:58.447 WARN  [parallel-23] Antivirus probe timeout host=localhost port=3310 timeout=PT0.2S [antivirus] 
+09:42:58.451 INFO  [main] Antivirus ready host=localhost port=3310 [antivirus] 
+09:42:58.652 ERROR [parallel-25] Antivirus scan failed filename=facture.pdf error=Did not observe any item or terminal signal within 200ms in 'flatMap' (and no fallback has been configured) [antivirus] 
+09:42:58.652 ERROR [boundedElastic-3] Operator called default onErrorDropped [r.c.p.Operators] 
+java.lang.InterruptedException
+	at java.base/java.util.concurrent.locks.AbstractQueuedSynchronizer.tryAcquireSharedNanos(AbstractQueuedSynchronizer.java:1167)
+	at java.base/java.util.concurrent.CountDownLatch.await(CountDownLatch.java:276)
+	at ch.ge.ael.geteleverse.service.AntivirusServiceTest.lambda$scan_timeout_givesUnavailable_withFailModeClosed$7(AntivirusServiceTest.java:384)
+	at org.mockito.internal.stubbing.StubbedInvocationMatcher.answer(StubbedInvocationMatcher.java:42)
+	at org.mockito.internal.handler.MockHandlerImpl.handle(MockHandlerImpl.java:103)
+	at org.mockito.internal.handler.NullResultGuardian.handle(NullResultGuardian.java:29)
+	at org.mockito.internal.handler.InvocationNotifierHandler.handle(InvocationNotifierHandler.java:34)
+	at org.mockito.internal.creation.bytebuddy.access.MockMethodInterceptor.doIntercept(MockMethodInterceptor.java:84)
+	at org.mockito.internal.creation.bytebuddy.MockMethodAdvice.handle(MockMethodAdvice.java:143)
+	at xyz.capybara.clamav.ClamavClient.scan(ClamavClient.kt:106)
+	at ch.ge.ael.geteleverse.service.ClamdScanner.lambda$scan$2(ClamdScanner.java:64)
+	at reactor.core.publisher.MonoCallable.call(MonoCallable.java:69)
+	at reactor.core.publisher.FluxSubscribeOnCallable$CallableSubscribeOnSubscription.run(FluxSubscribeOnCallable.java:228)
+	at reactor.core.scheduler.SchedulerTask.call(SchedulerTask.java:72)
+	at reactor.core.scheduler.SchedulerTask.call(SchedulerTask.java:28)
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:317)
+	at java.base/java.util.concurrent.ScheduledThreadPoolExecutor$ScheduledFutureTask.run(ScheduledThreadPoolExecutor.java:304)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642)
+	at java.base/java.lang.Thread.run(Thread.java:1583)
+09:42:58.654 INFO  [main] Antivirus ready host=localhost port=3310 [antivirus] 
+09:42:58.654 WARN  [boundedElastic-3] Malware detected filename=facture.pdf signatures=[Sig.A, Sig.B, Sig.C] [antivirus] 
+09:42:58.656 INFO  [main] Antivirus ready host=localhost port=3310 [antivirus] 
+09:42:58.656 WARN  [boundedElastic-3] Malware detected filename=facture.pdf signatures=[Eicar-Test-Signature] [antivirus] 
+09:42:58.657 INFO  [main] Antivirus ready host=localhost port=3310 [antivirus] 
+[INFO] Tests run: 31, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.854 s -- in ch.ge.ael.geteleverse.service.AntivirusServiceTest
+[INFO] Running ch.ge.ael.geteleverse.service.IpSessionRateLimiterTest
+09:42:58.661 INFO  [main] IpSessionRateLimiter ready enabled=true capacity=2 refillPerMin=60 forceCost=1 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:58.662 INFO  [main] IpSessionRateLimiter ready enabled=true capacity=1 refillPerMin=60 forceCost=1 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:58.662 INFO  [main] IpSessionRateLimiter ready enabled=true capacity=5 refillPerMin=60 forceCost=1 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:58.662 INFO  [main] IpSessionRateLimiter ready enabled=false capacity=1 refillPerMin=1 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:58.663 INFO  [main] IpSessionRateLimiter ready enabled=true capacity=5 refillPerMin=1 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:58.663 INFO  [main] IpSessionRateLimiter ready enabled=true capacity=6 refillPerMin=1 forceCost=5 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:58.663 INFO  [main] IpSessionRateLimiter ready enabled=true capacity=1 refillPerMin=1 forceCost=1 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:58.663 INFO  [main] IpSessionRateLimiter ready enabled=true capacity=1 refillPerMin=60 forceCost=1 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:58.664 INFO  [main] IpSessionRateLimiter ready enabled=true capacity=3 refillPerMin=60 forceCost=1 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:58.664 INFO  [main] IpSessionRateLimiter ready enabled=true capacity=5 refillPerMin=1 forceCost=10 [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:58.664 ERROR [main] Rate limit misconfigured cost=10 > capacity=5 — admitting request [c.g.a.g.s.IpSessionRateLimiter] 
+09:42:58.664 ERROR [main] Rate limit misconfigured cost=10 > capacity=5 — admitting request [c.g.a.g.s.IpSessionRateLimiter] 
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.004 s -- in ch.ge.ael.geteleverse.service.IpSessionRateLimiterTest
+[INFO] Running ch.ge.ael.geteleverse.service.ThumbnailCacheServiceTest
+09:42:58.665 INFO  [main] Thumbnail cache ready map=televerse-thumbnails ttl=1800s [pdfprocessing] 
+09:42:58.666 WARN  [main] Thumbnail cache put failed key=tok/page-001-thumb.jpg error=cluster down [pdfprocessing] 
+09:42:58.667 INFO  [main] Thumbnail cache ready map=televerse-thumbnails ttl=1800s [pdfprocessing] 
+09:42:58.668 INFO  [main] Thumbnail cache ready map=televerse-thumbnails ttl=1800s [pdfprocessing] 
+09:42:58.669 INFO  [main] Thumbnail cache ready map=televerse-thumbnails ttl=1800s [pdfprocessing] 
+09:42:58.670 INFO  [main] Thumbnail cache ready map=televerse-thumbnails ttl=1800s [pdfprocessing] 
+09:42:58.670 WARN  [main] Thumbnail cache get failed key=tok/page-001-thumb.jpg error=cluster down [pdfprocessing] 
+09:42:58.671 INFO  [main] Thumbnail cache disabled — vignettes régénérées à la volée depuis S3 [pdfprocessing] 
+09:42:58.672 INFO  [main] Thumbnail cache ready map=televerse-thumbnails ttl=1800s [pdfprocessing] 
+09:42:58.672 INFO  [main] Thumbnail cache ready map=televerse-thumbnails ttl=1800s [pdfprocessing] 
+09:42:58.673 INFO  [main] Thumbnail cache ready map=televerse-thumbnails ttl=1800s [pdfprocessing] 
+09:42:58.674 INFO  [main] Thumbnail cache ready map=televerse-thumbnails ttl=1800s [pdfprocessing] 
+09:42:58.675 INFO  [main] Thumbnail cache ready map=televerse-thumbnails ttl=1800s [pdfprocessing] 
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.012 s -- in ch.ge.ael.geteleverse.service.ThumbnailCacheServiceTest
+[INFO] Running ch.ge.ael.geteleverse.service.PerspectiveCorrectionServiceTest
+09:42:58.677 INFO  [main] PerspectiveCorrectionService ready [imageprocessing] 
+09:42:58.692 INFO  [main] PerspectiveCorrectionService ready [imageprocessing] 
+09:42:58.692 INFO  [main] PerspectiveCorrectionService ready [imageprocessing] 
+09:42:58.694 INFO  [main] PerspectiveCorrectionService ready [imageprocessing] 
+09:42:58.726 INFO  [main] PerspectiveCorrectionService ready [imageprocessing] 
+09:42:58.728 INFO  [main] PerspectiveCorrectionService ready [imageprocessing] 
+09:42:58.733 INFO  [main] PerspectiveCorrectionService ready [imageprocessing] 
+09:42:58.736 INFO  [main] PerspectiveCorrectionService ready [imageprocessing] 
+09:42:58.745 INFO  [main] PerspectiveCorrectionService ready [imageprocessing] 
+09:42:58.745 INFO  [main] PerspectiveCorrectionService ready [imageprocessing] 
+09:42:58.752 INFO  [main] PerspectiveCorrectionService ready [imageprocessing] 
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.079 s -- in ch.ge.ael.geteleverse.service.PerspectiveCorrectionServiceTest
+[INFO] Running ch.ge.ael.geteleverse.service.GhostscriptServiceTest
+09:42:58.760 WARN  [main] Ghostscript unavailable binary=gswin64c error=Cannot run program "gswin64c": Exec failed, error: 2 (No such file or directory)  [pdfprocessing] 
+09:42:58.775 INFO  [main] Ghostscript ready binary=gs version=9.55.0 [pdfprocessing] 
+09:42:58.786 INFO  [main] Ghostscript ready binary=gs version=9.55.0 [pdfprocessing] 
+09:42:59.192 WARN  [main] Ghostscript unavailable binary=definitely-not-a-real-binary-xyz error=Cannot run program "definitely-not-a-real-binary-xyz": Exec failed, error: 2 (No such file or directory)  [pdfprocessing] 
+09:43:01.657 WARN  [main] Ghostscript unavailable binary=definitely-not-a-real-binary-xyz error=Cannot run program "definitely-not-a-real-binary-xyz": Exec failed, error: 2 (No such file or directory)  [pdfprocessing] 
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 8.136 s -- in ch.ge.ael.geteleverse.service.GhostscriptServiceTest
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 719, Failures: 0, Errors: 0, Skipped: 1
+[INFO] 
+[INFO] 
+[INFO] --- jacoco:0.8.15:report (report) @ ge-televerse-back ---
+[INFO] Loading execution data file /home/user/src/ge-televerse-back/target/jacoco.exec
+[INFO] Analyzed bundle 'ge-televerse-back' with 148 classes
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  40.494 s
+[INFO] Finished at: 2026-12-10T09:43:07+01:00
+[INFO] ------------------------------------------------------------------------

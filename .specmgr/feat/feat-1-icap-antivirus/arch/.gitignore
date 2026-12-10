@@ -1,0 +1,4 @@
+# Sorties générées par bin/build.sh, reconstruites à chaque build.
+/out/
+# Site statique : généré, et il embarque du JavaScript de tiers (JointJS sous MPL-2.0, jQuery, Bootstrap…).
+/static/
