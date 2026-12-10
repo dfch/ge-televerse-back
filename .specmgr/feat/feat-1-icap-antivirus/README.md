@@ -4,7 +4,7 @@ created: '2026-12-03T14:23:35.129+01:00'
 id: feat-1-icap-antivirus
 status: progress
 type: feat
-updated: '2026-12-10T11:17:00.000+01:00'
+updated: '2026-12-10T11:22:00.000+01:00'
 version: 1.0.0
 ---
 
@@ -278,7 +278,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 
 ### Current Status
 
-**As of 2026-12-10**: In progress. Phases 100 to 140, 160 and 170 and the documentation of Phase 150 done; ACC-001 to ACC-025 met. Phase 170 (updates of 2026-12-10 08:45 and 08:58) fixed the seven findings of the second review: R2-1 by refusing a clean answer that carries the `ISTag` of a c-icap without engine (decision of 2026-12-10 08:55) and by the canary healthcheck of the test stack, R2-2 to R2-7 as planned; each regression test failed before its fix. Review findings fixed (updates of 2026-12-04 21:03 and 21:16, and Phase 160 on 2026-12-05). Known limit, documented: a c-icap without engine is refused by its `ISTag`; a server that stops scanning in another way is seen only at the next canary probe, with one instance behind the address after at most `probe-interval` plus the probe duration (at most two times `app.antivirus.timeout`) and only for files that fit in the ICAP preview (1 024 bytes); with several instances that bound does not hold, and the canary healthcheck of the server is the protection. Open: Task 150.130, upstream part only (the fork PR is dfch/ge-televerse-back#14; the upstream PR only on the user's request). Since 2026-12-05: the work moved to a second workstation, where the build and the full suite with the stack pass again; an architecture description of the backend and of this feature, written against the architecture requirements of SpecMgr (TXT d08f245d), is in `arch/` with 14 proposed decisions (`docs/dec/`) and 24 svg documents (`docs/svg/`), not committed; a second critical review of the ICAP implementation found seven issues (R2-1 to R2-7). Full suite with the stack and `-Dicap.it.required=true`: 722 tests, 0 failures, 0 skipped. Planned and refined twice on 2026-12-04 (test strategy, then findings checked against the c-icap, c-icap-modules and ClamAV source and a real ClamAV scan); canary probe decided (REQ-017). Announced upstream in republique-et-canton-de-geneve/ge-televerse-back#1; fork tracking in dfch/ge-televerse-back#3.
+**As of 2026-12-10**: In progress. Phases 100 to 140, 160 and 170 and the documentation of Phase 150 done; ACC-001 to ACC-025 met. Phase 170 (updates of 2026-12-10 08:45 and 08:58) fixed the seven findings of the second review: R2-1 by refusing a clean answer that carries the `ISTag` of a c-icap without engine (decision of 2026-12-10 08:55) and by the canary healthcheck of the test stack, R2-2 to R2-7 as planned; each regression test failed before its fix. Review findings fixed (updates of 2026-12-04 21:03 and 21:16, and Phase 160 on 2026-12-05). Known limit, documented: a c-icap without engine is refused by its `ISTag`; a server that stops scanning in another way is seen only at the next canary probe, with one instance behind the address after at most `probe-interval` plus the probe duration (at most two times `app.antivirus.timeout`) and only for files that fit in the ICAP preview (1 024 bytes); with several instances that bound does not hold, and the canary healthcheck of the server is the protection. Open: Task 150.130, upstream part only (the fork PR is dfch/ge-televerse-back#14; the upstream PR only on the user's request). Since 2026-12-05: the work moved to a second workstation, where the build and the full suite with the stack pass again; an architecture description of the backend and of this feature, written against the architecture requirements of SpecMgr (TXT d08f245d), is in `arch/` with 14 proposed decisions (`docs/dec/`) and 24 svg documents (`docs/svg/`), not committed; a second critical review of the ICAP implementation found seven issues (R2-1 to R2-7). Full suite with the stack and `-Dicap.it.required=true`: 722 tests, 0 failures, 0 skipped. Planned and refined twice on 2026-12-04 (test strategy, then findings checked against the c-icap, c-icap-modules and ClamAV source and a real ClamAV scan); canary probe decided (REQ-017). Announced upstream in republique-et-canton-de-geneve/ge-televerse-back#1; fork tracking in dfch/ge-televerse-back#3, closed after #14 was merged.
 
 ### Blockers
 
@@ -287,6 +287,10 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 ### Updates
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-10 10:22:00.000Z - Fork issue #3 closed
+
+Fork PR dfch/ge-televerse-back#14 is merged into `fork/main` (merge commit 732a1d7). The fork tracking issue dfch/ge-televerse-back#3 is closed as done, with a comment that links #14, the upstream proposal republique-et-canton-de-geneve/ge-televerse-back#1 and Task 150.130, which tracks the upstream PR.
 
 #### 2026-12-10 10:17:00.000Z - Fork PR #14 into `fork/main`
 
