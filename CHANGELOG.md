@@ -17,6 +17,31 @@ d'intégration et n'est jamais commitée dans le POM.
 - Section « Contacts » et « Gouvernance » dans le README.
 - `Dockerfile` public, sur base OpenJDK 21 + Ghostscript, pour construire et
   exercer le service en conteneur hors de l'infrastructure de l'État.
+- **Moteur antivirus ICAP (RFC 3507)**, au choix du protocole natif de clamd :
+  `app.antivirus.engine: clamd | icap` (défaut `clamd`, rien ne change pour les
+  déploiements existants), réglages `app.antivirus.icap.*` et variables
+  `ANTIVIRUS_ENGINE`, `ANTIVIRUS_ICAP_HOST`, `ANTIVIRUS_ICAP_PORT`,
+  `ANTIVIRUS_ICAP_SERVICE`, `ANTIVIRUS_ICAP_TLS`. Client non bloquant, sans
+  dépendance ajoutée, TLS en option. Mêmes codes d'erreur, même API, mêmes
+  métriques. Le moteur ne rend un verdict propre que s'il a vérifié que le serveur
+  scanne :
+  - chaque probe scanne aussi la chaîne EICAR, construite à l'exécution : aucun
+    upload n'est scanné avant un premier canari infecté, et un canari propre rend
+    l'antivirus indisponible ;
+  - avec c-icap, un `204` rendu dès le preview d'un fichier plus grand que lui,
+    sans `100 Continue`, et une réponse propre qui porte l'`ISTag` d'un c-icap
+    sans moteur sont des pannes, pas des verdicts propres ;
+  - un en-tête d'infection (`X-Infection-Found`, `X-Violations-Found`,
+    `X-Virus-ID`) rend le fichier infecté dès les en-têtes ICAP lus, quoi qui
+    suive ;
+  - un scanner qui ne rend aucun verdict est une panne, arbitrée par le fail-mode.
+
+  Le serveur ICAP doit respecter un contrat de configuration (README, section
+  Antivirus). Une pile de test c-icap + ClamAV le décrit dans
+  `src/test/docker/icap/`, avec une sonde qui scanne le canari et exige une
+  infection, reprise comme sonde readiness et liveness d'un déploiement.
+- Erreur journalisée au démarrage quand `app.antivirus.max-stream-size` est sous
+  `app.limits.multipart-ceiling` (moteur clamd), sans bloquer le démarrage.
 
 ### Modifié
 
@@ -80,6 +105,9 @@ d'intégration et n'est jamais commitée dans le POM.
   sinks, sonde antivirus, moniteur `/tmp` et éviction du rate-limit partageaient un
   thread unique : un balayage ralenti par Hazelcast suspendait les heartbeats, et
   proxies comme watchdog du front coupaient alors tous les flux SSE du pod.
+- Documentation de l'antivirus : les deux moteurs, et la note « Tester avec EICAR »
+  corrigée (ClamAV détecte EICAR en début de fichier ou dans un membre extrait,
+  flux PDF compressé compris, mais pas ajouté après d'autres octets).
 
 ### Corrigé
 

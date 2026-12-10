@@ -11,7 +11,7 @@ GE-Televerse permet à un usager de scanner un document papier depuis son télé
 3. Le SPA affiche le **QR code** pointant l'`uploadUrl` renvoyée.
 4. L'usager scanne le QR code avec son téléphone, ce qui ouvre la page d'upload mobile.
 5. L'usager prend des photos ou sélectionne des fichiers — ceux-ci sont envoyés au backend.
-6. Le backend **scanne le fichier via ClamAV**, puis le **convertit en PDF** (redimensionnement, compression, recompression et découpe Ghostscript des PDF multi-pages), stocke chaque page dans **S3** et notifie le SPA en temps réel via **Server-Sent Events (SSE)**.
+6. Le backend **scanne le fichier par l'antivirus** (ClamAV, par le protocole natif de clamd ou derrière un serveur ICAP), puis le **convertit en PDF** (redimensionnement, compression, recompression et découpe Ghostscript des PDF multi-pages), stocke chaque page dans **S3** et notifie le SPA en temps réel via **Server-Sent Events (SSE)**.
 7. L'usager revient sur le SPA desktop pour réviser, réordonner, éditer (rotation, balance des blancs, correction de perspective) et finaliser la session.
 8. Le SPA transmet le `documentId` du PDF final au web component via **`window.postMessage()`**, qui émet un événement DOM vers l'application hôte.
 9. L'application hôte récupère le PDF via **`GET /api/documents/{documentId}`** en présentant un **JWT OIDC** (audience `AEL.TELEVERSE`). Cet appel est *one-shot* : le PDF est supprimé de S3 dès que la réponse a été envoyée avec succès.
@@ -62,7 +62,7 @@ flowchart TB
             s3[("S3<br/>PDF par page<br/>PDF composite final")]
         end
 
-        clamav[("ClamAV service<br/>scan INSTREAM<br/>(2 réplicas)")]
+        clamav[("Antivirus ClamAV<br/>clamd INSTREAM ou ICAP<br/>(2 réplicas)")]
     end
 
     %% Flux du parcours principal
@@ -122,31 +122,48 @@ Quatre structures distribuées, chacune pour un rôle distinct :
 
 > **Configuration des maps : côté cluster, pas côté application.** Un client Hazelcast ne peut pas déclarer de `map` (`getConfig()` lève `UnsupportedOperationException` en mode client). Le `backup-count` et l'éviction de `televerse-thumbnails` doivent donc être posés sur les **membres** du cluster — cf. le commentaire en tête de `hazelcast-client.yaml`, qui porte le bloc à recopier. Sans lui le cache fonctionne quand même (défauts Hazelcast : `backup-count: 1`, pas d'éviction), mais l'empreinte double et rien ne borne la croissance sous pic. Le TTL par entrée, lui, est posé à l'écriture par `ThumbnailCacheService` et ne dépend d'aucune configuration cluster.
 
-### Antivirus (ClamAV)
+### Antivirus
 
 Chaque upload est scanné avant tout traitement : `UploadController` appelle `AntivirusService.scan(...)` juste après la mise en tampon du fichier, **avant** la branche image/PDF — un seul scan par upload, quel que soit le type. Un fichier infecté est rejeté en `422 INFECTED_FILE` et n'atteint jamais S3.
 
-**Service partagé, pas sidecar.** ClamAV est déployé comme service à part (`clamav-svc`, 2 réplicas pour la HA) et non comme conteneur adjacent dans chaque pod applicatif. La base de signatures pèse plusieurs centaines de Mo résidents : la répliquer par pod coûtait ~30 Go de RAM sur le cluster. Le backend parle le protocole **INSTREAM** TCP natif de `clamd` (port 3310) — pas de partage de volume, pas d'écriture disque intermédiaire, le flux est poussé en mémoire.
+**Deux moteurs**, choisis par `app.antivirus.engine` : `clamd` (défaut) parle le protocole natif de ClamAV ; `icap` passe par un serveur ICAP (RFC 3507), par exemple c-icap devant ClamAV. `AntivirusService` garde la politique commune aux deux (fail-mode, timeout du scan, métriques, probe) ; le protocole est dans `ClamdScanner` ou `IcapScanner`. Une valeur inconnue de `engine` arrête le démarrage.
 
-**Fail-mode.** Un scan qui échoue pour raison *technique* (clamd injoignable, timeout, erreur protocole) est arbitré par `app.antivirus.fail-mode` :
+**Fail-mode.** Un scan qui échoue pour raison *technique* (moteur injoignable, timeout, erreur protocole) est arbitré par `app.antivirus.fail-mode` :
 
 | Mode | Comportement | Usage |
 |---|---|---|
 | `closed` (défaut prod) | `503 ANTIVIRUS_UNAVAILABLE` | Refuser plutôt que stocker un fichier non scanné |
-| `open` | WARN + upload accepté | Dégradation maîtrisée, décision d'exploitation |
+| `open` | Erreur journalisée + upload accepté | Dégradation maîtrisée, décision d'exploitation |
 
 **Une infection avérée reste bloquée dans les deux modes** — le fail-mode n'arbitre que l'indisponibilité, jamais un verdict positif.
 
-**Probe et re-résolution DNS.** Un PING au démarrage initialise l'état de disponibilité, puis un `@Scheduled` le rejoue toutes les `app.antivirus.probe-interval` et alimente la gauge `televerse.av.available` (0/1) — de quoi alerter sur un clamd tombé sans attendre le prochain upload. Deux pièges traités là :
-
-- La lib `clamav-client` n'expose **pas de connect-timeout**. Un firewall qui blackhole les SYN (pas de RST) figerait le thread jusqu'au timeout TCP système, ~75 s. Chaque PING est donc enveloppé dans un `CompletableFuture` borné par `app.antivirus.timeout`.
-- La lib **fige l'IP résolue** dans un `InetSocketAddress` à la construction et ne réinterroge jamais le DNS. Un pod clamd qui revient sur une nouvelle endpoint laisserait le client coincé sur l'ancienne. Le `ClamavClient` est donc **recréé à chaque probe en échec**, ce qui force une nouvelle résolution.
-
-`app.antivirus.max-stream-size` (60 Mo) doit rester **≥ `app.limits.multipart-ceiling`** (50 Mo) et être aligné avec `StreamMaxLength` côté `clamd.conf` : en dessous, clamd tronque le flux en silence et rend un faux négatif. Le client ne pousse pas cette valeur au démon — c'est un contrat de configuration à tenir des deux côtés.
+**Probe.** Un probe au démarrage initialise l'état de disponibilité, puis un `@Scheduled` le rejoue toutes les `app.antivirus.probe-interval` et alimente la gauge `televerse.av.available` (0/1) — de quoi alerter sur un moteur tombé sans attendre le prochain upload. Le probe est borné par `app.antivirus.timeout` ; avec le moteur `icap`, chaque étape l'est (l'`OPTIONS`, puis le canari), soit au plus deux fois cette valeur.
 
 En dev, `app.antivirus.enabled: false` rend `scan(...)` no-op.
 
-> **Tester avec EICAR.** La signature EICAR est un **hash HDB**, pas un pattern NDB : elle ne matche que si le fichier soumis est *exactement* la chaîne canonique de 68 octets. La coller dans le trailer d'un JPEG ou dans un flux PDF compressé ne déclenche rien — ce n'est pas une défaillance du scan. Passer par le fichier canonique, ou par un PDF à flux non compressé.
+#### Moteur `clamd`
+
+**Service partagé, pas sidecar.** ClamAV est déployé comme service à part (`clamav-svc`, 2 réplicas pour la HA) et non comme conteneur adjacent dans chaque pod applicatif. La base de signatures pèse plusieurs centaines de Mo résidents : la répliquer par pod coûtait ~30 Go de RAM sur le cluster. Le backend parle le protocole **INSTREAM** TCP natif de `clamd` (port 3310) — pas de partage de volume, pas d'écriture disque intermédiaire, le flux est poussé en mémoire.
+
+Le probe est un PING. Deux pièges traités là :
+
+- La lib `clamav-client` n'expose **pas de connect-timeout**. Un firewall qui blackhole les SYN (pas de RST) figerait le thread jusqu'au timeout TCP système, ~75 s. Chaque PING est donc enveloppé dans un `CompletableFuture` borné par `app.antivirus.timeout`.
+- La lib **fige l'IP résolue** dans un `InetSocketAddress` à la construction et ne réinterroge jamais le DNS. Un pod clamd qui revient sur une nouvelle endpoint laisserait le client coincé sur l'ancienne. Le `ClamavClient` est donc **recréé à chaque re-probe en échec**, ce qui force une nouvelle résolution.
+
+`app.antivirus.max-stream-size` (60 Mo) doit rester **≥ `app.limits.multipart-ceiling`** (50 Mo) et être aligné avec `StreamMaxLength` côté `clamd.conf` : en dessous, clamd tronque le flux en silence et rend un faux négatif. Le client ne pousse pas cette valeur au démon — c'est un contrat de configuration à tenir des deux côtés. Au démarrage, une valeur en dessous du plafond est journalisée en erreur, sans bloquer le démarrage.
+
+#### Moteur `icap`
+
+Le client ICAP est non bloquant (Reactor Netty), sans dépendance ajoutée. Chaque upload part dans un `RESPMOD` avec `Allow: 204` ; le message HTTP encapsulé est synthétique et ne contient pas le nom du fichier. Le client ouvre une connexion neuve par requête : le nom d'hôte est résolu à nouveau une fois le TTL DNS écoulé. TLS est disponible (`app.antivirus.icap.tls`), avec vérification du certificat par le bundle SSL et du nom d'hôte.
+
+- **Verdict** : `200` ou `204` avec un en-tête d'infection (`X-Infection-Found`, `X-Violations-Found`, `X-Virus-ID`) → infecté, dès les en-têtes ICAP lus, quoi que contienne la suite de la réponse ; `204` sans cet en-tête → propre ; `200` dont le statut HTTP encapsulé n'est pas `200` (page de blocage `403`) → infecté ; un `200` dont le corps est tronqué, tout autre statut, un timeout ou une erreur protocole → panne technique, arbitrée par le fail-mode. Le verdict ne compare jamais les corps.
+- **Probe** : `OPTIONS`, dont le client retient `Preview`, `ISTag`, `Options-TTL` et `Max-Connections` pour les scans suivants. Une valeur `Max-Size` sous le plafond d'upload est journalisée en erreur, un `Max-Connections` sous `app.admission.upload.max-concurrent` ou un `Options-TTL` sous `probe-interval` en avertissement.
+- **Sonde canari** : après l'`OPTIONS`, chaque probe scanne la chaîne EICAR et n'est réussi que si elle revient infectée. Un c-icap démarré alors que clamd était injoignable répond pourtant à `OPTIONS`, et rend `204` (propre) pour tout jusqu'à son redémarrage. Tant qu'aucun canari n'est revenu infecté depuis le démarrage du pod, et après un canari propre, les uploads sont refusés comme une panne technique jusqu'au prochain canari infecté ; un pod démarré alors que le serveur ICAP était injoignable ne scanne donc qu'à partir de son premier probe réussi, au plus `probe-interval` après le retour du serveur. **ISTag sans moteur** (profil c-icap) : c-icap calcule son `ISTag` une fois, à son démarrage, d'après les versions de ses moteurs ; sans moteur, c'est toujours `CI0001-1B2M2Y8AsgTpgAmY7PhCfgAA`. Une réponse propre qui porte cet `ISTag` est une panne technique et a le même effet qu'un canari propre : le pod refuse ensuite tous les uploads jusqu'au prochain canari infecté. Cela vaut aussi quand plusieurs instances c-icap sont derrière la même adresse, où le canari ne voit qu'une instance par probe. **Limite** : un serveur qui cesse de scanner d'une autre façon, que l'`ISTag` ne montre pas, rend tout propre jusqu'au probe suivant de chaque pod. Avec une seule instance derrière l'adresse, c'est au plus `probe-interval` (30 s par défaut) plus la durée du probe (au plus deux fois `app.antivirus.timeout`), et seulement pour les fichiers qui tiennent dans le preview annoncé par le serveur (1024 octets pour c-icap) : avec son moteur, c-icap demande toujours la suite d'un fichier plus grand par un `100 Continue` avant son verdict, donc un verdict propre rendu dès le preview est refusé comme une panne, avec le même effet qu'un canari propre. Avec plusieurs instances, cette borne ne tient pas : un canari infecté venu d'une autre instance rouvre les scans. Le contrat côté serveur (ordre de démarrage, sonde readiness et liveness qui scanne le canari) évite ces cas ; un `probe-interval` plus court réduit la fenêtre, au prix d'un scan canari plus fréquent. Le canari coûte un petit scan par pod et par `probe-interval`, que le serveur ICAP journalise comme une infection : ne pas alerter sur ces lignes-là.
+- **Log** : une infection est journalisée avec l'`ISTag` de la réponse (version des signatures). Les valeurs reçues du serveur sont nettoyées (caractères de contrôle retirés, 256 caractères au plus).
+
+**Contrat côté serveur.** Un fichier qu'ICAP ne scanne pas revient comme propre : trop gros, type non retenu, moteur absent. Le serveur doit donc respecter le contrat décrit dans [`src/test/docker/icap/README.md`](src/test/docker/icap/README.md) : c-icap démarré après clamd et redémarré si clamd était absent à son démarrage, avec une sonde readiness et liveness qui scanne le canari EICAR (un `OPTIONS` ne suffit pas), socket partagé avec clamd (le module `clamd_mod` passe le fichier à clamd par un descripteur, jamais en flux : c-icap tourne à côté de clamd, pas contre le service `clamav-svc`), chemin `avscan` sans limite de taille, `ScanFileTypes` qui couvre tous les formats, `PassOnError off`, et côté clamd `MaxFileSize` / `MaxScanSize` au moins égaux au plafond d'upload avec `AlertExceedsMax yes`. `StreamMaxLength` ne joue pas sur ce chemin.
+
+> **Tester avec EICAR.** ClamAV ne détecte la chaîne EICAR qu'en début de fichier (suivie au plus d'espaces) ou comme membre extrait (entrée d'archive, flux PDF, compressé ou non). Ajoutée après d'autres octets, en fin d'image par exemple, elle n'est pas détectée — ce n'est pas une défaillance du scan. Pour vérifier qu'un fichier est scanné jusqu'au bout et dans chaque format, la pile de test utilise une signature dédiée (`Televerse.Test.IcapMarker`, voir [`src/test/docker/icap/README.md`](src/test/docker/icap/README.md)).
 
 ## Stack technique
 
@@ -157,7 +174,7 @@ En dev, `app.antivirus.enabled: false` rend `scan(...)` no-op.
 | Stockage | S3 (interne, compatible MinIO) via AWS SDK async |
 | Cache / distribution | Hazelcast 5.4 (client en production, embedded en dev) — sessions, verrou originator, cache de vignettes, topic SSE |
 | Conversion PDF | Apache PDFBox 3.x, Ghostscript (sous-processus) pour la recompression et la découpe |
-| Antivirus | ClamAV — service partagé `clamav-svc`, protocole INSTREAM TCP natif (port 3310) |
+| Antivirus | ClamAV — service partagé `clamav-svc`, protocole INSTREAM TCP natif (port 3310), ou serveur ICAP (RFC 3507, par exemple c-icap + ClamAV) |
 | Traitement d'image | OpenCV 4.10 via bytedeco/javacpp-presets (balance des blancs, correction de perspective) |
 | Détection de document | ONNX Runtime 1.20 + modèle DocAligner (DocsaidLab, Apache 2.0) — heatmap 4 coins |
 | Monitoring | Actuator, Micrometer, Prometheus |
@@ -279,7 +296,7 @@ file: (binaire)
 
 Formats acceptés : JPEG, PNG, PDF. Plafond : 50 Mo par fichier (`app.limits.multipart-ceiling`). Un PDF multi-pages est automatiquement découpé : chaque page devient une entrée indépendante avec sa propre vignette, éditable et réordonnable individuellement.
 
-Le fichier est **scanné par ClamAV avant tout traitement** (cf. [Antivirus](#antivirus-clamav)) : ni un fichier infecté, ni un fichier non scanné en `fail-mode: closed` n'atteint S3.
+Le fichier est **scanné par l'antivirus avant tout traitement** (cf. [Antivirus](#antivirus)) : ni un fichier infecté, ni un fichier non scanné en `fail-mode: closed` n'atteint S3.
 
 En cas de rejet, `errorCode` discrimine la cause :
 
@@ -289,12 +306,12 @@ En cas de rejet, `errorCode` discrimine la cause :
 | `413`     | `FILE_TOO_LARGE`       | Fichier au-delà de 50 Mo, refusé par le codec avant tout traitement |
 | `413`     | `SESSION_SIZE_EXCEEDED`| Le quota cumulé de la session serait dépassé (rollback S3 effectué) |
 | `409`     | `SESSION_FINALIZING`   | Session en cours de finalisation (ou `SESSION_FINALIZED` : finalisée) — plus aucune page acceptée |
-| `422`     | `INFECTED_FILE`        | ClamAV a détecté une signature — le fichier est écarté              |
+| `422`     | `INFECTED_FILE`        | L'antivirus a détecté une signature — le fichier est écarté         |
 | `422`     | `CORRUPT_FILE`         | Fichier illisible ou endommagé (décodage impossible)                |
 | `429`     | `PAGE_LIMIT_REACHED`   | `maxPages` atteint                                                 |
 | `429`     | `PDF_TOO_MANY_PAGES`   | PDF multi-pages plus volumineux que les slots restants             |
 | `429`     | `UPLOAD_BUSY`          | Bulkhead d'admission upload saturé (`Retry-After`)                  |
-| `503`     | `ANTIVIRUS_UNAVAILABLE`| clamd injoignable et `fail-mode: closed` (`Retry-After`)            |
+| `503`     | `ANTIVIRUS_UNAVAILABLE`| Antivirus injoignable ou qui ne scanne pas, et `fail-mode: closed` (`Retry-After`) |
 | `503`     | `STORAGE_UNAVAILABLE`  | Défaillance transitoire S3 (pool saturé, 5xx, reset TLS)            |
 
 ### Traitement d'image post-upload
@@ -506,13 +523,18 @@ Les propriétés principales sont dans `application.yml` sous le préfixe `app` 
 | `app.originator.enabled` | Verrou « une session par IP d'origine » (IMap `televerse-originators`). `false` en dev et pour les tests de charge qui simulent plusieurs postes depuis une seule IP. | `true` |
 | `app.thumbnail-cache.enabled` | Cache des vignettes sur l'IMap `televerse-thumbnails`. Coupe-circuit d'exploitation : à `false`, tout le trafic vignette repart en régénération à la volée, sans redéploiement. | `true` |
 | `app.thumbnail-cache.ttl` | TTL d'une entrée de vignette. Doit rester nettement au-dessus de `app.session-ttl`, que l'activité repousse en continu — une vignette posée au premier upload doit survivre à une session prolongée par des éditions. | `PT30M` |
-| `app.antivirus.enabled` | Probe, re-probe et scan INSTREAM de chaque upload. `false` en dev (no-op). | `true` |
-| `app.antivirus.host` / `.port` | Service clamd (env `ANTIVIRUS_HOST` / `ANTIVIRUS_PORT`) | `clamav-svc` / `3310` |
-| `app.antivirus.fail-mode` | `closed` → 503 si clamd KO ; `open` → WARN et upload accepté. Une infection avérée reste bloquée dans les deux cas. | `closed` |
-| `app.antivirus.timeout` | Timeout du PING (probe et re-probe), borné hors de la lib qui n'expose pas de connect-timeout | `PT5S` |
-| `app.antivirus.scan-timeout` | Timeout d'un scan INSTREAM. Distinct du PING : couvre le push de `max-stream-size` puis le scan. Trop court → 503 sur des uploads légitimes. | `PT30S` |
-| `app.antivirus.max-stream-size` | Taille max du flux soumis à clamd. **≥ `app.limits.multipart-ceiling`**, et à aligner avec `StreamMaxLength` de `clamd.conf`. | `60MB` |
-| `app.antivirus.probe-interval` | Période du re-probe PING (alimente `televerse.av.available`) | `PT30S` |
+| `app.antivirus.enabled` | Probe, re-probe et scan de chaque upload. `false` en dev (no-op). | `true` |
+| `app.antivirus.engine` | Moteur : `clamd` ou `icap` (env `ANTIVIRUS_ENGINE`). Une valeur inconnue arrête le démarrage. | `clamd` |
+| `app.antivirus.fail-mode` | `closed` → 503 si le moteur est en panne ; `open` → erreur journalisée et upload accepté. Une infection avérée reste bloquée dans les deux cas. | `closed` |
+| `app.antivirus.timeout` | Timeout du probe (PING clamd ; connexion, `OPTIONS` et canari ICAP) et de la connexion ICAP | `PT5S` |
+| `app.antivirus.scan-timeout` | Timeout d'un scan, pour les deux moteurs. Trop court → 503 sur des uploads légitimes. | `PT30S` |
+| `app.antivirus.host` / `.port` | Service clamd (env `ANTIVIRUS_HOST` / `ANTIVIRUS_PORT`). Moteur `clamd` seulement. | `clamav-svc` / `3310` |
+| `app.antivirus.max-stream-size` | Taille max du flux soumis à clamd. **≥ `app.limits.multipart-ceiling`**, et à aligner avec `StreamMaxLength` de `clamd.conf`. Moteur `clamd` seulement. | `60MB` |
+| `app.antivirus.icap.host` / `.port` | Serveur ICAP (env `ANTIVIRUS_ICAP_HOST` / `ANTIVIRUS_ICAP_PORT`). Hôte obligatoire avec `engine=icap` ; une adresse IPv6 s'écrit entre crochets (`[::1]`). | — / `1344` |
+| `app.antivirus.icap.service` | Chemin du service ICAP (env `ANTIVIRUS_ICAP_SERVICE`). Sur c-icap, alias de `virus_scan?allow204=on&sizelimit=off&mode=simple`. | `avscan` |
+| `app.antivirus.icap.tls` / `.ssl-bundle` | ICAP sur TLS (env `ANTIVIRUS_ICAP_TLS`), autorités de confiance du bundle SSL nommé | `false` / `trustStore` |
+| `app.antivirus.icap.profile` | Profil fournisseur qui lit les en-têtes d'infection | `c-icap-clamav` |
+| `app.antivirus.probe-interval` | Période du re-probe (alimente `televerse.av.available`) | `PT30S` |
 | `app.ghostscript.binary-name` | Binaire résolu via le `PATH` (`gswin64c` sur le profil dev) | `gs` |
 | `app.ghostscript.workers` | Processus `gs` concurrents max. Règle : `vCPU - 1`. | `12` |
 | `app.ghostscript.queue-size` | Profondeur de file du scheduler borné ; au-delà, repli sur le PDF original | `50` |
@@ -628,7 +650,7 @@ Le profil `dev` permet de tourner l'app sans aucun service externe :
 - **Hazelcast embarqué** (pas de cluster requis)
 - **S3 simulé sur disque** via `FakeS3AsyncClient` (`~/.ge-televerse/s3-dev/`)
 - **CORS permissif** (toutes origines)
-- **Antivirus désactivé** (`app.antivirus.enabled: false`) — pas de clamd à faire tourner en local ; `scan(...)` est un no-op
+- **Antivirus désactivé** (`app.antivirus.enabled: false`) — pas de moteur antivirus à faire tourner en local ; `scan(...)` est un no-op
 - **Verrou originator désactivé** — un seul poste = une seule IP, donc la deuxième création de session dans la même fenêtre TTL déclencherait un `409` dès que le `beforeunload` n'a pas eu le temps de partir
 - **Truststore factice** pour les bundles SSL non utilisés en local
 - **Logs DEBUG** sur le code applicatif
@@ -644,6 +666,17 @@ mvn test
 ```
 
 Les tests sont des tests unitaires purs (Mockito, pas de contexte Spring) sauf `PdfServiceTest` (conversions PDFBox), `WhiteBalanceServiceTest` et `PerspectiveCorrectionServiceTest` (OpenCV réel, skippés si natives absentes), et `DocumentControllerTest` qui boote un `@SpringBootTest` (profil dev, Hazelcast embarqué, FakeS3) pour exercer la chaîne Spring Security + audience validator de bout en bout — clé RSA générée à la volée pour signer des JWT de test sans WireMock ni JWKS HTTP.
+
+**Tests du moteur ICAP contre une vraie pile.** `src/test/docker/icap/` décrit une pile c-icap + ClamAV (et un c-icap volontairement sans moteur, profil `no-engine`). Les tests qui s'en servent (`IcapScannerLiveTest`, `IcapNoEngineLiveTest`, `AntivirusUploadIcapTest` par l'endpoint d'upload) sont sautés sans elle, ce que montre le rapport Surefire ; avec `-Dicap.it.required=true`, ils échouent au lieu d'être sautés. Le c-icap sans moteur est démarré sans `--wait` : sa sonde, qui scanne le canari EICAR, le voit malsain, ce qui est voulu (voir `src/test/docker/icap/README.md`) :
+
+```bash
+docker compose -f src/test/docker/icap/compose.yaml up -d --build --wait
+docker compose -f src/test/docker/icap/compose.yaml --profile no-engine up -d c-icap-no-engine
+ICAP_TEST_ENDPOINT=127.0.0.1:1344 ICAP_TEST_NO_ENGINE_ENDPOINT=127.0.0.1:1345 mvn test -Dicap.it.required=true
+docker compose -f src/test/docker/icap/compose.yaml --profile no-engine down -v
+```
+
+Sans la pile, les tests unitaires du client ICAP passent par un faux serveur en processus qui rejoue des échanges enregistrés sur c-icap (`src/test/resources/fixtures/icap/`).
 
 ### Générer la spécification OpenAPI
 
@@ -707,12 +740,14 @@ src/main/java/ch/ge/ael/geteleverse/
 ├── GeTeleverseApplication.java
 ├── config/
 │   ├── …AdmissionProperties.java       # Bulkheads upload / edit / merge / finalize
-│   ├── AntivirusProperties.java        # clamd : hôte, port, timeouts, fail-mode
+│   ├── AntivirusConfiguration.java     # Choix du scanner selon app.antivirus.engine
+│   ├── AntivirusProperties.java        # Moteur, timeouts, fail-mode ; hôte et port clamd
 │   ├── AppSecurityProperties.java       # Toggle + audience JWT (record)
 │   ├── AwsProperties.java              # Configuration S3 (record)
 │   ├── CorsConfig.java                 # CORS WebFlux (ouvert sur /documents/**, restreint ailleurs)
 │   ├── FakeS3AsyncClient.java          # S3 simulé sur disque (profil dev)
 │   ├── GhostscriptProperties.java      # Binaire, workers, seuils, preset de recompression
+│   ├── IcapProperties.java             # Moteur icap : hôte, port, service, TLS, profil
 │   ├── HazelcastConfiguration.java     # Client (prod) / Embedded (dev), service-dns depuis HAZELCAST_NAMESPACE
 │   ├── LimitsProperties.java           # Profils de taille (S/M/L/XL)
 │   ├── OpenApiConfiguration.java       # Métadonnées Springdoc
@@ -738,7 +773,10 @@ src/main/java/ch/ge/ael/geteleverse/
 │   ├── UploadEvent.java                 # Événement SSE (record)
 │   └── UploadSession.java              # Session avec pages, sizeProfile, TTL (record)
 └── service/
-    ├── AntivirusService.java            # Scan INSTREAM via clamd (probe + rebuild client sur échec)
+    ├── AntivirusService.java            # Politique du scan : fail-mode, timeout, métriques, probe
+    ├── ClamdScanner.java                # Moteur clamd : INSTREAM, PING borné, client recréé sur échec
+    ├── MalwareScanner.java              # Interface d'un moteur de scan (+ ScanVerdict, ProbeResult)
+    ├── icap/                            # Moteur icap : client RFC 3507, profil c-icap, sonde canari
     ├── DocAlignerDocumentDetector.java  # Détection des 4 coins via CNN (ONNX Runtime + DocAligner)
     ├── GhostscriptService.java          # Recompression et découpe PDF via gs
     ├── IpSessionRateLimiter.java        # Bucket de création de session par IP
@@ -769,7 +807,7 @@ Le backend est packagé en JAR avec une image Java 21. **L'image doit embarquer 
 Dépendances externes :
 
 - **Cluster Hazelcast** — namespace dédié, atteint en DNS discovery (cf. `HAZELCAST_NAMESPACE`). La configuration de la map `televerse-thumbnails` est à poser côté membres.
-- **`clamav-svc`** — service ClamAV partagé (2 réplicas), port 3310. En `fail-mode: closed`, son indisponibilité fait échouer les uploads en `503` : c'est délibéré, mais cela en fait une dépendance de disponibilité à surveiller (`televerse.av.available`).
+- **`clamav-svc`** — service ClamAV partagé (2 réplicas), port 3310 (moteur `clamd`). Avec le moteur `icap`, un serveur ICAP à la place, qui respecte le contrat de la section [Antivirus](#antivirus). En `fail-mode: closed`, l'indisponibilité de l'antivirus fait échouer les uploads en `503` : c'est délibéré, mais cela en fait une dépendance de disponibilité à surveiller (`televerse.av.available`).
 - **S3** — endpoint on-prem.
 
 Variables d'environnement requises :
@@ -778,7 +816,10 @@ Variables d'environnement requises :
 - `JWK_SET_URI` — URL du JWKS du fournisseur d'identité (consommé par `spring.security.oauth2.resourceserver.jwt.jwk-set-uri`)
 - `ISSUER_URI` — Issuer attendu dans le claim `iss` (mêmes conventions qu'`api-config` / `api-usager`)
 - `HAZELCAST_NAMESPACE` — namespace du cluster Hazelcast
+- `ANTIVIRUS_ENGINE` — moteur antivirus, `clamd` (défaut) ou `icap`
 - `ANTIVIRUS_HOST` / `ANTIVIRUS_PORT` — service clamd, si différent de `clamav-svc:3310`
+- `ANTIVIRUS_ICAP_HOST` / `ANTIVIRUS_ICAP_PORT` / `ANTIVIRUS_ICAP_SERVICE` — serveur ICAP, avec `ANTIVIRUS_ENGINE=icap`
+- `ANTIVIRUS_ICAP_TLS` — `true` pour parler ICAP sur TLS (défaut `false`)
 - `APP_CORS_ALLOWED_ORIGINS` — origines CORS (CSV). **Requis hors production** : le
   fichier versionné ne déclare que l'origine de production, et cette variable
   remplace la liste au lieu de la compléter (y remettre l'origine de production si
@@ -796,7 +837,7 @@ Métriques opérationnelles spécifiques exposées sur `/actuator/prometheus` (e
 
 - `aws_sdk_http_max_concurrency` / `available` / `leased` / `pending_acquires` — état du pool de connexions du client S3 Netty. Diagnostic d'épuisement de pool ou de fuite de connexion (cf. incident proxy egress post-migration Spring Boot 4).
 - `resilience4j_bulkhead_available_concurrent_calls` — places libres dans le bulkhead d'admission upload (auto-exposé).
-- `televerse_av_available` — disponibilité de clamd (0/1), rafraîchie par le re-probe. **À alerter si 0 pendant > 1 min** : en `fail-mode: closed`, tout upload échoue pendant ce temps.
+- `televerse_av_available` — disponibilité du moteur antivirus (0/1), rafraîchie par le re-probe ; avec ICAP, 0 aussi quand le canari EICAR revient propre. **À alerter si 0 pendant > 1 min** : en `fail-mode: closed`, tout upload échoue pendant ce temps.
 - `televerse_av_scan_duration` (tags `result=clean|infected|error`), `televerse_av_scan_bytes`, `televerse_av_infections_total` — activité du scan.
 - `televerse_gs_duration` (tags `status=success|failure|timeout|skipped`), `televerse_gs_input_bytes` / `output_bytes` — activité Ghostscript.
 - `televerse_gs_concurrent` / `televerse_gs_queue_depth` — occupation du scheduler borné ; une file qui reste haute signale des recompressions abandonnées.
