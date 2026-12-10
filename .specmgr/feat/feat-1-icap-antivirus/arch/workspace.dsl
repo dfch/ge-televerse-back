@@ -564,8 +564,8 @@ workspace "GE-Televerse backend" "Architecture overview of ge-televerse-back, wi
                     "origin" "Extracted"
                     "trust.boundary" "internet"
                 }
-                containerInstance webComponent
-                containerInstance spa
+                productionWebComponentInst = containerInstance webComponent
+                productionSpaInst = containerInstance spa
             }
             prodDataCentre = deploymentNode "State data centre" "On-premises data centre of the State of Geneva." "Data centre" {
                 properties {
@@ -597,7 +597,7 @@ workspace "GE-Televerse backend" "Architecture overview of ge-televerse-back, wi
                             "failure.domain.placement" "scheduler"
                         }
                         prodBackendInstance = containerInstance backend
-                        containerInstance gs
+                        productionGsInst = containerInstance gs
                     }
                     prodClamavPod = deploymentNode "clamav-svc pod" "Shared ClamAV service, not a sidecar, to save the memory of the signature database." "Pod" {
                         instances 2
@@ -605,38 +605,38 @@ workspace "GE-Televerse backend" "Architecture overview of ge-televerse-back, wi
                             "origin" "Inferred"
                             "failure.domain.placement" "scheduler"
                         }
-                        softwareSystemInstance clamdSvc
+                        productionClamdSvcInst = softwareSystemInstance clamdSvc
                     }
                     prodHazelcastNs = deploymentNode "Hazelcast namespace" "Dedicated namespace of the Hazelcast members. Map configuration is set on the members." "Kubernetes namespace" {
                         properties {
                             "origin" "Inferred"
                         }
-                        softwareSystemInstance hazelcast
+                        productionHazelcastInst = softwareSystemInstance hazelcast
                     }
                     prodMonitoring = deploymentNode "Monitoring" "Prometheus of the platform." "Kubernetes namespace" {
                         properties {
                             "origin" "Inferred"
                         }
-                        softwareSystemInstance prometheus
+                        productionPrometheusInst = softwareSystemInstance prometheus
                     }
                 }
                 prodStorage = deploymentNode "Object storage" "On-premises S3 endpoint." "S3-compatible appliance" {
                     properties {
                         "origin" "Inferred"
                     }
-                    softwareSystemInstance s3
+                    productionS3Inst = softwareSystemInstance s3
                 }
                 prodIdentity = deploymentNode "Identity platform" "OIDC provider of the State." "OIDC server" {
                     properties {
                         "origin" "Inferred"
                     }
-                    softwareSystemInstance idp
+                    productionIdpInst = softwareSystemInstance idp
                 }
                 prodHostServers = deploymentNode "Host application servers" "Servers of the business forms." "Application servers" {
                     properties {
                         "origin" "Inferred"
                     }
-                    softwareSystemInstance hostApp
+                    productionHostAppInst = softwareSystemInstance hostApp
                 }
             }
             prodBrowser -> prodFirewall "Sends all API calls to" "HTTPS"
@@ -657,8 +657,8 @@ workspace "GE-Televerse backend" "Architecture overview of ge-televerse-back, wi
                         "origin" "Proposed"
                         "failure.domain.placement" "scheduler"
                     }
-                    containerInstance backend
-                    containerInstance gs
+                    productionIcapBackendInst = containerInstance backend
+                    productionIcapGsInst = containerInstance gs
                 }
                 icapServerPod = deploymentNode "ICAP pod" "c-icap with its own clamd. They share the clamd socket on a volume; c-icap starts after clamd answers PING." "Pod" {
                     instances "2..N"
@@ -666,27 +666,27 @@ workspace "GE-Televerse backend" "Architecture overview of ge-televerse-back, wi
                         "origin" "Proposed"
                         "failure.domain.placement" "scheduler"
                     }
-                    softwareSystemInstance cicap
-                    softwareSystemInstance clamdSidecar
+                    productionIcapCicapInst = softwareSystemInstance cicap
+                    productionIcapClamdSidecarInst = softwareSystemInstance clamdSidecar
                 }
                 icapHazelcastNs = deploymentNode "Hazelcast namespace" "Dedicated namespace of the Hazelcast members." "Kubernetes namespace" {
                     properties {
                         "origin" "Proposed"
                     }
-                    softwareSystemInstance hazelcast
+                    productionIcapHazelcastInst = softwareSystemInstance hazelcast
                 }
                 icapMonitoring = deploymentNode "Monitoring" "Prometheus of the platform. Alert when televerse_av_available is 0 for more than 1 minute." "Kubernetes namespace" {
                     properties {
                         "origin" "Proposed"
                     }
-                    softwareSystemInstance prometheus
+                    productionIcapPrometheusInst = softwareSystemInstance prometheus
                 }
             }
             icapStorage = deploymentNode "Object storage" "On-premises S3 endpoint." "S3-compatible appliance" {
                 properties {
                     "origin" "Inferred"
                 }
-                softwareSystemInstance s3
+                productionIcapS3Inst = softwareSystemInstance s3
             }
         }
 
@@ -699,17 +699,17 @@ workspace "GE-Televerse backend" "Architecture overview of ge-televerse-back, wi
                     "provenance" "src/test/docker/icap/compose.yaml, AGENTS.md Tests"
                 }
                 testSurefire = deploymentNode "Maven Surefire JVM" "Runs IcapScannerLiveTest, IcapNoEngineLiveTest and AntivirusUploadIcapTest, with ICAP_TEST_ENDPOINT and ICAP_TEST_NO_ENGINE_ENDPOINT, and -Dicap.it.required=true." "Java 21, Maven 3.9" {
-                    containerInstance backend engineGroup,noEngineGroup
+                    icapTestBackendInst = containerInstance backend engineGroup,noEngineGroup
                 }
                 testCompose = deploymentNode "Compose project ge-televerse-icap-test" "Test-only containers. clamd uses the test signature Televerse.Test.IcapMarker." "Docker Compose" {
                     testCicapNode = deploymentNode "c-icap" "Published on 127.0.0.1:1344." "Docker container" {
-                        softwareSystemInstance cicap engineGroup
+                        icapTestCicapInst = softwareSystemInstance cicap engineGroup
                     }
                     testClamdNode = deploymentNode "clamd" "Socket /run/clamav/clamd.ctl on the shared volume clamd-socket." "Docker container, clamav/clamav pinned by digest" {
-                        softwareSystemInstance clamdSidecar engineGroup
+                        icapTestClamdSidecarInst = softwareSystemInstance clamdSidecar engineGroup
                     }
                     testNoEngineNode = deploymentNode "c-icap-no-engine" "Published on 127.0.0.1:1345. Empty socket volume: answers OPTIONS and 204 for everything. Profile no-engine." "Docker container" {
-                        softwareSystemInstance cicap noEngineGroup
+                        icapTestCicapInst2 = softwareSystemInstance cicap noEngineGroup
                     }
                 }
             }
@@ -723,7 +723,7 @@ workspace "GE-Televerse backend" "Architecture overview of ge-televerse-back, wi
                 }
                 devJvm = deploymentNode "JVM" "mvn spring-boot:run -Dspring-boot.run.profiles=dev. Hazelcast runs embedded in this process." "Java 21" {
                     devBackend = containerInstance backend
-                    containerInstance gs
+                    developmentGsInst = containerInstance gs
                 }
                 devDisk = infrastructureNode "Local S3 folder" "Folder ~/.ge-televerse/s3-dev written by FakeS3AsyncClient." "File system"
             }
