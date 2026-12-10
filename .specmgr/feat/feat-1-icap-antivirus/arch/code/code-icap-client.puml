@@ -1,0 +1,142 @@
+@startuml code-icap-client
+title C4 Level 4, Code: the ICAP client (FEAT feat-1)\nComponents IcapScanner and "ICAP codec and vendor profile" of the Backend API
+set separator none
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+
+package "ch.ge.ael.geteleverse.service.icap" {
+  class IcapScanner <<final>> {
+    -antivirus : AntivirusProperties
+    -icap : IcapProperties
+    -profile : IcapVendorProfile
+    -encoder : IcapRequestEncoder
+    {field} -client : TcpClient <<newConnection(), CONNECT_TIMEOUT_MILLIS>>
+    -limits : Limits
+    -options : AtomicReference<IcapOptions>
+    -canaryState : CanaryState <<volatile>>
+    +scan(bytes : byte[], filename : String) : Mono<ScanVerdict>
+    +probe() : Mono<ProbeResult>
+    +notScanning() : boolean
+    +verified() : boolean
+    +options() : IcapOptions
+    +describe() : String
+    +{static} sslContext(SslBundle) : SslContext
+    -respmod(byte[], String) : Mono<ScanVerdict>
+    -canary() : Mono<ProbeResult>
+    -checkOptions(previous : IcapOptions, fresh : IcapOptions) : void
+    -exchange(head : List<ByteBuf>, rest : List<ByteBuf>, awaitContinue : boolean) : Mono<Answer>
+  }
+  enum CanaryState {
+    UNVERIFIED
+    SCANNING
+    NOT_SCANNING
+  }
+  class Limits <<record>> {
+    +multipartCeiling : Long
+    +maxConcurrent : int
+    +probeInterval : Duration
+  }
+  class Answer <<record>> {
+    +response : IcapResponse
+    +continued : boolean
+  }
+  IcapScanner +-- CanaryState
+  IcapScanner +-- Limits
+  IcapScanner +-- Answer
+
+  class IcapRequestEncoder <<final>> {
+    -uri : String
+    -hostHeader : String
+    +options() : ByteBuf
+    +respmodHead(preview : Integer, contentLength : long) : ByteBuf
+    +{static} chunks(bytes : byte[], from : int, to : int) : List<ByteBuf>
+    +{static} lastChunk() : ByteBuf
+    +{static} lastChunkIeof() : ByteBuf
+  }
+  class IcapResponseParser <<final>> {
+    -state : State
+    +feed(buf : ByteBuf, out : Consumer<IcapResponse>) : void
+    +end(out : Consumer<IcapResponse>) : void
+  }
+  enum State {
+    HEAD
+    ENCAPSULATED_HEADERS
+    CHUNK_SIZE
+    CHUNK_DATA
+    CHUNK_CRLF
+    TRAILER
+  }
+  IcapResponseParser +-- State
+  class IcapResponse <<record>> {
+    +status : int
+    +headers : IcapHeaders
+    +httpStatus : Integer
+    +bodyComplete : boolean
+  }
+  class IcapHeaders <<final>> {
+    +first(name : String) : String
+    +all(name : String) : List<List<String>>
+    +contains(name : String) : boolean
+  }
+  class IcapOptions <<record>> {
+    +preview : Integer
+    +istag : String
+    +optionsTtl : Integer
+    +maxConnections : Integer
+    +maxSize : Long
+    +{static} of(IcapHeaders) : IcapOptions
+  }
+  class IcapVerdicts <<final, static>> {
+    +{static} of(IcapResponse, IcapVendorProfile) : ScanVerdict
+  }
+  interface IcapVendorProfile {
+    +infectionHeaders() : List<String>
+    +signatures(IcapHeaders) : List<String>
+    +readsWholeFileBeforeClean() : boolean
+  }
+  class CIcapClamavProfile <<final>> {
+    +readsWholeFileBeforeClean() : boolean = true
+  }
+  class EicarCanary <<final, static>> {
+    +{static} bytes() : byte[] <<decoded at run time>>
+  }
+  class IcapText <<final, static>> {
+    +{static} clean(value : String) : String <<no control chars, at most 256>>
+  }
+  class IcapProtocolException <<RuntimeException>>
+}
+
+package "ch.ge.ael.geteleverse.service" {
+  interface MalwareScanner
+  interface ScanVerdict <<sealed>>
+}
+
+MalwareScanner <|.. IcapScanner
+IcapVendorProfile <|.. CIcapClamavProfile
+IcapScanner --> IcapRequestEncoder : encodes OPTIONS and RESPMOD
+IcapScanner ..> IcapResponseParser : one per exchange
+IcapScanner --> IcapVendorProfile
+IcapScanner ..> IcapVerdicts : decides
+IcapScanner ..> EicarCanary : canary bytes
+IcapScanner ..> IcapProtocolException : 204 without 100 Continue
+IcapScanner o--> "0..1" IcapOptions : last OPTIONS
+IcapResponseParser ..> IcapResponse : emits
+IcapResponseParser ..> IcapProtocolException : over 16 KB of headers
+IcapResponse *--> IcapHeaders
+IcapOptions ..> IcapHeaders : of
+IcapVerdicts ..> IcapResponse
+IcapVerdicts ..> IcapVendorProfile : infection headers
+IcapVerdicts ..> ScanVerdict : Clean or Infected
+IcapVerdicts ..> IcapText : cleans signatures
+IcapScanner ..> IcapText : cleans ISTag and messages
+IcapProtocolException ..> IcapText : cleans the message
+
+note bottom of IcapVerdicts
+  204: clean. 200 with an infection header,
+  or encapsulated HTTP status not 200: infected.
+  200, status 200, complete body: clean.
+  Truncated body, other status: technical failure.
+  Bodies are never compared.
+end note
+@enduml
