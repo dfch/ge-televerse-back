@@ -17,6 +17,22 @@ d'intégration et n'est jamais commitée dans le POM.
 - Section « Contacts » et « Gouvernance » dans le README.
 - `Dockerfile` public, sur base OpenJDK 21 + Ghostscript, pour construire et
   exercer le service en conteneur hors de l'infrastructure de l'État.
+- **Moteur antivirus ICAP (RFC 3507)**, au choix du protocole natif de clamd :
+  `app.antivirus.engine: clamd | icap` (défaut `clamd`, rien ne change pour les
+  déploiements existants), réglages `app.antivirus.icap.*` et variables
+  `ANTIVIRUS_ENGINE`, `ANTIVIRUS_ICAP_HOST`, `ANTIVIRUS_ICAP_PORT`,
+  `ANTIVIRUS_ICAP_SERVICE`, `ANTIVIRUS_ICAP_TLS`. Client non bloquant, sans
+  dépendance ajoutée, TLS en option. Chaque probe scanne aussi la chaîne EICAR :
+  un serveur ICAP qui laisse passer sans scanner (c-icap démarré sans moteur) rend
+  l'antivirus indisponible au lieu de valider chaque upload, et aucun upload n'est
+  scanné avant un premier canari infecté. Avec c-icap, un `204` rendu dès le
+  preview d'un fichier plus grand que lui, sans `100 Continue`, est une panne et
+  non un verdict propre : c'est la réponse d'un c-icap sans moteur. Mêmes codes d'erreur, même API, mêmes métriques.
+  Le serveur ICAP doit respecter un contrat de configuration (README, section
+  Antivirus) ; une pile de test c-icap + ClamAV le décrit dans
+  `src/test/docker/icap/`.
+- Erreur journalisée au démarrage quand `app.antivirus.max-stream-size` est sous
+  `app.limits.multipart-ceiling` (moteur clamd), sans bloquer le démarrage.
 
 ### Modifié
 
@@ -80,9 +96,18 @@ d'intégration et n'est jamais commitée dans le POM.
   sinks, sonde antivirus, moniteur `/tmp` et éviction du rate-limit partageaient un
   thread unique : un balayage ralenti par Hazelcast suspendait les heartbeats, et
   proxies comme watchdog du front coupaient alors tous les flux SSE du pod.
+- Documentation de l'antivirus : les deux moteurs, et la note « Tester avec EICAR »
+  corrigée (ClamAV détecte EICAR en début de fichier ou dans un membre extrait,
+  flux PDF compressé compris, mais pas ajouté après d'autres octets).
 
 ### Corrigé
 
+- **Moteur antivirus : scan sans verdict, hôte ICAP IPv6.** Un scanner qui se
+  terminait sans verdict laissait passer l'upload comme propre, sans métrique ni
+  log ; c'est désormais une panne technique, arbitrée par le fail-mode. Une adresse
+  IPv6 sans crochets dans `app.antivirus.icap.host` passait la validation et
+  donnait une requête ICAP invalide : elle arrête désormais le démarrage, l'adresse
+  s'écrit entre crochets (`[::1]`).
 - **Éditions de page cohérentes sous concurrence, finalisation atomique.** Une
   édition réécrivait le PDF vivant et son `-prev` en place AVANT de prendre le verrou
   de session : un rejeu après `429 SESSION_BUSY` tournait la page une seconde fois,
@@ -197,6 +222,32 @@ d'intégration et n'est jamais commitée dans le POM.
 
 ### Sécurité
 
+- **Moteur ICAP : c-icap sans moteur refusé par son `ISTag`.** Avec plusieurs
+  instances c-icap derrière une même adresse, dont une démarrée sans moteur, un
+  canari infecté venu d'une autre instance rouvrait les scans : les fichiers qui
+  tiennent dans le preview et tombaient sur l'instance sans moteur étaient acceptés
+  sans être scannés, même avec `fail-mode: closed`. Avec le profil
+  `c-icap-clamav`, une réponse propre qui porte l'`ISTag` d'un c-icap sans moteur
+  (`CI0001-1B2M2Y8AsgTpgAmY7PhCfgAA`, toujours le même) est désormais une panne
+  technique, et le pod refuse ensuite les uploads jusqu'au prochain canari
+  infecté. La borne documentée de la fenêtre sans scan est corrigée : elle ne
+  vaut qu'avec une seule instance derrière l'adresse, et c'est `probe-interval`
+  plus la durée du probe ; les autres façons de ne pas scanner ne se voient pas
+  dans l'`ISTag`.
+- **Moteur ICAP : une infection annoncée reste une infection.** Une réponse `200`
+  ou `204` qui porte un en-tête d'infection du profil (`X-Infection-Found`,
+  `X-Violations-Found`, `X-Virus-ID`) est désormais infectée dès ses en-têtes ICAP
+  lus, quoi qui suive. Une suite mal formée (chunk plus long que déclaré, connexion
+  fermée au milieu des en-têtes encapsulés, statut HTTP encapsulé illisible,
+  octets en trop après la réponse) en faisait une panne technique : avec
+  `fail-mode: open`, le fichier infecté était accepté. Un `204` qui portait un tel
+  en-tête était vu propre.
+- **Contrat c-icap : sonde par le canari EICAR.** La sonde de c-icap de la pile de
+  test (`src/test/docker/icap/compose.yaml`) scanne le canari EICAR et exige une
+  infection, au lieu d'un `OPTIONS` auquel un c-icap sans moteur répond
+  normalement. Reprise comme sonde readiness et liveness d'un déploiement, elle
+  retire et redémarre un c-icap démarré sans moteur : c'est la règle de
+  redémarrage du contrat côté serveur.
 - **Rapport NexusIQ du 24.09.2026** (après le passage à Spring Boot 4.1.1) :
   - Jackson 3.2.3 et 2.22.3 : CVE-2026-89425 (jackson-core, lecture par
     `DataInput`), CVE-2026-89407 (ReDoS de `NumberInput`, 2.x), CVE-2026-91776 et

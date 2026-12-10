@@ -41,3 +41,6 @@ build/
 # POM aplati généré par flatten-maven-plugin (résolution de ${revision})
 /.flattened-pom.xml
 /docs/security/
+
+# Fichiers de travail locaux de feat-1-icap-antivirus, non versionnés.
+/.specmgr/feat/feat-1-icap-antivirus/local/

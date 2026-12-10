@@ -238,9 +238,9 @@ public class UploadController {
 
                     // Scan AV unique en amont de la branche image/PDF (les CVE de parseurs
                     // d'images sont rares mais le coût marginal est faible). Refus → 422
-                    // INFECTED_FILE ; clamd injoignable + fail-mode=closed → 503
+                    // INFECTED_FILE ; antivirus injoignable + fail-mode=closed → 503
                     // ANTIVIRUS_UNAVAILABLE. Le bulkhead reste en aval (cf. transformDeferred)
-                    // donc clamd ne voit jamais plus de scans concurrents que la capacité
+                    // donc le moteur antivirus ne voit jamais plus de scans concurrents que la capacité
                     // d'admission du pod (app.admission.upload.max-concurrent).
                     log.debug("Antivirus scan start token={} filename={}", token, filename);
                     return antivirusService.scan(uploadBytes, filePart.filename())

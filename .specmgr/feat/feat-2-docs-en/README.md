@@ -5,7 +5,7 @@ id: feat-2-docs-en
 status: review
 type: feat
 updated: '2026-12-04T10:03:04.113+01:00'
-version: 1.4.0
+version: 1.0.0
 ---
 
 # Feature: English versions of the documentation

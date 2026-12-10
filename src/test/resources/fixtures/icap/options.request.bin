@@ -1,0 +1,5 @@
+OPTIONS icap://127.0.0.1/avscan ICAP/1.0
+Host: 127.0.0.1
+User-Agent: C-ICAP-Client-Library/0.5.10
+Encapsulated: null-body=0
+
