@@ -42,8 +42,5 @@ build/
 /.flattened-pom.xml
 /docs/security/
 
-# Document de travail local, non versionné.
-/docs/txt/txt-fa0dd9e8-2b19-4b7a-b2ac-7f7c589ab3c5-*.md
-
 # Fichiers de travail locaux de feat-1-icap-antivirus, non versionnés.
 /.specmgr/feat/feat-1-icap-antivirus/local/
