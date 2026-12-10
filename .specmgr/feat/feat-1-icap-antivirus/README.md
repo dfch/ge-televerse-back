@@ -4,7 +4,7 @@ created: '2026-12-03T14:23:35.129+01:00'
 id: feat-1-icap-antivirus
 status: progress
 type: feat
-updated: '2026-12-10T10:13:00.000+01:00'
+updated: '2026-12-10T11:05:00.000+01:00'
 version: 1.0.0
 ---
 
@@ -287,6 +287,10 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 ### Updates
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-10 10:05:00.000Z - Reproducible build of the architecture site
+
+`arch/bin/build.sh` now gives the same files on every run when the model does not change: every deployment instance of `workspace.dsl` has a fixed identifier (Structurizr gave unnamed ones a random id on each export), and `arch/bin/adopt_svgs.py` re-imports an image as a specmgr svg document only when its drawing changed (the render time in the Structurizr footer is ignored), so the documents and their `updated` dates stay as they are. Checked with two builds in a row: no change. The site links each image to its specmgr svg document; the separate copies in `arch/static/` are gone.
 
 #### 2026-12-10 09:13:00.000Z - Architecture requirements TXT in the specmgr layout
 

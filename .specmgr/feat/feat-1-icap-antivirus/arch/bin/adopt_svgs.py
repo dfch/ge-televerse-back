@@ -7,7 +7,9 @@ For each view of the JSON export (out/site.json), for each dynamic view also its
 UML sequence diagram, and for each code-level class diagram, the script adds a
 root <title> and <desc> (viewpoint, related decisions as `DEC <uuid>`), and
 calls specmgr's adopt_svg: a new document the first time, the same id on every
-later run (svg-ids.json keeps the mapping). The rendered files are not changed.
+later run (svg-ids.json keeps the mapping). A drawing that did not change (ignoring
+the render time in the Structurizr footer) is not imported again, so its document
+and its `updated` date stay as they are. The rendered files are not changed.
 """
 import json
 import re
@@ -26,6 +28,22 @@ CODE = {
     "code-session-model": ("Code level: the session domain model",
                            ["3f1cd951-ecbd-4ccf-a2f4-ac55a55ca3dc"]),
 }
+# The specmgr block that adopt_svg writes after the root tag, and the render time that
+# the Structurizr renderer puts in each view's footer: neither is part of the drawing.
+BLOCK = re.compile(r'\n?<metadata id="specmgr">.*?</metadata>', re.S)
+RENDER_TIME = re.compile(r"[A-Z][a-z]+day, [A-Z][a-z]+ \d{1,2}, \d{4} at \d{1,2}:\d{2} [AP]M [A-Za-z ]+Time")
+
+
+def drawing(svg: str) -> str:
+    """The SVG without the specmgr block and without the render time, for comparison."""
+    return RENDER_TIME.sub("", BLOCK.sub("", svg, count=1))
+
+
+def stored_file(root: Path, doc_id: str):
+    found = sorted(root.glob(f"docs/svg/en/{doc_id[:2]}/{doc_id}-*.svg"))
+    return found[0] if found else None
+
+
 KINDS = ["systemContextViews", "containerViews", "componentViews", "dynamicViews",
          "deploymentViews", "customViews"]
 
@@ -71,10 +89,16 @@ def main(arch: Path) -> None:
         items.append((key, arch / "out" / "code" / f"{key}.svg", title,
                       describe(f"{title}, UML class diagram (C4 Level 4).", "VP05", decs)))
 
-    failed = 0
+    failed = unchanged = 0
+    root = Path.cwd()
     for key, src, title, desc in items:
         tmp = work / f"{key}.svg"
-        tmp.write_text(with_title_desc(src.read_text(encoding="utf-8"), title, desc), encoding="utf-8")
+        content = with_title_desc(src.read_text(encoding="utf-8"), title, desc)
+        tmp.write_text(content, encoding="utf-8")
+        stored = stored_file(root, ids[key]) if key in ids else None
+        if stored and drawing(stored.read_text(encoding="utf-8")) == drawing(content):
+            unchanged += 1
+            continue
         result = adopt_svg(str(tmp.resolve()), title=None, id=ids.get(key))
         data = result.model_dump() if hasattr(result, "model_dump") else result
         if data.get("valid") is False:
@@ -85,6 +109,7 @@ def main(arch: Path) -> None:
         ids[key] = doc_id
         print(f"ok   {key} -> {doc_id}")
     ids_file.write_text(json.dumps(dict(sorted(ids.items())), indent=2) + "\n")
+    print(f"unchanged {unchanged}, imported {len(items) - unchanged - failed}, failed {failed}")
     if failed:
         sys.exit(1)
 
