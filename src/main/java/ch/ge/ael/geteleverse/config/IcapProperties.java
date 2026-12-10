@@ -10,7 +10,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * moteurs. {@code app.antivirus.host}, {@code port} et {@code max-stream-size}
  * ne valent que pour clamd.</p>
  *
- * @param host      nom DNS du serveur ICAP. Obligatoire avec le moteur {@code icap}.
+ * @param host      nom DNS ou adresse IP du serveur ICAP, une adresse IPv6 entre crochets
+ *                  ({@code [::1]}). Obligatoire avec le moteur {@code icap}.
  * @param port      port ICAP, 1344 par défaut (RFC 3507).
  * @param service   chemin du service, {@code avscan} par défaut : sur c-icap, l'alias
  *                  {@code virus_scan?allow204=on&sizelimit=off&mode=simple}. Caractères
@@ -36,8 +37,15 @@ public record IcapProperties(
         if (service == null || service.isBlank()) service = "avscan";
         if (sslBundle == null || sslBundle.isBlank()) sslBundle = "trustStore";
         if (profile == null) profile = Profile.C_ICAP_CLAMAV;
-        // L'hôte part dans la ligne de requête et l'en-tête Host : nom DNS ou adresse IP.
-        if (host != null && !host.isBlank() && !host.matches("[A-Za-z0-9.:\\[\\]_-]+")) {
+        // L'hôte part dans la ligne de requête et l'en-tête Host : nom DNS, adresse IPv4, ou
+        // adresse IPv6 entre crochets. Sans crochets, « icap://::1:1344/avscan » et
+        // « Host: ::1:1344 » sont ambigus : le serveur refuse la requête.
+        if (host != null && !host.isBlank() && !host.matches("[A-Za-z0-9._-]+")
+                && !host.matches("\\[[0-9A-Fa-f.]*:[0-9A-Fa-f:.]*\\]")) {
+            if (host.matches("[0-9A-Fa-f.]*:[0-9A-Fa-f:.]*")) {
+                throw new IllegalArgumentException("app.antivirus.icap.host: an IPv6 address must be written in brackets, "
+                        + "for example [::1]: " + host);
+            }
             throw new IllegalArgumentException("app.antivirus.icap.host is not a host name or IP address: " + host);
         }
         // Le chemin part tel quel dans la ligne de requête ICAP : pas d'espace ni

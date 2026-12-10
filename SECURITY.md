@@ -186,12 +186,17 @@ un rapport et à éviter les doublons sur des comportements volontaires.
   (INSTREAM) ou par un serveur ICAP selon `app.antivirus.engine`. En production le
   `fail-mode` est `closed` : un antivirus injoignable, ou un serveur ICAP dont la
   sonde canari montre qu'il ne scanne pas, fait échouer le téléversement plutôt que
-  de stocker un fichier non scanné. Limite connue : un serveur ICAP qui redémarre
-  sans moteur n'est vu qu'au probe suivant, au plus `app.antivirus.probe-interval`
-  (30 s par défaut) plus tard ; d'ici là, seuls les fichiers qui tiennent dans le
-  preview ICAP (1024 octets pour c-icap) passent sans être scannés ; un fichier plus
-  grand est refusé, et tous les uploads du pod le sont après lui. Le contrat de démarrage du serveur évite ce cas (README, section
-  Antivirus).
+  de stocker un fichier non scanné. Un c-icap sans moteur est refusé dès sa
+  première réponse, par son `ISTag`, qu'une ou plusieurs instances soient derrière
+  l'adresse. Limite connue : un serveur ICAP qui cesse de scanner d'une autre
+  façon, que l'`ISTag` ne montre pas, n'est vu qu'au probe suivant. Avec une seule
+  instance derrière l'adresse, c'est au plus `app.antivirus.probe-interval` (30 s
+  par défaut) plus la durée du probe (au plus deux fois `app.antivirus.timeout`) ;
+  d'ici là, seuls les fichiers qui tiennent dans le preview ICAP (1024 octets pour
+  c-icap) passent sans être scannés ; un fichier plus grand est refusé, et tous les
+  uploads du pod le sont après lui. Avec plusieurs instances, cette borne ne tient
+  pas. Le contrat du serveur (ordre de démarrage, sonde readiness et liveness qui
+  scanne le canari) évite ces cas (README, section Antivirus).
 - **Contrôle du type de fichier.** Le routage PDF/image se fait sur les *magic bytes*
   du contenu, pas sur le `Content-Type` déclaré par le client, et une liste blanche
   de formats est appliquée.

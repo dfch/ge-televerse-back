@@ -4,6 +4,7 @@ import ch.ge.ael.geteleverse.config.AntivirusProperties;
 import ch.ge.ael.geteleverse.config.AntivirusProperties.FailMode;
 import ch.ge.ael.geteleverse.config.IcapProperties;
 import ch.ge.ael.geteleverse.controller.AntivirusUnavailableException;
+import ch.ge.ael.geteleverse.controller.InfectedFileException;
 import ch.ge.ael.geteleverse.service.AntivirusService;
 import ch.ge.ael.geteleverse.service.ProbeResult;
 import ch.ge.ael.geteleverse.service.ScanVerdict;
@@ -11,6 +12,7 @@ import ch.ge.ael.geteleverse.testutil.IcapTestEndpoint;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
 import org.springframework.util.unit.DataSize;
+import reactor.core.Exceptions;
 import reactor.test.StepVerifier;
 
 import java.io.IOException;
@@ -19,8 +21,14 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Map;
+import java.util.Random;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 
 import static ch.ge.ael.geteleverse.testutil.IcapFixtures.withMarkerAtTheEnd;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -100,6 +108,66 @@ class IcapNoEngineLiveTest {
         }
     }
 
+    /**
+     * Constat R2-1 de la seconde revue : deux c-icap derrière une même adresse, l'un
+     * sans moteur, comme deux réplicas derrière un Service Kubernetes. Chaque connexion
+     * va au hasard à l'un ou à l'autre (graine fixe), probe compris : le canari tombe
+     * tantôt sur l'instance qui scanne. Sur douze intervalles de probe, avec
+     * fail-mode closed, aucun fichier marqué ne doit être accepté.
+     *
+     * <p>Échoue sans la règle de l'ISTag sans moteur
+     * ({@link CIcapClamavProfile#withoutEngine(String)}).</p>
+     */
+    @Test
+    void twoInstancesBehindOneAddress_oneWithoutEngine_noMarkedFileIsAccepted() throws IOException {
+        var engine = IcapTestEndpoint.require();
+        var noEngine = IcapTestEndpoint.require("ICAP_TEST_NO_ENGINE_ENDPOINT");
+        var antivirus = new AntivirusProperties(true, null, null, 0, Duration.ofSeconds(5), Duration.ofSeconds(30),
+                DataSize.ofMegabytes(60), FailMode.CLOSED, null);
+        var random = new Random(42);
+        try (var relay = new Relay(() -> {
+            synchronized (random) {
+                return random.nextBoolean() ? engine : noEngine;
+            }
+        })) {
+            var scanner = new IcapScanner(antivirus, new IcapProperties("127.0.0.1", relay.port(), null, false, null, null),
+                    new CIcapClamavProfile(), null, new IcapScanner.Limits(null, 8, Duration.ofSeconds(30)));
+            var service = new AntivirusService(antivirus, new SimpleMeterRegistry(), scanner);
+            var small = withMarkerAtTheEnd(pdf(500));
+            var large = withMarkerAtTheEnd(pdf(5000));
+            var accepted = new ArrayList<String>();
+            int infected = 0;
+            int refused = 0;
+
+            for (int round = 0; round < 12; round++) {
+                if (round > 0) {
+                    // Le re-probe planifié d'AntivirusService appelle ce même probe.
+                    scanner.probe().block(Duration.ofSeconds(15));
+                }
+                for (int k = 0; k < 6; k++) {
+                    var file = k == 3 ? large : small;
+                    try {
+                        service.scan(file, "f.pdf").block(Duration.ofSeconds(30));
+                        accepted.add("round " + round + " file " + k + (file == large ? " (large)" : " (small)"));
+                    } catch (RuntimeException e) {
+                        var cause = Exceptions.unwrap(e);
+                        if (cause instanceof InfectedFileException) {
+                            infected++;
+                        } else if (cause instanceof AntivirusUnavailableException) {
+                            refused++;
+                        } else {
+                            throw e;
+                        }
+                    }
+                }
+            }
+
+            assertThat(relay.connections(engine)).as("connections to the instance with engine").isPositive();
+            assertThat(relay.connections(noEngine)).as("connections to the instance without engine").isPositive();
+            assertThat(accepted).as("marked files accepted (infected=%d, refused=%d)", infected, refused).isEmpty();
+        }
+    }
+
     private static byte[] pdf(int size) {
         var out = new byte[size];
         Arrays.fill(out, (byte) 'a');
@@ -107,18 +175,27 @@ class IcapNoEngineLiveTest {
         return out;
     }
 
-    /** Relais TCP : chaque connexion acceptée est reliée à la cible du moment. */
+    /**
+     * Relais TCP : chaque connexion acceptée est reliée à la cible du moment, ou à
+     * celle que {@code chooser} désigne pour cette connexion.
+     */
     private static final class Relay implements AutoCloseable {
         private final ServerSocket listener = new ServerSocket(0, 50, InetAddress.getLoopbackAddress());
         private final AtomicReference<IcapTestEndpoint.Endpoint> target = new AtomicReference<>();
+        private final Map<IcapTestEndpoint.Endpoint, AtomicInteger> connections = new ConcurrentHashMap<>();
 
         Relay(IcapTestEndpoint.Endpoint first) throws IOException {
+            this((Supplier<IcapTestEndpoint.Endpoint>) null);
             target.set(first);
+        }
+
+        Relay(Supplier<IcapTestEndpoint.Endpoint> chooser) throws IOException {
             daemon(() -> {
                 while (!listener.isClosed()) {
                     try {
                         var client = listener.accept();
-                        var to = target.get();
+                        var to = chooser != null ? chooser.get() : target.get();
+                        connections.computeIfAbsent(to, k -> new AtomicInteger()).incrementAndGet();
                         var server = new Socket(to.host(), to.port());
                         daemon(() -> pump(client, server));
                         daemon(() -> pump(server, client));
@@ -135,6 +212,11 @@ class IcapNoEngineLiveTest {
 
         void target(IcapTestEndpoint.Endpoint next) {
             target.set(next);
+        }
+
+        int connections(IcapTestEndpoint.Endpoint to) {
+            var n = connections.get(to);
+            return n == null ? 0 : n.get();
         }
 
         @Override

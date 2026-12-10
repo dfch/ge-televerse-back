@@ -26,6 +26,18 @@ public final class CIcapClamavProfile implements IcapVendorProfile {
 
     private static final Pattern THREAT = Pattern.compile("(?:^|;)\\s*Threat=([^;]*)");
 
+    /**
+     * {@code ISTag} d'un c-icap dont {@code virus_scan} n'a aucun moteur. c-icap-modules
+     * le calcule une seule fois, au démarrage de c-icap : {@code CI0001-} puis le MD5 en
+     * Base64 des chaînes de version de ses moteurs. Sans moteur (clamd injoignable au
+     * démarrage), c'est le MD5 d'une chaîne vide, toujours le même, quelles que soient
+     * la version de ClamAV et celle des signatures. Vérifié sur la pile de test.
+     * Un c-icap avec moteur a un autre {@code ISTag}, qui change avec la version de la
+     * base daily à son démarrage (pas à un rechargement) : c'est pourquoi seul celui-ci
+     * est refusé, et non tout {@code ISTag} différent du dernier canari.
+     */
+    static final String NO_ENGINE_ISTAG = "CI0001-1B2M2Y8AsgTpgAmY7PhCfgAA";
+
     @Override
     public List<String> infectionHeaders() {
         return List.of("X-Infection-Found", "X-Violations-Found", "X-Virus-ID");
@@ -62,6 +74,24 @@ public final class CIcapClamavProfile implements IcapVendorProfile {
     @Override
     public boolean readsWholeFileBeforeClean() {
         return true;
+    }
+
+    /**
+     * Un c-icap sans moteur répond {@code 204} à tout, sous l'{@code ISTag} de
+     * {@link #NO_ENGINE_ISTAG} (constat R2-1 de la seconde revue : derrière une même
+     * adresse, une telle instance passerait entre deux canaris infectés). Ne détecte
+     * pas les autres façons de ne pas scanner (type de fichier non retenu, taille).
+     */
+    @Override
+    public boolean withoutEngine(String istag) {
+        if (istag == null) {
+            return false;
+        }
+        var value = istag.strip();
+        if (value.length() >= 2 && value.startsWith("\"") && value.endsWith("\"")) {
+            value = value.substring(1, value.length() - 1);
+        }
+        return value.equals(NO_ENGINE_ISTAG);
     }
 
     /** Menaces d'un {@code X-Violations-Found} : la 2e ligne de chaque groupe de quatre. */

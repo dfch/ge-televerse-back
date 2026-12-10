@@ -111,4 +111,24 @@ class IcapPropertiesTest {
         assertThat(new IcapProperties("[::1]", 0, null, false, null, null).host()).isEqualTo("[::1]");
         assertThat(new IcapProperties("10.0.0.5", 0, null, false, null, null).host()).isEqualTo("10.0.0.5");
     }
+
+    @Test
+    void ipv6Literal_withoutBrackets_isRejected_withBrackets_isAccepted() {
+        // Constat R2-6 : sans crochets, « icap://::1:1344/avscan » et « Host: ::1:1344 » sont
+        // ambigus et la requête est invalide. L'adresse IPv6 s'écrit entre crochets, comme dans une URI.
+        for (var host : new String[]{"::1", "2001:db8::5", "fe80::1"}) {
+            assertThatThrownBy(() -> new IcapProperties(host, 0, null, false, null, null)).as(host)
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("app.antivirus.icap.host: an IPv6 address must be written in brackets, "
+                            + "for example [::1]: " + host);
+        }
+        for (var host : new String[]{"[::1]", "[2001:db8::5]", "[::ffff:10.0.0.5]"}) {
+            assertThat(new IcapProperties(host, 0, null, false, null, null).host()).isEqualTo(host);
+        }
+        // Un port dans l'hôte, ou des crochets autour d'autre chose qu'une adresse IPv6, est refusé aussi.
+        for (var host : new String[]{"c-icap:1344", "[c-icap]", "[::1]:1344", "[::1"}) {
+            assertThatThrownBy(() -> new IcapProperties(host, 0, null, false, null, null)).as(host)
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("app.antivirus.icap.host");
+        }
+    }
 }

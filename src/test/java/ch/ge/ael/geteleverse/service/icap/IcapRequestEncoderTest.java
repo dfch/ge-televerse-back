@@ -60,6 +60,15 @@ class IcapRequestEncoderTest {
     }
 
     @Test
+    void ipv6Host_keepsItsBrackets_inTheUriAndTheHostHeader() {
+        // Constat R2-6 : IcapProperties n'accepte une adresse IPv6 qu'entre crochets.
+        assertThat(text(new IcapRequestEncoder("[::1]", 11344, "avscan").options()))
+                .startsWith("OPTIONS icap://[::1]:11344/avscan ICAP/1.0\r\n").contains("Host: [::1]:11344\r\n");
+        assertThat(text(new IcapRequestEncoder("[::1]", 1344, "avscan").options()))
+                .startsWith("OPTIONS icap://[::1]:1344/avscan ICAP/1.0\r\n").contains("Host: [::1]\r\n");
+    }
+
+    @Test
     void chunks_coverTheRangeExactly_withoutCopying() {
         var bytes = new byte[IcapRequestEncoder.CHUNK_SIZE * 2 + 10];
         bytes[0] = 'a';

@@ -9,7 +9,9 @@ package ch.ge.ael.geteleverse.service.icap;
  *                        ou {@code null} s'il n'y en a pas
  * @param bodyComplete    {@code true} si la réponse n'a pas de corps, ou si son corps
  *                        chunké s'est terminé par le chunk de taille zéro ; {@code false}
- *                        si la connexion s'est fermée avant
+ *                        si la connexion s'est fermée avant, ou si la réponse a été
+ *                        retenue dès ses en-têtes ICAP
+ *                        ({@link IcapResponseParser#forOneRequest(java.util.function.Predicate)})
  */
 public record IcapResponse(int status, IcapHeaders headers, Integer httpStatus, boolean bodyComplete) {
 }

@@ -15,10 +15,12 @@ import ch.ge.ael.geteleverse.testutil.TestCertificates;
 import ch.qos.logback.classic.Level;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.util.unit.DataSize;
 import reactor.test.StepVerifier;
@@ -28,6 +30,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Stream;
 
 import static ch.ge.ael.geteleverse.testutil.FakeIcapServer.Trigger.headers;
 import static ch.ge.ael.geteleverse.testutil.FakeIcapServer.Trigger.lastChunk;
@@ -220,15 +223,83 @@ class IcapScannerTest {
     }
 
     @Test
-    void clean204_withIeof_fromAServerWithoutEngine_isStillClean_untilTheNextProbe() {
-        // Limite connue : un fichier qui tient dans le preview part en entier, il n'y a pas
-        // de 100 Continue à attendre. Seul le canari du probe suivant voit ce serveur.
+    void clean200_rightAfterThePreview_withoutContinue_isATechnicalFailure_forCIcap() {
+        // Constat R2-7 : la règle vaut pour tout verdict propre, pas seulement pour un 204. Un 200
+        // propre (statut encapsulé 200, corps complet) rendu dès le preview vient aussi d'un
+        // serveur qui n'a pas lu le fichier.
         var scanner = scanner();
         enqueueProbe(OPTIONS);
-        scanner.probe().block(Duration.ofSeconds(5));
+        assertThat(scanner.probe().block(Duration.ofSeconds(5))).isEqualTo(ProbeResult.UP);
+        server.enqueue(Script.script().replyAndClose(lastChunk(1), ascii(twoHundred("", 200, "5\r\nhello\r\n0\r\n\r\n"))));
+
+        StepVerifier.create(scanner.scan(content(5000), "f.pdf"))
+                .expectErrorSatisfies(e -> assertThat(e).isInstanceOf(IcapProtocolException.class)
+                        .hasMessageStartingWith("ICAP status 200 right after the preview, without 100 Continue"))
+                .verify(Duration.ofSeconds(5));
+        assertThat(scanner.notScanning()).isTrue();
+    }
+
+    // --- Constat R2-1 : l'ISTag d'un c-icap sans moteur (réponses enregistrées sans clamd).
+
+    @Test
+    void clean204_withTheIstagOfAServerWithoutEngine_isATechnicalFailure_andSetsNotScanning() {
+        // Un fichier qui tient dans le preview part en entier : pas de 100 Continue à attendre.
+        // Ce 204 enregistré porte l'ISTag d'un c-icap sans moteur, qui ne change jamais.
+        var scanner = scanner();
+        enqueueProbe(OPTIONS);
+        assertThat(scanner.probe().block(Duration.ofSeconds(5))).isEqualTo(ProbeResult.UP);
         server.enqueue(Script.script().replyAndClose(lastChunk(1), recorded("no-engine-infected-ieof").get(1)));
 
-        assertThat(scan(scanner, content(1024))).isEqualTo(ScanVerdict.Clean.INSTANCE);
+        StepVerifier.create(scanner.scan(content(1024), "f.pdf"))
+                .expectErrorSatisfies(e -> assertThat(e).isInstanceOf(IcapProtocolException.class)
+                        .hasMessage("ICAP status 204 with the ISTag of a server without engine "
+                                + "(\"CI0001-1B2M2Y8AsgTpgAmY7PhCfgAA\"): the ICAP server did not scan the file"))
+                .verify(Duration.ofSeconds(5));
+        assertThat(scanner.notScanning()).isTrue();
+        assertThat(logs.lines(Level.ERROR)).contains(("Antivirus answered clean with the ISTag of a server without engine "
+                + "host=127.0.0.1 port=%d istag=\"CI0001-1B2M2Y8AsgTpgAmY7PhCfgAA\" — uploads are refused as unavailable "
+                + "until an infected canary").formatted(server.port()));
+
+        // Comme après un canari propre : l'upload suivant est refusé sans connexion...
+        int before = server.connections().size();
+        StepVerifier.create(scanner.scan(content(100), "f.pdf"))
+                .expectError(IcapProtocolException.class).verify(Duration.ofSeconds(5));
+        assertThat(server.connections()).hasSize(before);
+        // ... jusqu'à un canari infecté, et un 204 d'une instance avec moteur reste propre.
+        enqueueProbe(OPTIONS);
+        assertThat(scanner.probe().block(Duration.ofSeconds(5))).isEqualTo(ProbeResult.UP);
+        server.enqueue(Script.script().replyAndClose(lastChunk(1), NO_CONTENT));
+        assertThat(scan(scanner, content(100))).isEqualTo(ScanVerdict.Clean.INSTANCE);
+    }
+
+    @Test
+    void cleanWithTheIstagOfAServerWithoutEngine_refusesTheUpload_orLetsItThroughByFailMode() {
+        for (var failMode : FailMode.values()) {
+            var props = antivirus(failMode, Duration.ofSeconds(5));
+            var scanner = new IcapScanner(props, new IcapProperties("127.0.0.1", server.port(), null, false, null, null),
+                    new CIcapClamavProfile(), null, new IcapScanner.Limits(null, 8, Duration.ofSeconds(30)));
+            enqueueProbe(OPTIONS);
+            var service = new AntivirusService(props, new SimpleMeterRegistry(), scanner);
+            // 200 propre écrit à la main, sous le même ISTag : la règle ne dépend pas du statut.
+            server.enqueue(Script.script().replyAndClose(lastChunk(1), ascii(twoHundred(
+                    "ISTag: \"CI0001-1B2M2Y8AsgTpgAmY7PhCfgAA\"\r\n", 200, "5\r\nhello\r\n0\r\n\r\n"))));
+
+            var upload = StepVerifier.create(service.scan(content(100), "f.pdf"));
+            if (failMode == FailMode.CLOSED) {
+                upload.expectError(AntivirusUnavailableException.class).verify(Duration.ofSeconds(5));
+            } else {
+                upload.expectComplete().verify(Duration.ofSeconds(5));
+            }
+            assertThat(scanner.notScanning()).as(failMode.name()).isTrue();
+        }
+    }
+
+    @Test
+    void infectedWithTheIstagOfAServerWithoutEngine_staysInfected() {
+        // La règle ne touche qu'un verdict propre.
+        server.enqueue(Script.script().replyAndClose(lastChunk(1), ascii(twoHundred(
+                "ISTag: \"CI0001-1B2M2Y8AsgTpgAmY7PhCfgAA\"\r\nX-Virus-ID: Sig.A\r\n", 403, "0\r\n\r\n"))));
+        assertThat(((ScanVerdict.Infected) scan(verifiedScanner(), content(10))).signatures()).containsExactly("Sig.A");
     }
 
     @Test
@@ -311,6 +382,46 @@ class IcapScannerTest {
         StepVerifier.create(verifiedScanner().scan(content(10), "f.pdf"))
                 .expectErrorSatisfies(e -> assertThat(e).isInstanceOf(IcapProtocolException.class).hasMessageContaining("truncated"))
                 .verify(Duration.ofSeconds(5));
+    }
+
+    // --- Constat R2-2 de la seconde revue : une infection annoncée reste une infection (REQ-005),
+    // quoi qui suive dans la réponse, et quel que soit le fail-mode.
+
+    private static final String HTTP_403 = "HTTP/1.0 403 Forbidden\r\n\r\n";
+    private static final String INFECTED_HEAD = "ICAP/1.0 200 OK\r\nISTag: \"t\"\r\n"
+            + "X-Infection-Found: Type=0; Resolution=2; Threat=Win.Test.Real;\r\n"
+            + "Encapsulated: res-hdr=0, res-body=" + HTTP_403.length() + "\r\n\r\n";
+
+    static Stream<Arguments> infectedThenMalformed() {
+        return Stream.of(
+                Arguments.of("chunk longer than its declared size", INFECTED_HEAD + HTTP_403 + "2\r\nabc\r\n0\r\n\r\n"),
+                Arguments.of("closed inside the encapsulated headers", INFECTED_HEAD + "HTTP/1.0 403"),
+                Arguments.of("unreadable encapsulated status line",
+                        INFECTED_HEAD.replace("res-body=" + HTTP_403.length(), "res-body=8") + "HTTP/1\r\n0\r\n\r\n"),
+                Arguments.of("closed in the middle of the body", INFECTED_HEAD + HTTP_403 + "5\r\nab"),
+                Arguments.of("stray CRLF CRLF after the response, in the same write",
+                        INFECTED_HEAD + HTTP_403 + "3\r\nabc\r\n0\r\n\r\n\r\n\r\n"),
+                Arguments.of("other bytes after the response, in the same write",
+                        INFECTED_HEAD + HTTP_403 + "0\r\n\r\nnot an ICAP response\r\n\r\n"));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("infectedThenMalformed")
+    void infectionHeader_thenAnythingElse_isInfected_inBothFailModes(String label, String raw) {
+        for (var failMode : FailMode.values()) {
+            var props = antivirus(failMode, Duration.ofSeconds(5));
+            var scanner = new IcapScanner(props, new IcapProperties("127.0.0.1", server.port(), null, false, null, null),
+                    new CIcapClamavProfile(), null, new IcapScanner.Limits(null, 8, Duration.ofSeconds(30)));
+            enqueueProbe(OPTIONS);
+            var service = new AntivirusService(props, new SimpleMeterRegistry(), scanner);
+            server.enqueue(Script.script().replyAndClose(lastChunk(1), ascii(raw)));
+
+            StepVerifier.create(service.scan(content(4), "f.pdf"))
+                    .expectErrorSatisfies(e -> assertThat(e).as(failMode.name())
+                            .isInstanceOfSatisfying(InfectedFileException.class,
+                                    i -> assertThat(i.signatures()).containsExactly("Win.Test.Real")))
+                    .verify(Duration.ofSeconds(5));
+        }
     }
 
     @Test
@@ -557,6 +668,29 @@ class IcapScannerTest {
         assertThat(logs.lines(Level.WARN)).anySatisfy(l -> assertThat(l)
                 .startsWith("Antivirus unreachable host=localhost").contains(reason));
         assertThat(scanner.verified()).isFalse();
+    }
+
+    // --- Constat R2-6 : adresse IPv6 entre crochets.
+
+    @Test
+    void ipv6Literal_inBrackets_reachesTheServer() {
+        FakeIcapServer v6;
+        try {
+            v6 = FakeIcapServer.startOn("::1");
+        } catch (RuntimeException e) {
+            Assumptions.abort("no IPv6 loopback on this machine: " + e.getMessage());
+            return;
+        }
+        try (v6) {
+            v6.enqueue(Script.options(OPTIONS));
+            v6.enqueue(Script.script().replyAndClose(lastChunk(1), INFECTED));
+            var scanner = scanner("[::1]", v6.port(), null);
+
+            assertThat(scanner.probe().block(Duration.ofSeconds(5))).isEqualTo(ProbeResult.UP);
+            assertThat(v6.connections().getFirst().receivedText())
+                    .startsWith("OPTIONS icap://[::1]:%d/avscan ICAP/1.0\r\n".formatted(v6.port()))
+                    .contains("Host: [::1]:%d\r\n".formatted(v6.port()));
+        }
     }
 
     // --- ACC-012 : une connexion neuve par requête.

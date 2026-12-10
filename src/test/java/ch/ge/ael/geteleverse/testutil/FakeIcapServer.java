@@ -43,8 +43,8 @@ public final class FakeIcapServer implements AutoCloseable {
     private final ConcurrentLinkedDeque<Script> scripts = new ConcurrentLinkedDeque<>();
     private final List<Connection> connections = new CopyOnWriteArrayList<>();
 
-    private FakeIcapServer(SslContext sslContext) {
-        var tcp = TcpServer.create().host("127.0.0.1").port(0).handle(this::handle);
+    private FakeIcapServer(String bindHost, SslContext sslContext) {
+        var tcp = TcpServer.create().host(bindHost).port(0).handle(this::handle);
         if (sslContext != null) {
             tcp = tcp.secure(spec -> spec.sslContext(sslContext));
         }
@@ -52,11 +52,16 @@ public final class FakeIcapServer implements AutoCloseable {
     }
 
     public static FakeIcapServer start() {
-        return new FakeIcapServer(null);
+        return new FakeIcapServer("127.0.0.1", null);
+    }
+
+    /** Serveur sur une autre adresse locale, par exemple {@code ::1} pour IPv6. */
+    public static FakeIcapServer startOn(String bindHost) {
+        return new FakeIcapServer(bindHost, null);
     }
 
     public static FakeIcapServer startTls(SslContext serverContext) {
-        return new FakeIcapServer(serverContext);
+        return new FakeIcapServer("127.0.0.1", serverContext);
     }
 
     public int port() {

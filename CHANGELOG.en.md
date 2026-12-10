@@ -104,6 +104,12 @@ integration chain and is never committed in the POM.
 
 ### Fixed
 
+- **Antivirus engine: scan without a verdict, IPv6 ICAP host.** A scanner that
+  completed without a verdict let the upload through as clean, with no metric and
+  no log; it is now a technical failure, decided by the fail-mode. An IPv6 address
+  without brackets in `app.antivirus.icap.host` passed the validation and gave an
+  invalid ICAP request: it now stops the startup, and the address is written in
+  brackets (`[::1]`).
 - **Consistent page edits under concurrency, atomic finalization.** An
   edit rewrote the live PDF and its `-prev` in place BEFORE taking the session
   lock: a retry after `429 SESSION_BUSY` rotated the page a second time,
@@ -218,6 +224,31 @@ integration chain and is never committed in the POM.
 
 ### Security
 
+- **ICAP engine: c-icap without engine refused by its `ISTag`.** With several
+  c-icap instances behind one address, one of them started without engine, an
+  infected canary from another instance opened scanning again: files that fit in
+  the preview and reached the instance without engine were accepted without being
+  scanned, even with `fail-mode: closed`. With the `c-icap-clamav` profile, a
+  clean answer that carries the `ISTag` of a c-icap without engine
+  (`CI0001-1B2M2Y8AsgTpgAmY7PhCfgAA`, always the same) is now a technical failure,
+  and the pod then refuses uploads until the next infected canary. The documented
+  bound of the unscanned window is corrected: it holds only with a single instance
+  behind the address, and it is `probe-interval` plus the duration of the probe;
+  other ways of not scanning do not show in the `ISTag`.
+- **ICAP engine: an announced infection stays an infection.** A `200` or `204`
+  response that carries an infection header of the profile (`X-Infection-Found`,
+  `X-Violations-Found`, `X-Virus-ID`) is now infected as soon as its ICAP headers
+  are read, whatever follows. A malformed rest (a chunk longer than declared, a
+  connection closed in the middle of the encapsulated headers, an unreadable
+  encapsulated HTTP status, extra bytes after the response) made it a technical
+  failure: with `fail-mode: open`, the infected file was accepted. A `204` that
+  carried such a header was seen as clean.
+- **c-icap contract: probe through the EICAR canary.** The c-icap probe of the
+  test stack (`src/test/docker/icap/compose.yaml`) scans the EICAR canary and
+  requires an infection, instead of an `OPTIONS` that a c-icap without engine
+  answers normally. Used as the readiness and liveness probe of a deployment, it
+  removes and restarts a c-icap started without engine: this is the restart rule
+  of the server-side contract.
 - **NexusIQ report of 24.09.2026** (after the move to Spring Boot 4.1.1):
   - Jackson 3.2.3 and 2.22.3: CVE-2026-89425 (jackson-core, reading through
     `DataInput`), CVE-2026-89407 (ReDoS in `NumberInput`, 2.x), CVE-2026-91776 and

@@ -33,7 +33,17 @@ import static org.mockito.Mockito.when;
  * Aucun appel bloquant sur un thread de boucle d'événements
  * (feat-1-icap-antivirus ACC-008, AGENTS.md « Reactive only »). Les threads
  * Netty et {@code parallel} de Reactor sont marqués non bloquants : Reactor y
- * refuse {@code block()}, donc un appel bloquant caché ferait échouer ces tests.
+ * refuse ses propres appels bloquants ({@code block()}, {@code blockFirst()},
+ * {@code blockLast()}, {@code toIterable()}...), donc un tel appel caché ferait
+ * échouer ces tests. Les noms de threads relevés montrent en plus où tourne
+ * chaque étape (appel à clamd sur {@code boundedElastic}, échange ICAP sur les
+ * threads Netty).
+ *
+ * <p>Limite (constat R2-7 de la seconde revue) : une E/S bloquante du JDK
+ * ({@code InputStream.read}, {@code Socket.connect}, {@code Thread.sleep},
+ * {@code Future.get}...) sur ces threads n'est pas détectée : Reactor ne la voit
+ * pas, et la détecter demanderait un agent comme BlockHound, une dépendance de
+ * test que ACC-009 exclut. Ce point repose sur la relecture du code.</p>
  */
 class AntivirusThreadsTest {
 

@@ -2,6 +2,21 @@
 # Usage : cf. README.md. Rien de cette pile ne part en production.
 name: ge-televerse-icap-test
 
+# Sonde de c-icap (contrat REQ-009) : scanne le canari EICAR par c-icap-client sur
+# avscan et n'est saine que si la réponse annonce une infection. Un OPTIONS ne
+# suffit pas : un c-icap démarré sans moteur y répond normalement, puis rend 204
+# (propre) pour tout. Sur Kubernetes, la même commande sert de sonde readiness
+# (instance retirée du Service) et liveness (instance redémarrée) : c'est la
+# règle de redémarrage de REQ-009. Le canari est décodé à l'exécution depuis sa
+# forme Base64 (celle d'EicarCanary) : aucun fichier EICAR dans le dépôt.
+# c-icap-client refuse un fichier de sortie qui existe déjà : $$f.out est neuf.
+x-canary-healthcheck: &canary-healthcheck
+  test: ["CMD-SHELL", "f=$$(mktemp) && o=$$f.out && echo WDVPIVAlQEFQWzRcUFpYNTQoUF4pN0NDKTd9JEVJQ0FSLVNUQU5EQVJELUFOVElWSVJVUy1URVNULUZJTEUhJEgrSCo= | base64 -d > $$f && c-icap-client -i 127.0.0.1 -p 1344 -s avscan -f $$f -o $$o -v 2>&1 | grep -q 'X-Infection-Found:'; r=$$?; rm -f $$f $$o; exit $$r"]
+  interval: 5s
+  timeout: 5s
+  retries: 3
+  start_period: 10s
+
 services:
   clamd:
     # Image complète (signatures incluses), épinglée : version de signatures
@@ -58,17 +73,16 @@ services:
       - clamd-socket:/run/clamav
     ports:
       - "127.0.0.1:1344:1344"
-    healthcheck:
-      test: ["CMD-SHELL", "c-icap-client -i 127.0.0.1 -p 1344 -s avscan -method OPTIONS >/dev/null 2>&1"]
-      interval: 5s
-      timeout: 5s
-      retries: 3
-      start_period: 10s
+    # depends_on ne vaut qu'au premier démarrage : la sonde canari voit aussi un
+    # c-icap redémarré plus tard sans moteur.
+    healthcheck: *canary-healthcheck
 
   # c-icap volontairement démarré sans clamd (profil no-engine, port 1345) :
   # il répond à OPTIONS et laisse tout passer en 204. Sert au test de la sonde
-  # canari (REQ-017, ACC-020) :
-  #   docker compose --profile no-engine up -d --wait c-icap-no-engine
+  # canari (REQ-017, ACC-020). Même sonde que c-icap : elle le voit malsain
+  # (« unhealthy »), ce qui est voulu. Démarré sans --wait, qui échouerait sur
+  # cet état (cf. README.md) :
+  #   docker compose --profile no-engine up -d c-icap-no-engine
   c-icap-no-engine:
     profiles: ["no-engine"]
     build: ./c-icap
@@ -77,12 +91,7 @@ services:
       - no-engine-socket:/run/clamav
     ports:
       - "127.0.0.1:1345:1344"
-    healthcheck:
-      test: ["CMD-SHELL", "c-icap-client -i 127.0.0.1 -p 1344 -s avscan -method OPTIONS >/dev/null 2>&1"]
-      interval: 5s
-      timeout: 5s
-      retries: 3
-      start_period: 10s
+    healthcheck: *canary-healthcheck
 
 volumes:
   clamd-socket:
