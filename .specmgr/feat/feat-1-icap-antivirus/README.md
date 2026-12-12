@@ -4,7 +4,7 @@ created: '2026-12-03T14:23:35.129+01:00'
 id: feat-1-icap-antivirus
 status: progress
 type: feat
-updated: '2026-12-12T08:40:00.000+01:00'
+updated: '2026-12-12T22:28:58.913+01:00'
 version: 1.0.0
 ---
 
@@ -287,6 +287,10 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 ### Updates
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-12 18:22:00.000Z - specmgr 0.40.0 reads the French variant
+
+specmgr 0.40.0 has the French heading table, so the limit of the entry of 2026-12-11 05:28 is gone: no `dev` build is needed, and `lint --all` passes on all 45 documents.
 
 #### 2026-12-12 07:40:00.000Z - Two plan scripts added to the upstream branch
 
