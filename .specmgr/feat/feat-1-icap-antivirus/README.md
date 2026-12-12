@@ -4,7 +4,7 @@ created: '2026-12-03T14:23:35.129+01:00'
 id: feat-1-icap-antivirus
 status: progress
 type: feat
-updated: '2026-12-10T11:22:00.000+01:00'
+updated: '2026-12-12T08:40:00.000+01:00'
 version: 1.0.0
 ---
 
@@ -248,7 +248,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 - [x] Task 150.100: Update in French: README lines that name clamd or ClamAV only (introduction, architecture diagram, Antivirus section, stack table, upload error table, configuration table with the new environment variables, metrics, "Lancer les tests" with `ICAP_TEST_ENDPOINT` and `-Dicap.it.required`); the README paragraph "Tester avec EICAR", corrected per Design Notes "Facts checked in the source" (EICAR is found at offset 0 or as an extracted member, also in a compressed PDF stream, but not after other bytes); the `INFECTED_FILE` line of `docs/api.md`; the Javadoc of `AntivirusService`, `AntivirusProperties`, `InfectedFileException` and `AntivirusUnavailableException`; the gauge description; the `app.antivirus` comments of `application.yml`, including the dev profile.
 - [x] Task 150.110: Add the CHANGELOG `[Non publié]` entry under `Ajouté`.
 - [x] Task 150.120: Update the `.en.md` counterparts in the same commits as the French changes of Task 150.100 and Task 150.110; keep their source comments unchanged (they name upstream commits only), and run the feat-2-docs-en drift check before merging. FEAT feat-2-docs-en is in review and lands before this code, so this task always applies.
-- [ ] Task 150.130: Open the upstream PR against `opensource`, from a branch based on `upstream/opensource`, including `.specmgr/feat/feat-1-icap-antivirus/` without its `bin/` folder (Decisions Made, 2026-12-04 21:01) so upstream can see the plan (remove it later if upstream asks) and `src/test/docker/icap/` (both removed later if upstream asks), and without `AGENTS.md`, the `.en.md` files and the other FEATs, which stay in the fork. The PR description lists the impact items of the Design Notes.
+- [ ] Task 150.130: Open the upstream PR against `opensource`, from a branch based on `upstream/opensource`, including `.specmgr/feat/feat-1-icap-antivirus/` with only two scripts of its `bin/` folder, `100-160-01-verify-build-tools.sh` and `160-110-00-icap-raw-client.py` (Decisions Made, 2026-12-04 21:01 and 2026-12-12 07:40) so upstream can see the plan (remove it later if upstream asks) and `src/test/docker/icap/` (both removed later if upstream asks), and without `AGENTS.md`, the `.en.md` files and the other FEATs, which stay in the fork. The PR description lists the impact items of the Design Notes.
 - [x] Task 150.140: Update AGENTS.md (fork only, English, not in the upstream PR): the integration test in "Tests" with `ICAP_TEST_ENDPOINT` and `-Dicap.it.required`; the `max-stream-size` rule in "Runtime and config" marked as clamd-only; `src/test/docker/icap/` as test-only Docker material next to the dev-only `Dockerfile`.
 
 #### Phase 160: Review follow-ups
@@ -287,6 +287,26 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 ### Updates
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-12 07:40:00.000Z - Two plan scripts added to the upstream branch
+
+Commit 4 (`docs(specmgr)`) of `feat-1-icap-antivirus-upstream` amended: it now holds `bin/100-160-01-verify-build-tools.sh` (without the workstation name) and `bin/160-110-00-icap-raw-client.py` (Decisions Made, 2026-12-12 07:40). In the plan copy of that branch, Task 100.160 and the lint entry no longer link the install script. TXT 770da94e (both languages) updated: commit 4 has 108 files, review point 7 closed. Nothing pushed.
+
+#### 2026-12-11 06:22:00.000Z - Upstream PR text: risks section
+
+TXT 770da94e reviewed against the branch (commit sizes, properties, variables and test counts are correct; commit 4 holds no private finding). Body rewritten in both languages: a "Risks" section with nine risks from the README of the branch and this plan replaces "Known limits"; the server-side contract gets the c-icap restart and `PassOnError off`, which the draft left out. Three review points added. specmgr from `dev` still lints 45 documents without findings; the French variant keeps its 18 heading findings and is not stale.
+
+#### 2026-12-11 05:28:00.000Z - French variant of the upstream PR text
+
+SpecMgr PR dfch/biz.dfch.SpecMgr#299 (French heading table, closes #298) is merged into `dev` (80873b04), not released yet. The French variant of TXT 770da94e is created with specmgr from that `dev` commit (`docs/txt/fr/77/`); `upstream-pr.md` is removed, its text is in the variant. The variant keeps French section headings (user decision), against the SpecMgr rule that free `txt` headings stay as in the source: the drift check therefore reports 18 structural findings for these headings, accepted; the variant is not stale. Until a specmgr release with #299, the published 0.39.0 (used by the MCP) cannot read the French variant, and its `lint --all` fails on that one document; specmgr from `dev` lints all 45 documents without findings.
+
+#### 2026-12-10 16:39:00.000Z - Upstream PR text as TXT 770da94e
+
+The draft of the upstream PR is now the English TXT 770da94e-6531-40c9-8f20-718532343d8d (for the user's review). specmgr 0.39.0 has no French heading table, so the French text that goes to GE stays in `upstream-pr.md` beside this plan until it can be a French variant of that TXT (dfch/biz.dfch.SpecMgr#298, user decision).
+
+#### 2026-12-10 11:56:00.000Z - Upstream PR prepared (Task 150.130)
+
+Branch `feat-1-icap-antivirus-upstream`, local only, built on `upstream/opensource`@ce70536 (GE has two sync commits since our base b9d4b9f). Four commits by area: `feat(antivirus)` code, `test(antivirus)` tests and test stack, `docs(antivirus)` README, SECURITY, CHANGELOG and `docs/api.md`, `docs(specmgr)` this plan, the reproductions and the architecture description with its DECs, SVG documents and requirements TXT (user decisions: plan, reproductions and specmgr artifacts go along, without `bin/`; the architecture is included). Not included: the English versions, AGENTS.md, feat-2, feat-1-code-review, `bin/`, the private threat model. The CHANGELOG has one Ajouté entry instead of the fork's Corrigé and Sécurité entries for code GE never had. The architecture copy describes GE's current code (download name of the final PDF, optional HTTPS). Full suite on the branch with the stack: 727 tests, 0 failures, 0 skipped. No security-sensitive finding in the added lines. PR text drafted in `upstream-pr.md` for the user's review; nothing pushed, no PR opened.
 
 #### 2026-12-10 10:22:00.000Z - Fork issue #3 closed
 
@@ -427,7 +447,7 @@ A `feat-reviewer` review of `fork/main..feat-1-icap-antivirus` found no defect t
 - Configuration (I5, G7): `ANTIVIRUS_ICAP_TLS`; tests that `ANTIVIRUS_ENGINE=icap` and the `ANTIVIRUS_ICAP_*` placeholders bind from `application.yml`.
 - Tests (G2 to G5): canary timeout and technical failure (probe fails, "not scanning" state unchanged); `OPTIONS` other than 200 and a service without `RESPMOD` (probe fails, no canary); canary log lines pinned; TLS wiring through a named SSL bundle, and an unknown bundle failing startup; threads of a full ICAP probe; a scan subscribed twice. Mutation checks, each reverted: scanner without `Mono.defer`, canary timeout setting the state, canary failure clearing it, `OPTIONS` status check removed, `Methods` check removed, canary log text changed, a `block()` inside the probe, bundle name ignored, placeholder typo. All nine caught.
 - Scripts (S6): `record-fixtures.sh` restores the stack on any exit and waits on the container state instead of `sleep`; run once against the stack: eight exchanges recorded with the same statuses and infection headers as the committed recordings, which were kept; stack healthy at the end. The install script takes the JDK path from `dpkg --print-architecture` and checks it before writing `~/.mavenrc`. shellcheck: nothing.
-- I6: `bin/` stays out of the upstream PR (Decisions Made, Task 150.130).
+- I6: of `bin/`, only the verify script and the raw ICAP client go into the upstream PR (Decisions Made, 2026-12-12 07:40, Task 150.130).
 - Not done at that time: G1, which waited for the user's decision (done in the next update); I2 needs a no-engine recording with a file larger than the preview; I4, G6, S4, S5 and S7 are left as they are. `docs/api.md` still lacks the `503 STORAGE_UNAVAILABLE` row, which predates this branch.
 
 Full suite with the stack and `-Dicap.it.required=true`: 636 tests, 0 failures, 0 skipped (the live, native and Ghostscript tests ran).
@@ -553,6 +573,10 @@ Plan drafted from the analysis of `AntivirusService`, `AntivirusProperties`, `Up
 ### Decisions Made
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-12 07:40:00.000Z - Two plan scripts go into the upstream PR
+
+The user decided that two scripts of `.specmgr/feat/feat-1-icap-antivirus/bin/` go into the upstream PR: `100-160-01-verify-build-tools.sh` (read only: Maven 3.9+ on Java 21, `gs`, Docker) and `160-110-00-icap-raw-client.py` (it shows the ICAP status sequence behind the rule of Task 160.110, so GE can check it on its own c-icap). `100-160-00-install-build-tools.sh` stays out: it sets up the fork owner's workstation with `sudo`. In the upstream copy, the verify script does not name the workstation and the plan does not link the install script. This replaces the decision of 2026-12-04 21:01 for these two scripts.
 
 #### 2026-12-10 10:13:00.000Z - Open inputs of the architecture description not asked of GE
 
