@@ -4,7 +4,7 @@ created: '2026-12-10T22:54:21.663+01:00'
 id: 770da94e-6531-40c9-8f20-718532343d8d
 status: draft
 type: txt
-updated: '2026-12-13T19:26:04.298+01:00'
+updated: '2026-12-13T19:37:53.540+01:00'
 version: 1.0.0
 ---
 
@@ -21,7 +21,7 @@ feat(antivirus): moteur ICAP (RFC 3507) au choix de clamd
 
 ## Corps de la pull request
 
-Réf. #1
+Closes #1
 
 ### Résumé
 
@@ -81,8 +81,8 @@ docker compose -f src/test/docker/icap/compose.yaml --profile no-engine down -v
 
 Quatre commits, que l'on peut relire chacun seul :
 
-1. `feat(antivirus)` : le code (27 fichiers).
-2. `test(antivirus)` : les tests, les échanges enregistrés et la pile de test (59 fichiers).
+1. `feat(antivirus)` : le code, et le test existant `AntivirusServiceTest` adapté (28 fichiers). Ce commit compile et passe ses tests seul.
+2. `test(antivirus)` : les nouveaux tests, les échanges enregistrés et la pile de test (58 fichiers).
 3. `docs(antivirus)` : README, SECURITY, CHANGELOG, `docs/api.md`.
 4. `docs(specmgr)` : le plan de la fonctionnalité et une description d'architecture du backend, dans `.specmgr/`, `docs/dec/`, `docs/svg/` et `docs/txt/`. Ce sont des documents de travail. Le code y renvoie par des identifiants (`REQ-…`, `ACC-…`). Les 24 diagrammes de `docs/svg/` (vues C4, diagrammes de séquence et de classes) sont générés à partir du modèle d'architecture ; si vous n'en voulez pas, ils peuvent être retirés. Deux petits scripts accompagnent le plan : l'un contrôle les outils de build (Maven sur Java 21, `gs`, Docker), l'autre est un client ICAP brut qui affiche chaque ligne de statut ICAP d'un `RESPMOD`, pour vérifier sur votre propre c-icap qu'il répond `100 Continue` avant de juger un gros fichier. Le code n'a pas besoin de ce commit : si vous ne souhaitez pas ces documents dans le dépôt, retirez-le.
 
@@ -90,10 +90,10 @@ Les fichiers de code que cette PR ajoute commencent par un court en-tête SPDX :
 
 ## Points à relire (hors de la pull request)
 
-1. « Réf. #1 » plutôt que « Closes #1 » : l'issue reste ouverte jusqu'à la décision de GE.
+1. Réglé : « Closes #1 » (le mot-clé reste en anglais pour que GitHub le reconnaisse). GitHub ferme l'issue seulement quand GE fusionne la pull request dans `opensource`, sa branche par défaut (décision de l'utilisateur du 2026-12-13).
 2. Réglé : le site Structurizr généré (`arch/static/`, 26 fichiers, 54 000 lignes, avec du JavaScript de tiers comme JointJS sous MPL-2.0) n'est pas dans la pull request ; `bin/build.sh` le reconstruit, et la copie amont l'ignore. Le commit 4 a maintenant 82 fichiers et environ 7 900 lignes. Le corps dit toujours qu'il peut être retiré.
 3. Réglé : la pull request, ses commits et leurs fichiers ne mentionnent ni agents, ni LLM, ni SpecMgr (décision de l'utilisateur du 2026-12-13). Texte seulement : le dossier `.specmgr/`, le bloc de métadonnées des fichiers SVG, le script d'import des SVG et la portée de commit `docs(specmgr)` restent. Le plan nomme toujours le fork et ses issues.
-4. Le commit 1 compile seul ; les tests existants de l'antivirus ne compilent qu'avec le commit 2.
+4. Réglé : le test adapté `AntivirusServiceTest` passe du commit 2 au commit 1, si bien que chaque commit compile et passe ses tests (commit 1 seul : 484 tests, 0 échec ; les quatre : 727). L'arbre final ne change pas (décision de l'utilisateur du 2026-12-13).
 5. Réglé : les constats transmis en privé ne sont ni dans la pull request ni dans ses commits. Cinq passages du plan et de la description d'architecture qui renvoyaient à un tel constat, ou disaient qu'un registre privé existe, sont retirés, ici et dans le fork ; leur texte est conservé dans le modèle de menaces privé. Le risque 1 ne cite les erreurs de configuration qu'en termes généraux.
 6. Réglé : le corps ne mentionne aucun environnement de production (décision de l'utilisateur du 2026-12-13).
 7. Réglé : le commit 4 contient `arch/bin/` (les scripts qui construisent le site d'architecture) et deux des trois scripts du `bin/` de la fonctionnalité, le script de contrôle et le client ICAP brut. Le script d'installation reste dans le fork (décisions du plan, 2026-12-12 07:40).

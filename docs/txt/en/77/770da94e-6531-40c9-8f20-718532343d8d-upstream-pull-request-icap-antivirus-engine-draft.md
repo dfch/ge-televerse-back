@@ -4,7 +4,7 @@ created: '2026-12-10T17:37:08.510+01:00'
 id: 770da94e-6531-40c9-8f20-718532343d8d
 status: draft
 type: txt
-updated: '2026-12-13T19:26:04.217+01:00'
+updated: '2026-12-13T19:37:53.389+01:00'
 version: 1.0.0
 ---
 
@@ -21,7 +21,7 @@ feat(antivirus): ICAP engine (RFC 3507) as an alternative to clamd
 
 ## Pull request body
 
-Ref. #1
+Closes #1
 
 ### Summary
 
@@ -81,8 +81,8 @@ docker compose -f src/test/docker/icap/compose.yaml --profile no-engine down -v
 
 Four commits. You can review each one alone:
 
-1. `feat(antivirus)`: the code (27 files).
-2. `test(antivirus)`: the tests, the recorded exchanges and the test stack (59 files).
+1. `feat(antivirus)`: the code, and the existing `AntivirusServiceTest` adapted to it (28 files). This commit builds and passes its tests on its own.
+2. `test(antivirus)`: the new tests, the recorded exchanges and the test stack (58 files).
 3. `docs(antivirus)`: README, SECURITY, CHANGELOG, `docs/api.md`.
 4. `docs(specmgr)`: the plan of the feature and an architecture description of the backend, in `.specmgr/`, `docs/dec/`, `docs/svg/` and `docs/txt/`. These are working documents. The code refers to them by identifiers (`REQ-…`, `ACC-…`). The 24 diagrams in `docs/svg/` (C4 views, sequence and class diagrams) are generated from the architecture model; if you do not want them, they can be removed. Two small scripts come with the plan: one checks the build tools (Maven on Java 21, `gs`, Docker), the other is a raw ICAP client that prints every ICAP status line of a `RESPMOD`, to check on your own c-icap that it answers `100 Continue` before judging a large file. The code does not need this commit: if you do not want these documents in the repository, drop it.
 
@@ -90,10 +90,10 @@ The code files that this PR adds start with a short SPDX header: the copyright l
 
 ## Points to review (not part of the pull request)
 
-1. "Ref. #1" rather than "Closes #1": the issue stays open until GE decides.
+1. Settled: "Closes #1". GitHub closes the issue only when GE merges the pull request into `opensource`, its default branch (user decision of 2026-12-13).
 2. Settled: the generated Structurizr site (`arch/static/`, 26 files, 54,000 lines, with third-party JavaScript such as JointJS under MPL-2.0) is not in the pull request; `bin/build.sh` rebuilds it, and the upstream copy ignores it. Commit 4 now has 82 files and about 7,900 lines. The body still says it can be dropped.
 3. Settled: the pull request, its commits and their files do not mention agents, LLMs or SpecMgr (user decision of 2026-12-13). Prose only: the folder `.specmgr/`, the metadata block of the SVG files, the SVG import script and the commit scope `docs(specmgr)` stay. The plan still names the fork and its issues.
-4. Commit 1 compiles on its own; the existing antivirus tests compile only with commit 2.
+4. Settled: the adapted `AntivirusServiceTest` moved from commit 2 to commit 1, so each commit builds and passes its tests (commit 1 alone: 484 tests, 0 failures; all four: 727). The final tree is unchanged (user decision of 2026-12-13).
 5. Settled: the findings disclosed privately are neither in the pull request nor in its commits. Five passages of the plan and the architecture description that pointed to such a finding, or said that a private register exists, are removed, here and in the fork; their text is kept in the private threat model. Risk 1 names configuration errors in general terms only.
 6. Settled: the body does not mention a production environment (user decision of 2026-12-13).
 7. Settled: commit 4 contains `arch/bin/` (the scripts that build the architecture site) and two of the three scripts of the feature's `bin/`, the verify script and the raw ICAP client. The install script stays in the fork (Decisions Made of the plan, 2026-12-12 07:40).
