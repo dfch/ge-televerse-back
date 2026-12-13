@@ -188,10 +188,9 @@ workspace "GE-Televerse backend" "Architecture overview of ge-televerse-back, wi
                             "provenance" "service/SessionService.java"
                         }
                     }
-                    originator = component "Originator lock and rate limiter" "One active session per origin IP, read from X-Forwarded-For. Token-bucket rate limit on session creation, local to the pod." "Hazelcast putIfAbsent, in-memory token bucket" {
+                    originator = component "Originator lock and rate limiter" "Resolves the origin IP from X-Forwarded-For. Token-bucket rate limit on session creation, local to the pod. SessionService writes the binding of one session per origin IP." "X-Forwarded-For parsing, in-memory token bucket" {
                         url "https://github.com/dfch/ge-televerse-back/blob/feat-1-icap-antivirus/src/main/java/ch/ge/ael/geteleverse/service/OriginatorResolver.java"
                         properties {
-                            "code.diagram" "code-session-model"
                             "origin" "Extracted"
                             "provenance" "service/OriginatorResolver.java, service/IpSessionRateLimiter.java"
                         }
@@ -291,10 +290,10 @@ workspace "GE-Televerse backend" "Architecture overview of ge-televerse-back, wi
         }
 
         # Information elements (VP03). C4 has no information construct. These custom elements are an addition of this model, not a convention of the Architecture Model TXT (section 8.1 rates VP03 "none").
-        infoUpload = element "Uploaded file" "Information" "Raw bytes in memory, at most 50 MB. Hashed with SHA-256, scanned once, never stored as such." "Information" {
+        infoUpload = element "Uploaded file" "Information" "Raw bytes, at most 50 MB. A part over 256 KB is written to a temporary file on pod disk while it is received, before any check or scan. Hashed with SHA-256, scanned once. A one-page PDF under the recompression threshold (200 KB) is stored on S3 as received; other uploads are stored only as converted page PDFs. Ghostscript works on temporary files televerse-gs-* on pod disk, deleted after each job." "Information" {
             properties {
                 "origin" "Extracted"
-                "provenance" "UploadController.java, application.yml app.limits"
+                "provenance" "UploadController.java, GhostscriptService.java, PdfService.java, application.yml app.limits, spring.webflux.multipart, app.ghostscript.size-threshold"
             }
         }
         infoSession = element "UploadSession" "Information" "JSON document in the map televerse-sessions. Key: the session token. TTL 5 minutes, renewed by each mutation. Holds the pages, the quotas and the status." "Information" {
@@ -353,7 +352,7 @@ workspace "GE-Televerse backend" "Architecture overview of ge-televerse-back, wi
                 "provenance" "AGENTS.md, Reactive only"
             }
         }
-        tBulkhead = element "Admission bulkheads" "Synchronization" "Semaphores, not threads: upload 8, edit 8, merge 100, finalize 100 for each pod. Wait 0.2 s, else 429." "Sync" {
+        tBulkhead = element "Admission bulkheads" "Synchronization" "Semaphores, not threads. Limits and wait time: see the component Admission bulkheads (VP02)." "Sync" {
             properties {
                 "origin" "Extracted"
                 "provenance" "AdmissionConfig.java"
@@ -377,7 +376,7 @@ workspace "GE-Televerse backend" "Architecture overview of ge-televerse-back, wi
                 "provenance" "GhostscriptService.java, application.yml app.ghostscript"
             }
         }
-        tGsProcess = element "Ghostscript process" "Task" "One operating system process for each job, killed after 15 s." "Task" {
+        tGsProcess = element "Ghostscript process" "Task" "One operating system process for each Ghostscript job. Limits: see the container Ghostscript processes (VP02)." "Task" {
             properties {
                 "origin" "Extracted"
                 "provenance" "GhostscriptService.java"
@@ -396,7 +395,7 @@ workspace "GE-Televerse backend" "Architecture overview of ge-televerse-back, wi
                 "provenance" "IcapScanner.java, application.yml app.antivirus"
             }
         }
-        tCanary = element "Canary state" "Synchronization" "Volatile state UNVERIFIED, SCANNING or NOT_SCANNING. Written by the probe and by a scan that gets a clean answer without 100 Continue. Read by every scan." "Sync" {
+        tCanary = element "Canary state" "Synchronization" "Volatile state UNVERIFIED, SCANNING or NOT_SCANNING. Written by the probe, and by an upload scan that gets a clean answer without 100 Continue for a file larger than the preview or a clean answer with the ISTag of a c-icap without engine. Read by every scan." "Sync" {
             tags "Feat-1"
             properties {
                 "origin" "Extracted"
@@ -491,7 +490,7 @@ workspace "GE-Televerse backend" "Architecture overview of ge-televerse-back, wi
         uploadCtl -> thumbSvc "Deletes the thumbnails of a rolled-back upload through" "Java call, Mono"
         uploadCtl -> errorHandler "Signals refused uploads to" "Reactor error signal"
         sessionCtl -> sessionSvc "Reads and changes the session through" "Java call, Mono"
-        sessionCtl -> originator "Binds the origin IP of a new session through" "Java call"
+        sessionCtl -> originator "Resolves the origin IP and checks the creation rate with" "Java call"
         sessionCtl -> storageSvc "Edits pages and merges the final PDF through" "Java call, Mono"
         sessionCtl -> thumbSvc "Serves the thumbnails through" "Java call, Mono"
         sessionCtl -> errorHandler "Signals conflicts and refusals to" "Reactor error signal"
@@ -500,9 +499,8 @@ workspace "GE-Televerse backend" "Architecture overview of ge-televerse-back, wi
         storageSvc -> thumbSvc "Caches the thumbnails through" "Java call, Mono"
         storageSvc -> imageSvc "Deskews, crops and white-balances pages through" "Java call on boundedElastic"
         gsSvc -> gs "Starts and waits for" "ProcessBuilder, temporary files"
-        sessionSvc -> hazelcast "Stores sessions, locks tokens and publishes events in" "IMap televerse-sessions, ITopic televerse-uploads"
+        sessionSvc -> hazelcast "Stores sessions, binds one session for each origin IP, locks tokens and publishes events in" "IMap televerse-sessions, IMap televerse-originators (putIfAbsent with TTL), ITopic televerse-uploads"
         hazelcast -> sessionSvc "Delivers upload events and expiry events to" "ITopic listener, EntryExpiredListener"
-        originator -> hazelcast "Binds one session for each origin IP in" "IMap televerse-originators, putIfAbsent with TTL"
         thumbSvc -> hazelcast "Caches thumbnails in" "IMap televerse-thumbnails"
         storageSvc -> s3 "Reads and writes page PDFs and final PDFs in" "S3 API over HTTPS, AWS SDK v2, no proxy"
         avSvc -> clamdScanner "Delegates the clamd protocol to" "MalwareScanner interface"
@@ -734,6 +732,7 @@ workspace "GE-Televerse backend" "Architecture overview of ge-televerse-back, wi
     views {
         systemContext televerse "context" "VP01 Context: users, host application and external services of GE-Televerse." {
             include *
+            include operator
             autoLayout tb
             properties {
                 "stakeholders" "All stakeholders; host application teams; front-end developers; platform operations; security officer"
@@ -861,15 +860,15 @@ workspace "GE-Televerse backend" "Architecture overview of ge-televerse-back, wi
             uploadCtl -> avSvc "Scans the bytes (scan timeout 30 s)"
             avSvc -> icapScanner "Scans; refused at once unless the canary state is SCANNING"
             icapScanner -> icapCodec "Encodes RESPMOD with Allow 204 and the announced preview"
-            icapScanner -> cicap "Sends the preview, gets 100 Continue, sends the rest"
+            icapScanner -> cicap "Sends the preview; for a file larger than the preview, gets 100 Continue and sends the rest (a smaller file fits in the preview, ieof)"
             cicap -> clamdSidecar "Hands over the file descriptor"
             icapScanner -> icapCodec "Decides: an infection header is infected at once; 204, or 200 with HTTP 200 and a complete body, is clean unless it carries the ISTag of a c-icap without engine; an HTTP status other than 200 is infected; anything else is a technical failure"
             uploadCtl -> errorHandler "Infected: 422 INFECTED_FILE. Failure with fail-mode closed: 503"
             uploadCtl -> pdfSvc "Clean: detects PDF content and counts the pages"
-            uploadCtl -> sessionSvc "Reserves the page ids under the token lock"
-            uploadCtl -> gsSvc "PDF: recompresses and splits"
-            uploadCtl -> storageSvc "Stores the page PDFs on S3 and caches the thumbnails"
-            uploadCtl -> sessionSvc "Attaches the pages under the token lock"
+            uploadCtl -> gsSvc "PDF: recompresses and splits into pages"
+            uploadCtl -> sessionSvc "For each page: reserves the page id under the token lock; an image is converted to one PDF page after this step"
+            uploadCtl -> storageSvc "For each page: stores the page PDF on S3 and caches the thumbnail"
+            uploadCtl -> sessionSvc "For each page: attaches the page under the token lock"
             autoLayout lr
             properties {
                 "stakeholders" "Backend developers; testers; security officer"

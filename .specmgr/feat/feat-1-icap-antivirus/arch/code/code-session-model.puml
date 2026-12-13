@@ -1,5 +1,5 @@
 @startuml code-session-model
-title C4 Level 4, Code: the session domain model\nRecords stored by SessionService and OriginatorResolver, and the cross-pod event
+title C4 Level 4, Code: the session domain model\nRecords stored by SessionService, and the cross-pod event
 set separator none
 hide empty members
 skinparam classAttributeIconSize 0

@@ -4,7 +4,7 @@ created: '2026-12-03T14:23:35.129+01:00'
 id: feat-1-icap-antivirus
 status: progress
 type: feat
-updated: '2026-12-13T14:22:22.427+01:00'
+updated: '2026-12-13T14:47:47.100+01:00'
 version: 1.0.0
 ---
 
@@ -287,6 +287,10 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 ### Updates
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-13 13:47:00.000Z - Six errors of the C4 model fixed
+
+Fixed in `arch/` here and in commit 4 upstream, after a review of the model against the C4 rules and the code: the originator component no longer writes to Hazelcast (`SessionService` binds one session per origin IP); `seq-icap-scan` splits the PDF before the page ids are reserved, for each page; the uploaded file is written to pod disk above 256 KB and a one-page PDF under 200 KB is stored as received; the bulkhead and Ghostscript process elements of VP04 refer to their VP02 elements instead of repeating them; the context view shows the platform operator; the canary state and the `100 Continue` step state when they apply. Site rebuilt: 16 SVG documents re-imported with the same ids; besides the fixed views, the renderer renumbers its internal ids in every view when the model changes. The gaps of the review (fact or proposal tags, health checks, two relationships, two endpoints, viewpoint of the interfaces view) stay open.
 
 #### 2026-12-13 13:22:00.000Z - Upstream branch without agent or SpecMgr wording
 
