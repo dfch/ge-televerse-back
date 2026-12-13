@@ -4,7 +4,7 @@ created: '2026-12-03T14:23:35.129+01:00'
 id: feat-1-icap-antivirus
 status: progress
 type: feat
-updated: '2026-12-13T15:25:38.809+01:00'
+updated: '2026-12-13T19:16:48.146+01:00'
 version: 1.0.0
 ---
 
@@ -396,7 +396,6 @@ The user decided to fix them in a new Phase 170, implemented by a subagent, and 
 - The C4 model in `arch/` is extended into an architecture description that follows the architecture requirements of SpecMgr (TXT d08f245d): scope and preconditions, tailored matrix (61 cells: 28 answered, 28 partly, 5 missing input), principles and decisions, security target and public threat model, registers of regulation and constraints, one section per viewpoint with its perspective cells, and a check of the whole with 15 missing inputs (M-01 to M-15) and 3 findings of the architect.
 - 14 decisions as specmgr DECs under `docs/dec/en/`: 7 adopted principles (PR04, PR06, PR07, PR14, PR15, PR16, PR17) and 7 architecture decisions, status proposed, origin Inferred from the existing design.
 - Every rendered image (17 views, 4 sequence diagrams, 3 class diagrams) is a specmgr svg document under `docs/svg/en/`, re-imported with the same id on each build (`arch/bin/adopt_svgs.py`, `arch/svg-ids.json`).
-- Open vulnerabilities stay in a private part of the threat model, excluded from git.
 - Checks: Structurizr MCP `validate` OK; `specmgr lint --all` 42 documents without findings.
 
 #### 2026-12-10 07:55:00.000Z - Second workstation, architecture model, specmgr 0.39.0
@@ -584,6 +583,10 @@ Plan drafted from the analysis of `AntivirusService`, `AntivirusProperties`, `Up
 ### Decisions Made
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-13 14:45:00.000Z - No pointer to findings under coordinated disclosure
+
+The user decided that the public texts do not point to findings reported privately, and do not say that a private register of such findings exists. Five passages of this plan, `arch/README.md` and `arch/docs/04-system.md` are removed or reworded, here and in commit 4 upstream; their text is kept in the private threat model, which git excludes. The user also decided to remove them from the history of the public fork branches.
 
 #### 2026-12-13 14:30:00.000Z - Generated site stays out of the upstream PR
 

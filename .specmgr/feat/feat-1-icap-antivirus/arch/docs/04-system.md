@@ -13,7 +13,7 @@ These items concern the system as a whole (TXT d08f245d sections 3.8 and 4.10). 
 
 ### 4.2 Threat model (public part)
 
-The public part lists threat classes, their controls, the element that implements each control, and the evidence. Vulnerabilities that are reported under coordinated disclosure and not yet fixed are kept in a private register that is not part of the repository (`SECURITY.md`, section Signaler une vulnérabilité); this description does not name them.
+The public part lists threat classes, their controls, the element that implements each control, and the evidence. Vulnerabilities are reported as `SECURITY.md` describes (section Signaler une vulnérabilité).
 
 | ID | Threat | Controls | Elements | Evidence |
 |----|--------|----------|----------|----------|
@@ -24,7 +24,7 @@ The public part lists threat classes, their controls, the element that implement
 | T05 | A holder of a session token reads or changes the session | The token is a bearer secret carried in the URL and the QR code; sessions expire after 5 minutes without activity; deletion on finalization or explicit delete | SessionController, SessionService | Documented (README); the confidentiality of the token in transit relies on HTTPS at the edge |
 | T06 | A foreign web page uses the API from a citizen's browser | CORS restricted to deployed origins; same-origin lock on public endpoints; the size profile comes from the browser's `Origin` | Security filter chain, SessionController | Tests of the filters (Demonstrated) |
 | T07 | A spoofed client IP evades the per-IP limits | Only `X-Forwarded-For` set by the trusted edge is read; no fallback to the TCP address | Originator lock and rate limiter | Documented (README); depends on the edge assumption |
-| T08 | Log injection or log flooding through client or server values | Values from the ICAP server are cleaned (no control characters, at most 256 characters) | IcapScanner, ICAP codec | ACC-006 of FEAT feat-1 (Demonstrated); other inputs: see the private register |
+| T08 | Log injection or log flooding through client or server values | Values from the ICAP server are cleaned (no control characters, at most 256 characters) | IcapScanner, ICAP codec | ACC-006 of FEAT feat-1 (Demonstrated); other inputs: outside this feature |
 | T09 | Management endpoints reachable from the internet | Separate management port 9000, only health, info and prometheus exposed | Actuator endpoints | DEC c105602f-0eb8-410a-a1a8-e99ad37b000b; edge configuration not in the repository |
 | T10 | Secrets leak through the repository | Secrets only through environment variables from the platform; none in the repository; procedure for leaked secrets | Configuration | SECURITY.md (Documented) |
 | T11 | An ICAP server that does not scan returns everything clean | Canary probe; not-scanning state; a clean answer with the `ISTag` of a c-icap without engine is a technical failure, also with several instances behind one address (R2-1, FEAT feat-1 Phase 170); a test-stack healthcheck that requires an infected canary takes such an instance out of rotation (R2-3); documented start order and configuration of c-icap | IcapScanner, ICAP codec and vendor profile, c-icap server | `IcapNoEngineLiveTest` with two instances behind one address (Demonstrated: fails without the `ISTag` rule, passes with it); DEC 8dcb4b20-ea4b-4404-b265-b8b6ea7de618. Remaining limit: a server that stops scanning in a way its `ISTag` does not show |

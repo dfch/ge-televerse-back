@@ -11,7 +11,6 @@ Architecture description of the whole backend, with the ICAP antivirus engine of
 | `workspace.dsl` | The model and its 17 views; each view names its stakeholders, viewpoints and related decisions (view properties), each element its origin, provenance and decisions. One file, checked with the Structurizr MCP (`validate` OK) |
 | `site.dsl` | `workspace extends workspace.dsl`, adds the description in `docs/` (`!docs` is refused by the MCP, so it stays out of `workspace.dsl`) |
 | `docs/01-scope.md` ... `docs/13-description-check.md` | The description: scope and preconditions, tailored matrix, principles and decisions, system items (security target, public threat model, registers), one section per viewpoint with its perspective cells, code level, check of the whole with the missing inputs M-01 to M-15 |
-| `private/` | Private part of the threat model (open findings under coordinated disclosure). Excluded by `.git/info/exclude`; never committed |
 | `code/*.puml` | Code level (C4 Level 4): UML class diagrams written from the source |
 | `bin/build.sh` | Checks the model and builds everything below |
 | `bin/adopt_svgs.py` | Stores every rendered image as a specmgr svg document |
