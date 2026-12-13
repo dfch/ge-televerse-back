@@ -4,7 +4,7 @@ created: '2026-12-10T17:37:08.510+01:00'
 id: 770da94e-6531-40c9-8f20-718532343d8d
 status: draft
 type: txt
-updated: '2026-12-13T15:16:09.870+01:00'
+updated: '2026-12-13T15:25:34.109+01:00'
 version: 1.0.0
 ---
 
@@ -91,7 +91,7 @@ The code files that this PR adds start with a short SPDX header: the copyright l
 ## Points to review (not part of the pull request)
 
 1. "Ref. #1" rather than "Closes #1": the issue stays open until GE decides.
-2. Commit 4 is very large (108 files, about 62,000 lines, mostly the generated site and the SVG files). The body says it can be dropped.
+2. Settled: the generated Structurizr site (`arch/static/`, 26 files, 54,000 lines, with third-party JavaScript such as JointJS under MPL-2.0) is not in the pull request; `bin/build.sh` rebuilds it, and the upstream copy ignores it. Commit 4 now has 82 files and about 7,900 lines. The body still says it can be dropped.
 3. Settled: the pull request, its commits and their files do not mention agents, LLMs or SpecMgr (user decision of 2026-12-13). Prose only: the folder `.specmgr/`, the metadata block of the SVG files, the SVG import script and the commit scope `docs(specmgr)` stay. The plan still names the fork and its issues.
 4. Commit 1 compiles on its own; the existing antivirus tests compile only with commit 2.
 5. The security findings disclosed privately are neither in the pull request nor in the commits. Risk 1 names configuration errors in general terms only; check that it does not point to a finding that GE has not fixed yet.

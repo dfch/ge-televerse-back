@@ -4,7 +4,7 @@ created: '2026-12-10T22:54:21.663+01:00'
 id: 770da94e-6531-40c9-8f20-718532343d8d
 status: draft
 type: txt
-updated: '2026-12-13T15:16:09.962+01:00'
+updated: '2026-12-13T15:25:34.187+01:00'
 version: 1.0.0
 ---
 
@@ -91,7 +91,7 @@ Les fichiers de code que cette PR ajoute commencent par un court en-tête SPDX :
 ## Points à relire (hors de la pull request)
 
 1. « Réf. #1 » plutôt que « Closes #1 » : l'issue reste ouverte jusqu'à la décision de GE.
-2. Le commit 4 est très gros (108 fichiers, environ 62 000 lignes, surtout le site généré et les SVG). Le corps dit qu'il peut être retiré.
+2. Réglé : le site Structurizr généré (`arch/static/`, 26 fichiers, 54 000 lignes, avec du JavaScript de tiers comme JointJS sous MPL-2.0) n'est pas dans la pull request ; `bin/build.sh` le reconstruit, et la copie amont l'ignore. Le commit 4 a maintenant 82 fichiers et environ 7 900 lignes. Le corps dit toujours qu'il peut être retiré.
 3. Réglé : la pull request, ses commits et leurs fichiers ne mentionnent ni agents, ni LLM, ni SpecMgr (décision de l'utilisateur du 2026-12-13). Texte seulement : le dossier `.specmgr/`, le bloc de métadonnées des fichiers SVG, le script d'import des SVG et la portée de commit `docs(specmgr)` restent. Le plan nomme toujours le fork et ses issues.
 4. Le commit 1 compile seul ; les tests existants de l'antivirus ne compilent qu'avec le commit 2.
 5. Les constats de sécurité transmis en privé ne sont ni dans la PR ni dans les commits. Le risque 1 ne cite les erreurs de configuration qu'en termes généraux ; vérifier qu'il ne désigne pas un constat que GE n'a pas encore corrigé.

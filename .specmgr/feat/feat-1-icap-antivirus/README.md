@@ -4,7 +4,7 @@ created: '2026-12-03T14:23:35.129+01:00'
 id: feat-1-icap-antivirus
 status: progress
 type: feat
-updated: '2026-12-13T15:12:11.852+01:00'
+updated: '2026-12-13T15:25:38.809+01:00'
 version: 1.0.0
 ---
 
@@ -584,6 +584,10 @@ Plan drafted from the analysis of `AntivirusService`, `AntivirusProperties`, `Up
 ### Decisions Made
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-13 14:30:00.000Z - Generated site stays out of the upstream PR
+
+The user decided that `arch/static/` does not go into the upstream PR: it is 54,000 of the 62,000 lines of commit 4, `bin/build.sh` rebuilds it, and it bundles third-party JavaScript (JointJS under MPL-2.0, jQuery, Bootstrap, dagre, graphlib, crypto-js, Structurizr) that GE's `NOTICE` does not list. The upstream copy ignores `static/`; its `arch/README.md` and `docs/13` say to build the site first. Commit 4 upstream: 82 files, 7,888 lines. The fork keeps its committed site.
 
 #### 2026-12-13 14:12:00.000Z - SPDX headers in our code files
 
