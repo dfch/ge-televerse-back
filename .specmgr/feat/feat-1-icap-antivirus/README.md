@@ -4,7 +4,7 @@ created: '2026-12-03T14:23:35.129+01:00'
 id: feat-1-icap-antivirus
 status: progress
 type: feat
-updated: '2026-12-13T19:16:48.146+01:00'
+updated: '2026-12-13T20:43:55.972+01:00'
 version: 1.0.0
 ---
 
@@ -248,7 +248,7 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 - [x] Task 150.100: Update in French: README lines that name clamd or ClamAV only (introduction, architecture diagram, Antivirus section, stack table, upload error table, configuration table with the new environment variables, metrics, "Lancer les tests" with `ICAP_TEST_ENDPOINT` and `-Dicap.it.required`); the README paragraph "Tester avec EICAR", corrected per Design Notes "Facts checked in the source" (EICAR is found at offset 0 or as an extracted member, also in a compressed PDF stream, but not after other bytes); the `INFECTED_FILE` line of `docs/api.md`; the Javadoc of `AntivirusService`, `AntivirusProperties`, `InfectedFileException` and `AntivirusUnavailableException`; the gauge description; the `app.antivirus` comments of `application.yml`, including the dev profile.
 - [x] Task 150.110: Add the CHANGELOG `[Non publié]` entry under `Ajouté`.
 - [x] Task 150.120: Update the `.en.md` counterparts in the same commits as the French changes of Task 150.100 and Task 150.110; keep their source comments unchanged (they name upstream commits only), and run the feat-2-docs-en drift check before merging. FEAT feat-2-docs-en is in review and lands before this code, so this task always applies.
-- [ ] Task 150.130: Open the upstream PR against `opensource`, from a branch based on `upstream/opensource`, including `.specmgr/feat/feat-1-icap-antivirus/` with only two scripts of its `bin/` folder, `100-160-01-verify-build-tools.sh` and `160-110-00-icap-raw-client.py` (Decisions Made, 2026-12-04 21:01 and 2026-12-12 07:40) so upstream can see the plan (remove it later if upstream asks) and `src/test/docker/icap/` (both removed later if upstream asks), and without `AGENTS.md`, the `.en.md` files and the other FEATs, which stay in the fork. The PR description lists the impact items of the Design Notes.
+- [x] Task 150.130: Open the upstream PR against `opensource`, from a branch based on `upstream/opensource`, including `.specmgr/feat/feat-1-icap-antivirus/` with only two scripts of its `bin/` folder, `100-160-01-verify-build-tools.sh` and `160-110-00-icap-raw-client.py` (Decisions Made, 2026-12-04 21:01 and 2026-12-12 07:40) so upstream can see the plan (remove it later if upstream asks) and `src/test/docker/icap/` (both removed later if upstream asks), and without `AGENTS.md`, the `.en.md` files and the other FEATs, which stay in the fork. The PR description lists the impact items of the Design Notes.
 - [x] Task 150.140: Update AGENTS.md (fork only, English, not in the upstream PR): the integration test in "Tests" with `ICAP_TEST_ENDPOINT` and `-Dicap.it.required`; the `max-stream-size` rule in "Runtime and config" marked as clamd-only; `src/test/docker/icap/` as test-only Docker material next to the dev-only `Dockerfile`.
 
 #### Phase 160: Review follow-ups
@@ -287,6 +287,10 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 ### Updates
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-13 19:43:00.000Z - Upstream PR opened (Task 150.130 done)
+
+The user opened republique-et-canton-de-geneve/ge-televerse-back#2 on 2026-12-13 at 19:34Z: `feat(antivirus): moteur ICAP (RFC 3507) au choix de clamd`, from `dfch/ge-televerse-back:feat-1-icap-antivirus-upstream` (4 commits, head `66ee8ae`) into `opensource`, closing republique-et-canton-de-geneve/ge-televerse-back#1. 172 files; mergeable without conflicts; GE runs no checks on pull requests. The first description also held the review notes of TXT 770da94e; at 19:38Z it was replaced through the REST API (`gh pr edit` failed on the retired Projects (classic) query) with the French and English body sections only, and at 19:41Z the user deleted the first revision from the edit history. No review or comment yet.
 
 #### 2026-12-13 13:47:00.000Z - Six errors of the C4 model fixed
 
@@ -701,4 +705,4 @@ The work is meant for an upstream PR, so commits, comments and docs follow upstr
 ### Related PRs / Commits
 
 - Fork branch `feat-1-icap-antivirus`, based on `fork/main`: `git log fork/main..feat-1-icap-antivirus`. Commit hashes are not listed here: the branch was rewritten once (Decisions Made, 2026-12-04 21:01) and is rewritten again when it is regrouped for the upstream PR.
-- No pull request yet (Task 150.130).
+- Upstream PR republique-et-canton-de-geneve/ge-televerse-back#2 (Task 150.130), from `dfch/ge-televerse-back:feat-1-icap-antivirus-upstream` into `opensource`, closes republique-et-canton-de-geneve/ge-televerse-back#1.
