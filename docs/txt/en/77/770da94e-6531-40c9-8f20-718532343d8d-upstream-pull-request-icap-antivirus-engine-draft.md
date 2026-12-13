@@ -4,7 +4,7 @@ created: '2026-12-10T17:37:08.510+01:00'
 id: 770da94e-6531-40c9-8f20-718532343d8d
 status: draft
 type: txt
-updated: '2026-12-13T19:16:38.915+01:00'
+updated: '2026-12-13T19:26:04.217+01:00'
 version: 1.0.0
 ---
 
@@ -95,7 +95,7 @@ The code files that this PR adds start with a short SPDX header: the copyright l
 3. Settled: the pull request, its commits and their files do not mention agents, LLMs or SpecMgr (user decision of 2026-12-13). Prose only: the folder `.specmgr/`, the metadata block of the SVG files, the SVG import script and the commit scope `docs(specmgr)` stay. The plan still names the fork and its issues.
 4. Commit 1 compiles on its own; the existing antivirus tests compile only with commit 2.
 5. Settled: the findings disclosed privately are neither in the pull request nor in its commits. Five passages of the plan and the architecture description that pointed to such a finding, or said that a private register exists, are removed, here and in the fork; their text is kept in the private threat model. Risk 1 names configuration errors in general terms only.
-6. Has the ICAP engine run anywhere other than the test stack? If not, should the body say so?
+6. Settled: the body does not mention a production environment (user decision of 2026-12-13).
 7. Settled: commit 4 contains `arch/bin/` (the scripts that build the architecture site) and two of the three scripts of the feature's `bin/`, the verify script and the raw ICAP client. The install script stays in the fork (Decisions Made of the plan, 2026-12-12 07:40).
 
 ## Updates
