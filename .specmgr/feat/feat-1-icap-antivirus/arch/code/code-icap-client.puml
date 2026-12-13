@@ -1,4 +1,7 @@
 @startuml code-icap-client
+' SPDX-FileCopyrightText: 2026 Ronald Rink, http://d-fens.ch
+' SPDX-License-Identifier: Apache-2.0
+
 title C4 Level 4, Code: the ICAP client (FEAT feat-1)\nComponents IcapScanner and "ICAP codec and vendor profile" of the Backend API
 set separator none
 hide empty members

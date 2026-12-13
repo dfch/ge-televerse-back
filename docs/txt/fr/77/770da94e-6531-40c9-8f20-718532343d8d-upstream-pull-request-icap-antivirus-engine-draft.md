@@ -4,7 +4,7 @@ created: '2026-12-10T22:54:21.663+01:00'
 id: 770da94e-6531-40c9-8f20-718532343d8d
 status: draft
 type: txt
-updated: '2026-12-13T14:16:23.594+01:00'
+updated: '2026-12-13T15:11:52.120+01:00'
 version: 1.0.0
 ---
 
@@ -86,6 +86,8 @@ Quatre commits, que l'on peut relire chacun seul :
 3. `docs(antivirus)` : README, SECURITY, CHANGELOG, `docs/api.md`.
 4. `docs(specmgr)` : le plan de la fonctionnalité et une description d'architecture du backend, dans `.specmgr/`, `docs/dec/`, `docs/svg/` et `docs/txt/`. Ce sont des documents de travail. Le code y renvoie par des identifiants (`REQ-…`, `ACC-…`). Deux petits scripts accompagnent le plan : l'un contrôle les outils de build (Maven sur Java 21, `gs`, Docker), l'autre est un client ICAP brut qui affiche chaque ligne de statut ICAP d'un `RESPMOD`, pour vérifier sur votre propre c-icap qu'il répond `100 Continue` avant de juger un gros fichier. Le code n'a pas besoin de ce commit : si vous ne souhaitez pas ces documents dans le dépôt, retirez-le.
 
+Les fichiers de code que cette PR ajoute commencent par un court en-tête SPDX : la ligne de copyright et `SPDX-License-Identifier: Apache-2.0`. Les 12 fichiers existants qu'elle modifie reçoivent le même en-tête, avec `État de Genève` (comme dans `NOTICE`) comme premier titulaire du copyright. Le reste du dépôt n'a pas de tels en-têtes ; si vous préférez n'en avoir aucun, ils peuvent être retirés.
+
 ## Points à relire (hors de la pull request)
 
 1. « Réf. #1 » plutôt que « Closes #1 » : l'issue reste ouverte jusqu'à la décision de GE.
@@ -99,6 +101,10 @@ Quatre commits, que l'on peut relire chacun seul :
 ## Mises à jour
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+### 2026-12-13 14:13:00.000Z - En-têtes SPDX
+
+Le corps dit que les fichiers de code ajoutés portent un en-tête SPDX et que les 12 fichiers modifiés de GE portent le même en-tête, avec `État de Genève` en premier. Même contenu que la version anglaise.
 
 ### 2026-12-13 13:41:00.000Z - Aucune mention d'agents, de LLM ou de SpecMgr
 

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Ronald Rink, http://d-fens.ch
+# SPDX-License-Identifier: Apache-2.0
+
 # Pile de test ICAP : c-icap (virus_scan + clamd_mod) devant clamd.
 # Usage : cf. README.md. Rien de cette pile ne part en production.
 name: ge-televerse-icap-test

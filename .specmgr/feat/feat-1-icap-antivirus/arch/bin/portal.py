@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Ronald Rink, http://d-fens.ch
+# SPDX-License-Identifier: Apache-2.0
+
 """Builds static/index.html: the entry page of the static architecture site.
 
 Usage: python3 -I bin/portal.py <workspace.json> <docs dir> <output index.html> [svg-ids.json]

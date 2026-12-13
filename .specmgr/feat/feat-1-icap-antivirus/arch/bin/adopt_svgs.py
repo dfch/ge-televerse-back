@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Ronald Rink, http://d-fens.ch
+# SPDX-License-Identifier: Apache-2.0
+
 """Stores the rendered images as specmgr svg documents (docs/svg/en/<xx>/<uuid>-<slug>.svg).
 
 Usage, from the repository root, with the specmgr package on the path:

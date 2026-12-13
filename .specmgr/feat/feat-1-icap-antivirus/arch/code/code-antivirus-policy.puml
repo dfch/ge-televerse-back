@@ -1,4 +1,7 @@
 @startuml code-antivirus-policy
+' SPDX-FileCopyrightText: 2026 Ronald Rink, http://d-fens.ch
+' SPDX-License-Identifier: Apache-2.0
+
 title C4 Level 4, Code: antivirus policy and scanner abstraction (FEAT feat-1)\nComponents AntivirusService, ClamdScanner, IcapScanner of the Backend API
 set separator none
 hide empty members

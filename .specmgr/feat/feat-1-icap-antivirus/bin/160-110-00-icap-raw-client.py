@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Ronald Rink, http://d-fens.ch
+# SPDX-License-Identifier: Apache-2.0
+
 # feat-1-icap-antivirus, Task 160.110 -- client ICAP brut qui montre la suite des statuts d'un RESPMOD
 #
 # Hôte :    poste de dev, pile de test démarrée (src/test/docker/icap/, c-icap sur 127.0.0.1:1344,

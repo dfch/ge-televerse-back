@@ -4,7 +4,7 @@ created: '2026-12-03T14:23:35.129+01:00'
 id: feat-1-icap-antivirus
 status: progress
 type: feat
-updated: '2026-12-13T14:47:47.100+01:00'
+updated: '2026-12-13T15:12:11.852+01:00'
 version: 1.0.0
 ---
 
@@ -584,6 +584,10 @@ Plan drafted from the analysis of `AntivirusService`, `AntivirusProperties`, `Up
 ### Decisions Made
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-13 14:12:00.000Z - SPDX headers in our code files
+
+The user decided that every code file we add starts with `SPDX-FileCopyrightText: 2026 Ronald Rink, http://d-fens.ch` and `SPDX-License-Identifier: Apache-2.0`, and that every GE file we change gets `SPDX-FileCopyrightText: État de Genève` (spelling of GE's `NOTICE`) as the first line of the same header. GE uses no headers; if it rejects them, they are changed or removed. Applied upstream to 68 added and 12 changed files (commits 1, 2 and 4), and in the fork to 77 added and 12 changed files; Markdown, SVG, binary fixtures and generated files have none. Full suite: 727 tests upstream, 722 in the fork, 0 failures (the three live ICAP classes skipped without the stack).
 
 #### 2026-12-13 13:22:00.000Z - No mention of agents, LLMs or SpecMgr upstream
 

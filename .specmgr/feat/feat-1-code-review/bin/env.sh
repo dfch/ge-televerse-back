@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Ronald Rink, http://d-fens.ch
+# SPDX-License-Identifier: Apache-2.0
+
 # feat-1-code-review -- shared settings for the bin/ scripts (sourced, not run).
 # Override any value through the environment.
 FEAT_BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

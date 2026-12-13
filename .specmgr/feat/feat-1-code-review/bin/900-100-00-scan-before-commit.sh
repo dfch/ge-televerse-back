@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Ronald Rink, http://d-fens.ch
+# SPDX-License-Identifier: Apache-2.0
+
 # feat-1-code-review, Task 900.100 -- scan the repository before a commit
 #
 # Host:    any. Who: agent or owner. Effect: READ ONLY.

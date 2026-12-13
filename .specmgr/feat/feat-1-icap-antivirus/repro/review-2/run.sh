@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Ronald Rink, http://d-fens.ch
+# SPDX-License-Identifier: Apache-2.0
+
 # Reproductions of the second ICAP review (Phase 170). Run from any directory.
 # Usage: run.sh <class> [args]   e.g. run.sh ParserProbe, run.sh ch.ge.ael.geteleverse.service.ReplicaProbe 42
 # ReplicaProbe and Ipv6Host need the ICAP test stack with the no-engine profile:

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Ronald Rink, http://d-fens.ch
+# SPDX-License-Identifier: Apache-2.0
+
 # feat-1-code-review, Task 100.120 -- CycloneDX SBOM of the runtime dependencies
 #
 # Host:    any machine with Docker (no sudo). Who: agent or owner.

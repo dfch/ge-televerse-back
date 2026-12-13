@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Ronald Rink, http://d-fens.ch
+// SPDX-License-Identifier: Apache-2.0
+
 package ch.ge.ael.geteleverse.testutil;
 
 import java.io.IOException;

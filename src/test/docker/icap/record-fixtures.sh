@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Ronald Rink, http://d-fens.ch
+# SPDX-License-Identifier: Apache-2.0
+
 # Enregistre des échanges ICAP réels avec la pile de test, pour que le faux
 # serveur des tests unitaires (FakeIcapServer) rejoue des réponses de c-icap et
 # non des réponses écrites à la main (feat-1-icap-antivirus, ACC-016).

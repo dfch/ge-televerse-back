@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Ronald Rink, http://d-fens.ch
+# SPDX-License-Identifier: Apache-2.0
+
 # feat-1-icap-antivirus, Task 100.160 -- installe Maven 3.9+ et le JDK 21 pour build et tests
 #
 # Hôte :    poste de dev Ubuntu/Debian avec apt (nxt : Ubuntu 26.04.1 LTS, seul Java 25 installé).

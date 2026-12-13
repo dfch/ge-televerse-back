@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Ronald Rink, http://d-fens.ch
+// SPDX-License-Identifier: Apache-2.0
+
 workspace "GE-Televerse backend" "Architecture overview of ge-televerse-back, with the ICAP antivirus engine of FEAT feat-1-icap-antivirus. Viewpoints and requirements: architecture requirements TXT d08f245d-03d4-4376-9cbd-b00d0dd93ed8 (docs/txt/en/d0/)." {
 
     model {

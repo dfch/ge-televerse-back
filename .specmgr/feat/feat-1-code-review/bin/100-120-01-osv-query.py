@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Ronald Rink, http://d-fens.ch
+# SPDX-License-Identifier: Apache-2.0
+
 # feat-1-code-review, Task 100.120 -- known vulnerabilities of the SBOM components, from the OSV database
 #
 # Host:    any (Python 3, standard library only). Who: agent or owner.

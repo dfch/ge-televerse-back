@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Ronald Rink, http://d-fens.ch
+# SPDX-License-Identifier: Apache-2.0
+
 # Checks the model and builds the static site in static/ (open static/index.html from disk,
 # no web server needed: the Structurizr site embeds the workspace in workspace.js).
 #   static/diagrams/  interactive diagrams (Structurizr static export)

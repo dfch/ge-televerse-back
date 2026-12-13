@@ -4,7 +4,7 @@ created: '2026-12-10T17:37:08.510+01:00'
 id: 770da94e-6531-40c9-8f20-718532343d8d
 status: draft
 type: txt
-updated: '2026-12-13T14:16:16.580+01:00'
+updated: '2026-12-13T15:11:52.043+01:00'
 version: 1.0.0
 ---
 
@@ -86,6 +86,8 @@ Four commits. You can review each one alone:
 3. `docs(antivirus)`: README, SECURITY, CHANGELOG, `docs/api.md`.
 4. `docs(specmgr)`: the plan of the feature and an architecture description of the backend, in `.specmgr/`, `docs/dec/`, `docs/svg/` and `docs/txt/`. These are working documents. The code refers to them by identifiers (`REQ-…`, `ACC-…`). Two small scripts come with the plan: one checks the build tools (Maven on Java 21, `gs`, Docker), the other is a raw ICAP client that prints every ICAP status line of a `RESPMOD`, to check on your own c-icap that it answers `100 Continue` before judging a large file. The code does not need this commit: if you do not want these documents in the repository, drop it.
 
+The code files that this PR adds start with a short SPDX header: the copyright line and `SPDX-License-Identifier: Apache-2.0`. The 12 existing files that it changes get the same header, with `État de Genève` (as in `NOTICE`) as the first copyright holder. The rest of the repository has no such headers; if you prefer none, they can be removed.
+
 ## Points to review (not part of the pull request)
 
 1. "Ref. #1" rather than "Closes #1": the issue stays open until GE decides.
@@ -99,6 +101,10 @@ Four commits. You can review each one alone:
 ## Updates
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+### 2026-12-13 14:12:00.000Z - SPDX headers
+
+The body says that the added code files carry an SPDX header and that the 12 changed files of GE carry the same header with `État de Genève` first. The French variant says the same.
 
 ### 2026-12-13 13:40:00.000Z - No mention of agents, LLMs or SpecMgr
 

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Ronald Rink, http://d-fens.ch
+# SPDX-License-Identifier: Apache-2.0
+
 import socket, sys
 for port in (1344, 1345):
     s = socket.create_connection(("127.0.0.1", port), timeout=3)

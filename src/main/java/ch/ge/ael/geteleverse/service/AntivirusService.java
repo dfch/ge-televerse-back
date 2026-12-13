@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: État de Genève
+// SPDX-FileCopyrightText: 2026 Ronald Rink, http://d-fens.ch
+// SPDX-License-Identifier: Apache-2.0
+
 package ch.ge.ael.geteleverse.service;
 
 import ch.ge.ael.geteleverse.config.AntivirusProperties;

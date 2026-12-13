@@ -1,4 +1,7 @@
 @startuml code-session-model
+' SPDX-FileCopyrightText: 2026 Ronald Rink, http://d-fens.ch
+' SPDX-License-Identifier: Apache-2.0
+
 title C4 Level 4, Code: the session domain model\nRecords stored by SessionService, and the cross-pod event
 set separator none
 hide empty members

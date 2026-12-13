@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Ronald Rink, http://d-fens.ch
+# SPDX-License-Identifier: Apache-2.0
+
 # Image de test c-icap + module virus_scan (clamd_mod) pour feat-1-icap-antivirus.
 # Il n'existe pas d'image officielle c-icap : paquets Debian, installés depuis un
 # instantané daté de snapshot.debian.org pour que le build reste reproductible

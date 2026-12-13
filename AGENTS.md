@@ -25,6 +25,7 @@ Spring Boot 4.1 / WebFlux backend (Java 21, Maven) for GE-Televerse: mobile docu
 - REST base path `/api` comes from `spring.webflux.base-path`. Do not repeat it in mappings.
 - Sessions are stored as `HazelcastJsonValue`, not serialized objects. Hazelcast auto-config is excluded, and `HazelcastConfiguration` wires it manually (embedded in dev, client in prod).
 - The S3 client deliberately ignores system and env proxy settings (`S3Configuration`). Do not "fix" this.
+- SPDX header, then a blank line, in every code file we add (Java, DSL: `//`; PlantUML: `'` after `@startuml`; shell, Python, YAML, `.conf`, Dockerfile: `#`, after a shebang): `SPDX-FileCopyrightText: 2026 Ronald Rink, http://d-fens.ch` and `SPDX-License-Identifier: Apache-2.0`. A GE file we change gets `SPDX-FileCopyrightText: État de Genève` as the first line of the same header (spelling as in `NOTICE`). No header in Markdown, SVG, binary fixtures or generated files.
 
 ## Dependency gotchas (read the pom.xml comments before bumping)
 - `hazelcast.version` is pinned to 5.4.0 on purpose, below the version managed by Boot. Do not align it.

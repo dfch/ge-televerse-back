@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Ronald Rink, http://d-fens.ch
+# SPDX-License-Identifier: Apache-2.0
+
 # feat-1-code-review, Task 100.110 -- summarize the Surefire reports of the baseline run
 #
 # Host:    any (Python 3, standard library only). Who: agent or owner.
