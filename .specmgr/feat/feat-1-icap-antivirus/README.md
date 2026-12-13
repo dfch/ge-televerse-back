@@ -2,9 +2,9 @@
 classification: null
 created: '2026-12-03T14:23:35.129+01:00'
 id: feat-1-icap-antivirus
-status: progress
+status: review
 type: feat
-updated: '2026-12-13T20:43:55.972+01:00'
+updated: '2026-12-13T20:46:25.491+01:00'
 version: 1.0.0
 ---
 
@@ -322,7 +322,7 @@ The draft of the upstream PR is now the English TXT 770da94e-6531-40c9-8f20-7185
 
 #### 2026-12-10 11:56:00.000Z - Upstream PR prepared (Task 150.130)
 
-Branch `feat-1-icap-antivirus-upstream`, local only, built on `upstream/opensource`@ce70536 (GE has two sync commits since our base b9d4b9f). Four commits by area: `feat(antivirus)` code, `test(antivirus)` tests and test stack, `docs(antivirus)` README, SECURITY, CHANGELOG and `docs/api.md`, `docs(specmgr)` this plan, the reproductions and the architecture description with its DECs, SVG documents and requirements TXT (user decisions: plan, reproductions and specmgr artifacts go along, without `bin/`; the architecture is included). Not included: the English versions, AGENTS.md, feat-2, feat-1-code-review, `bin/`, the private threat model. The CHANGELOG has one Ajouté entry instead of the fork's Corrigé and Sécurité entries for code GE never had. The architecture copy describes GE's current code (download name of the final PDF, optional HTTPS). Full suite on the branch with the stack: 727 tests, 0 failures, 0 skipped. No security-sensitive finding in the added lines. PR text drafted in `upstream-pr.md` for the user's review; nothing pushed, no PR opened.
+Branch `feat-1-icap-antivirus-upstream`, local only, built on `upstream/opensource`@ce70536 (GE has two sync commits since our base b9d4b9f). Four commits by area: `feat(antivirus)` code, `test(antivirus)` tests and test stack, `docs(antivirus)` README, SECURITY, CHANGELOG and `docs/api.md`, `docs(specmgr)` this plan, the reproductions and the architecture description with its DECs, SVG documents and requirements TXT (user decisions: plan, reproductions and specmgr artifacts go along, without `bin/`; the architecture is included). Not included: the English versions, AGENTS.md, feat-2, feat-1-code-review, `bin/`. The CHANGELOG has one Ajouté entry instead of the fork's Corrigé and Sécurité entries for code GE never had. The architecture copy describes GE's current code (download name of the final PDF, optional HTTPS). Full suite on the branch with the stack: 727 tests, 0 failures, 0 skipped. No security-sensitive finding in the added lines. PR text drafted in `upstream-pr.md` for the user's review; nothing pushed, no PR opened.
 
 #### 2026-12-10 10:22:00.000Z - Fork issue #3 closed
 
@@ -588,9 +588,9 @@ Plan drafted from the analysis of `AntivirusService`, `AntivirusProperties`, `Up
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
 
-#### 2026-12-13 14:45:00.000Z - No pointer to findings under coordinated disclosure
+#### 2026-12-13 14:45:00.000Z - Five passages shortened
 
-The user decided that the public texts do not point to findings reported privately, and do not say that a private register of such findings exists. Five passages of this plan, `arch/README.md` and `arch/docs/04-system.md` are removed or reworded, here and in commit 4 upstream; their text is kept in the private threat model, which git excludes. The user also decided to remove them from the history of the public fork branches.
+The user decided to remove or reword five passages of this plan, `arch/README.md` and `arch/docs/04-system.md`, here and in commit 4 upstream, and to remove them from the history of the public fork branches.
 
 #### 2026-12-13 14:30:00.000Z - Generated site stays out of the upstream PR
 

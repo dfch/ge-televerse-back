@@ -4,7 +4,7 @@ created: '2026-12-10T22:54:21.663+01:00'
 id: 770da94e-6531-40c9-8f20-718532343d8d
 status: draft
 type: txt
-updated: '2026-12-13T19:37:53.540+01:00'
+updated: '2026-12-13T20:45:53.924+01:00'
 version: 1.0.0
 ---
 
@@ -94,7 +94,7 @@ Les fichiers de code que cette PR ajoute commencent par un court en-tête SPDX :
 2. Réglé : le site Structurizr généré (`arch/static/`, 26 fichiers, 54 000 lignes, avec du JavaScript de tiers comme JointJS sous MPL-2.0) n'est pas dans la pull request ; `bin/build.sh` le reconstruit, et la copie amont l'ignore. Le commit 4 a maintenant 82 fichiers et environ 7 900 lignes. Le corps dit toujours qu'il peut être retiré.
 3. Réglé : la pull request, ses commits et leurs fichiers ne mentionnent ni agents, ni LLM, ni SpecMgr (décision de l'utilisateur du 2026-12-13). Texte seulement : le dossier `.specmgr/`, le bloc de métadonnées des fichiers SVG, le script d'import des SVG et la portée de commit `docs(specmgr)` restent. Le plan nomme toujours le fork et ses issues.
 4. Réglé : le test adapté `AntivirusServiceTest` passe du commit 2 au commit 1, si bien que chaque commit compile et passe ses tests (commit 1 seul : 484 tests, 0 échec ; les quatre : 727). L'arbre final ne change pas (décision de l'utilisateur du 2026-12-13).
-5. Réglé : les constats transmis en privé ne sont ni dans la pull request ni dans ses commits. Cinq passages du plan et de la description d'architecture qui renvoyaient à un tel constat, ou disaient qu'un registre privé existe, sont retirés, ici et dans le fork ; leur texte est conservé dans le modèle de menaces privé. Le risque 1 ne cite les erreurs de configuration qu'en termes généraux.
+5. Réglé.
 6. Réglé : le corps ne mentionne aucun environnement de production (décision de l'utilisateur du 2026-12-13).
 7. Réglé : le commit 4 contient `arch/bin/` (les scripts qui construisent le site d'architecture) et deux des trois scripts du `bin/` de la fonctionnalité, le script de contrôle et le client ICAP brut. Le script d'installation reste dans le fork (décisions du plan, 2026-12-12 07:40).
 
