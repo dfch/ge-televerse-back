@@ -4,7 +4,7 @@ created: '2026-12-10T22:54:21.663+01:00'
 id: 770da94e-6531-40c9-8f20-718532343d8d
 status: draft
 type: txt
-updated: '2026-12-12T09:05:00.000+01:00'
+updated: '2026-12-13T14:16:23.594+01:00'
 version: 1.0.0
 ---
 
@@ -84,13 +84,13 @@ Quatre commits, que l'on peut relire chacun seul :
 1. `feat(antivirus)` : le code (27 fichiers).
 2. `test(antivirus)` : les tests, les échanges enregistrés et la pile de test (59 fichiers).
 3. `docs(antivirus)` : README, SECURITY, CHANGELOG, `docs/api.md`.
-4. `docs(specmgr)` : le plan de la fonctionnalité et une description d'architecture du backend, dans `.specmgr/`, `docs/dec/`, `docs/svg/` et `docs/txt/`. Ce sont des documents de travail au format de specmgr, un outil de gestion de spécifications. Le code y renvoie par des identifiants (`REQ-…`, `ACC-…`). Deux petits scripts accompagnent le plan : l'un contrôle les outils de build (Maven sur Java 21, `gs`, Docker), l'autre est un client ICAP brut qui affiche chaque ligne de statut ICAP d'un `RESPMOD`, pour vérifier sur votre propre c-icap qu'il répond `100 Continue` avant de juger un gros fichier. Le code n'a pas besoin de ce commit : si vous ne souhaitez pas ces documents dans le dépôt, retirez-le.
+4. `docs(specmgr)` : le plan de la fonctionnalité et une description d'architecture du backend, dans `.specmgr/`, `docs/dec/`, `docs/svg/` et `docs/txt/`. Ce sont des documents de travail. Le code y renvoie par des identifiants (`REQ-…`, `ACC-…`). Deux petits scripts accompagnent le plan : l'un contrôle les outils de build (Maven sur Java 21, `gs`, Docker), l'autre est un client ICAP brut qui affiche chaque ligne de statut ICAP d'un `RESPMOD`, pour vérifier sur votre propre c-icap qu'il répond `100 Continue` avant de juger un gros fichier. Le code n'a pas besoin de ce commit : si vous ne souhaitez pas ces documents dans le dépôt, retirez-le.
 
 ## Points à relire (hors de la pull request)
 
 1. « Réf. #1 » plutôt que « Closes #1 » : l'issue reste ouverte jusqu'à la décision de GE.
 2. Le commit 4 est très gros (108 fichiers, environ 62 000 lignes, surtout le site généré et les SVG). Le corps dit qu'il peut être retiré.
-3. Le plan et la description d'architecture nomment le fork, ses issues, des documents SpecMgr et le travail avec des agents. Faut-il le signaler dans le corps de la PR ?
+3. Réglé : la pull request, ses commits et leurs fichiers ne mentionnent ni agents, ni LLM, ni SpecMgr (décision de l'utilisateur du 2026-12-13). Texte seulement : le dossier `.specmgr/`, le bloc de métadonnées des fichiers SVG, le script d'import des SVG et la portée de commit `docs(specmgr)` restent. Le plan nomme toujours le fork et ses issues.
 4. Le commit 1 compile seul ; les tests existants de l'antivirus ne compilent qu'avec le commit 2.
 5. Les constats de sécurité transmis en privé ne sont ni dans la PR ni dans les commits. Le risque 1 ne cite les erreurs de configuration qu'en termes généraux ; vérifier qu'il ne désigne pas un constat que GE n'a pas encore corrigé.
 6. Le moteur ICAP a-t-il tourné ailleurs que sur la pile de test ? Sinon, le corps doit-il le dire ?
@@ -99,6 +99,10 @@ Quatre commits, que l'on peut relire chacun seul :
 ## Mises à jour
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+### 2026-12-13 13:41:00.000Z - Aucune mention d'agents, de LLM ou de SpecMgr
+
+Le corps ne nomme plus specmgr dans l'élément du commit 4. Point à relire 3 réglé. Même contenu que la version anglaise.
 
 ### 2026-12-12 07:41:00.000Z - Deux scripts du plan dans le commit 4
 

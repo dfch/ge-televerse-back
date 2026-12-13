@@ -4,7 +4,7 @@ created: '2026-12-03T14:23:35.129+01:00'
 id: feat-1-icap-antivirus
 status: progress
 type: feat
-updated: '2026-12-12T22:28:58.913+01:00'
+updated: '2026-12-13T14:22:22.427+01:00'
 version: 1.0.0
 ---
 
@@ -287,6 +287,10 @@ GitHub issues: republique-et-canton-de-geneve/ge-televerse-back#1 (upstream, giv
 ### Updates
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-13 13:22:00.000Z - Upstream branch without agent or SpecMgr wording
+
+Commits 2 and 4 of `feat-1-icap-antivirus-upstream` rewritten (decision of 2026-12-13 13:22): 19 files reworded, the two fork-only plan decisions on the contributor guide left out, the references to two architecture documents outside the repository removed. The header of `arch/workspace.dsl` now names the architecture requirements TXT d08f245d, here and upstream. Commits 1 and 3 unchanged; lint without findings; site rebuilt, all 24 SVG documents unchanged. A review of the C4 model found 6 errors and 6 gaps (originator component, ICAP scan order, data-protection text of the uploaded file, among others); not fixed yet, waiting for the user.
 
 #### 2026-12-12 18:22:00.000Z - specmgr 0.40.0 reads the French variant
 
@@ -576,6 +580,10 @@ Plan drafted from the analysis of `AntivirusService`, `AntivirusProperties`, `Up
 ### Decisions Made
 
 <!-- Newest entry first -- prepend new entries directly below this comment. -->
+
+#### 2026-12-13 13:22:00.000Z - No mention of agents, LLMs or SpecMgr upstream
+
+The user decided that nothing that goes to GE mentions agents, LLMs or SpecMgr, and that GE must be able to read every document without them. Prose only: the folder `.specmgr/`, the metadata block of the SVG files, the SVG import script and the commit scope `docs(specmgr)` stay. References to the fork-only contributor guide are replaced by the public source (README, CONTRIBUTING.md) or dropped. Plan entries that are only about fork tooling are left out of the upstream copy. The fork copy keeps its text.
 
 #### 2026-12-12 07:40:00.000Z - Two plan scripts go into the upstream PR
 

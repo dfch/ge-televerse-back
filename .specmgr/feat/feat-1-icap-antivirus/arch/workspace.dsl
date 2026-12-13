@@ -1,4 +1,4 @@
-workspace "GE-Televerse backend" "Architecture overview of ge-televerse-back, with the ICAP antivirus engine of FEAT feat-1-icap-antivirus. Viewpoints and conventions: Architecture Model TXT 30983f27 (feat-267), C4 skills (feat-250)." {
+workspace "GE-Televerse backend" "Architecture overview of ge-televerse-back, with the ICAP antivirus engine of FEAT feat-1-icap-antivirus. Viewpoints and requirements: architecture requirements TXT d08f245d-03d4-4376-9cbd-b00d0dd93ed8 (docs/txt/en/d0/)." {
 
     model {
         !impliedRelationships "com.structurizr.model.CreateImpliedRelationshipsUnlessAnyRelationshipExistsStrategy"
