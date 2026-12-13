@@ -4,7 +4,7 @@ created: '2026-12-10T22:54:21.663+01:00'
 id: 770da94e-6531-40c9-8f20-718532343d8d
 status: draft
 type: txt
-updated: '2026-12-13T15:11:52.120+01:00'
+updated: '2026-12-13T15:16:09.962+01:00'
 version: 1.0.0
 ---
 
@@ -84,7 +84,7 @@ Quatre commits, que l'on peut relire chacun seul :
 1. `feat(antivirus)` : le code (27 fichiers).
 2. `test(antivirus)` : les tests, les échanges enregistrés et la pile de test (59 fichiers).
 3. `docs(antivirus)` : README, SECURITY, CHANGELOG, `docs/api.md`.
-4. `docs(specmgr)` : le plan de la fonctionnalité et une description d'architecture du backend, dans `.specmgr/`, `docs/dec/`, `docs/svg/` et `docs/txt/`. Ce sont des documents de travail. Le code y renvoie par des identifiants (`REQ-…`, `ACC-…`). Deux petits scripts accompagnent le plan : l'un contrôle les outils de build (Maven sur Java 21, `gs`, Docker), l'autre est un client ICAP brut qui affiche chaque ligne de statut ICAP d'un `RESPMOD`, pour vérifier sur votre propre c-icap qu'il répond `100 Continue` avant de juger un gros fichier. Le code n'a pas besoin de ce commit : si vous ne souhaitez pas ces documents dans le dépôt, retirez-le.
+4. `docs(specmgr)` : le plan de la fonctionnalité et une description d'architecture du backend, dans `.specmgr/`, `docs/dec/`, `docs/svg/` et `docs/txt/`. Ce sont des documents de travail. Le code y renvoie par des identifiants (`REQ-…`, `ACC-…`). Les 24 diagrammes de `docs/svg/` (vues C4, diagrammes de séquence et de classes) sont générés à partir du modèle d'architecture ; si vous n'en voulez pas, ils peuvent être retirés. Deux petits scripts accompagnent le plan : l'un contrôle les outils de build (Maven sur Java 21, `gs`, Docker), l'autre est un client ICAP brut qui affiche chaque ligne de statut ICAP d'un `RESPMOD`, pour vérifier sur votre propre c-icap qu'il répond `100 Continue` avant de juger un gros fichier. Le code n'a pas besoin de ce commit : si vous ne souhaitez pas ces documents dans le dépôt, retirez-le.
 
 Les fichiers de code que cette PR ajoute commencent par un court en-tête SPDX : la ligne de copyright et `SPDX-License-Identifier: Apache-2.0`. Les 12 fichiers existants qu'elle modifie reçoivent le même en-tête, avec `État de Genève` (comme dans `NOTICE`) comme premier titulaire du copyright. Le reste du dépôt n'a pas de tels en-têtes ; si vous préférez n'en avoir aucun, ils peuvent être retirés.
 
